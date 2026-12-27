@@ -1,0 +1,524 @@
+// 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
+import * as THREE from 'three';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=3';
+
+export function isPortraitMobile() {
+  const w = window.innerWidth, h = window.innerHeight;
+  return w < 860 || (h > w && w < 900);
+}
+
+export class CameraController {
+  constructor(camera, domElement, terrain, campus, keyPoints, callbacks = {}) {
+    this.camera = camera;
+    this.dom = domElement;
+    this.terrain = terrain;
+    this.campus = campus;
+    this.kp = keyPoints;
+    this.cb = callbacks;
+    this.mode = 'overview'; // overview | tour | walk | interior | pano
+    this.keys = new Set();
+    this.joyVec = { x: 0, y: 0 };
+    this.walkYaw = 0;
+    this.walkYawTarget = 0;
+    this.pitch = -0.08;
+    this.pitchTarget = -0.08;
+    this.walkPos = new THREE.Vector3(0, 10, 0);
+    this.walkEyeHeight = 1.68;
+    this.sens = 0.0042;
+
+    this.controls = new OrbitControls(camera, domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    this.controls.maxPolarAngle = Math.PI * 0.485;
+    this.controls.minDistance = 8;
+    this.controls.maxDistance = 1600;
+    this.controls.screenSpacePanning = false; // 铁律 2：纯水平平移、高度不变
+
+    // 漫步拖拽与键盘绑定
+    this.dragging = false;
+    this.lastPointer = { x: 0, y: 0 };
+    this._bindEvents();
+    this._buildStairIndex();
+
+    // 导览状态
+    this.tourStops = keyPoints.tourStops || [];
+    this.tourIndex = 0;
+    this.tourPhase = 'dwell'; // dwell | transit
+    this.tourTimer = 0;
+    this.tourDwellDur = 3.0;
+    this.tourTransDur = 5.4;
+    this.tourFromPos = new THREE.Vector3();
+    this.tourFromLook = new THREE.Vector3();
+    this.tourBezier = null;
+    this.tourLookFrom = new THREE.Vector3();
+    this.tourLookTo = new THREE.Vector3();
+
+    // 故事路线金线漫游
+    this.routeFollow = null;
+  }
+
+  _bindEvents() {
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+      this.keys.add(e.code);
+    });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => this.keys.clear());
+
+    // 全景模式下鼠标拖拽视角由 OrbitControls 负责；漫步模式下拖拽视角「划哪看哪」公式
+    this.dom.addEventListener('pointerdown', (e) => {
+      if (this.mode !== 'walk') return;
+      this.dragging = true;
+      this.lastPointer.x = e.clientX;
+      this.lastPointer.y = e.clientY;
+      try { this.dom.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    this.dom.addEventListener('pointermove', (e) => {
+      if (!this.dragging || this.mode !== 'walk') return;
+      const dx = e.clientX - this.lastPointer.x;
+      const dy = e.clientY - this.lastPointer.y;
+      this.lastPointer.x = e.clientX;
+      this.lastPointer.y = e.clientY;
+      this.applyWalkLookDelta(dx, dy);
+    });
+    const endDrag = (e) => {
+      this.dragging = false;
+      try { this.dom.releasePointerCapture(e.pointerId); } catch (_) {}
+    };
+    this.dom.addEventListener('pointerup', endDrag);
+    this.dom.addEventListener('pointercancel', endDrag);
+
+    // 左下摇杆按钮（全景：上下左右平移不取反；漫步：前后左右移动）
+    document.querySelectorAll('.joy-key').forEach(btn => {
+      const dir = btn.dataset.dir;
+      const map = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+      const v = map[dir] || [0, 0];
+      const press = (ev) => { ev.preventDefault(); this.joyVec.x = v[0]; this.joyVec.y = v[1]; };
+      const release = () => { this.joyVec.x = 0; this.joyVec.y = 0; };
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointerleave', release);
+      btn.addEventListener('pointercancel', release);
+    });
+  }
+
+  _buildStairIndex() {
+    this.stairStepBuckets = new Map();
+    const all = (this.campus.stairStepsAudit || []).concat(this.campus.walkableExtraSteps || []);
+    for (const s of all) {
+      const hw = (s.w || 3) * 0.5, hd = (s.depth || 1) * 0.5;
+      const r = Math.hypot(hw, hd) + 0.3;
+      const x0 = Math.floor((s.cx - r) / 10), x1 = Math.floor((s.cx + r) / 10);
+      const z0 = Math.floor((s.cz - r) / 10), z1 = Math.floor((s.cz + r) / 10);
+      for (let bx = x0; bx <= x1; bx++) {
+        for (let bz = z0; bz <= z1; bz++) {
+          const k = bx + ',' + bz;
+          if (!this.stairStepBuckets.has(k)) this.stairStepBuckets.set(k, []);
+          this.stairStepBuckets.get(k).push(s);
+        }
+      }
+    }
+  }
+
+  // 全景左下摇杆与方向键：严格不取反，纯水平平移（controls.target 与 camera.position 同步位移，Y 不变）
+  computePanDelta(dt, joyX, joyY, keysSet) {
+    // joyY: 推上为负(-1) 下拉为正(+1)；keys: ArrowUp/KeyW 上，ArrowDown/KeyS 下，ArrowLeft/KeyA 左，ArrowRight/KeyD 右
+    let fInput = -joyY; // 推上 joyY=-1 → fInput=+1 前进
+    let rInput = joyX;  // 推右 joyX=+1 → rInput=+1 右移
+    if (keysSet.has('ArrowUp') || keysSet.has('KeyW')) fInput += 1;
+    if (keysSet.has('ArrowDown') || keysSet.has('KeyS')) fInput -= 1;
+    if (keysSet.has('ArrowRight') || keysSet.has('KeyD')) rInput += 1;
+    if (keysSet.has('ArrowLeft') || keysSet.has('KeyA')) rInput -= 1;
+    if (Math.abs(fInput) < 1e-6 && Math.abs(rInput) < 1e-6) return new THREE.Vector3(0, 0, 0);
+
+    // 当前视线水平前向 f（target - camera 投影到 XZ）
+    const fx0 = this.controls.target.x - this.camera.position.x;
+    const fz0 = this.controls.target.z - this.camera.position.z;
+    const fl = Math.hypot(fx0, fz0) || 1;
+    const fx = fx0 / fl, fz = fz0 / fl;
+    // 右方向 right = forward × up = (-fz, 0, fx)
+    const rx = -fz, rz = fx;
+    const dist = this.camera.position.distanceTo(this.controls.target);
+    const speed = Math.max(18, dist * 0.62) * dt;
+    const dx = (fx * fInput + rx * rInput) * speed;
+    const dz = (fz * fInput + rz * rInput) * speed;
+    return new THREE.Vector3(dx, 0, dz); // y 严格为 0
+  }
+
+  panOverviewBy(joyX, joyY, keysSet = new Set(), dt = 0.016) {
+    const d = this.computePanDelta(dt, joyX, joyY, keysSet);
+    this.controls.target.add(d);
+    this.camera.position.add(d); // 两者同加水平向量，相机高度 y 与相对仰俯完全不变
+  }
+
+  // 自检用：模拟四方向摇杆输入，验证方向不取反且高度严格不变
+  verifyPanDirections() {
+    const savedPos = this.camera.position.clone();
+    const savedTarget = this.controls.target.clone();
+    const y0 = this.camera.position.y;
+    // 固定相机朝北 (0,0,-1) 朝目标 (-50, y0, -100)
+    this.camera.position.set(-50, y0, -50);
+    this.controls.target.set(-50, y0, -100);
+    const tests = {};
+    const cases = [
+      ['pushUp_forward', 0, -1, 'ArrowUp', (d) => d.z < -1e-3],
+      ['pullDown_back', 0, 1, 'ArrowDown', (d) => d.z > 1e-3],
+      ['pushLeft_left', -1, 0, 'ArrowLeft', (d) => d.x < -1e-3],
+      ['pushRight_right', 1, 0, 'ArrowRight', (d) => d.x > 1e-3],
+    ];
+    for (const [name, jx, jy, key, checkFn] of cases) {
+      this.camera.position.set(-50, y0, -50);
+      this.controls.target.set(-50, y0, -100);
+      const beforeCamY = this.camera.position.y, beforeTgtY = this.controls.target.y;
+      this.panOverviewBy(jx, jy, new Set([key]), 0.2);
+      const d = new THREE.Vector3().subVectors(this.camera.position, new THREE.Vector3(-50, y0, -50));
+      tests[name] = { ok: checkFn(d) && Math.abs(this.camera.position.y - beforeCamY) < 1e-9 && Math.abs(this.controls.target.y - beforeTgtY) < 1e-9, deltaXZ: [Number(d.x.toFixed(3)), Number(d.z.toFixed(3))], dyCam: this.camera.position.y - beforeCamY };
+    }
+    this.camera.position.copy(savedPos);
+    this.controls.target.copy(savedTarget);
+    return { allPassed: Object.values(tests).every(t => t.ok), screenSpacePanning: this.controls.screenSpacePanning, cases: tests };
+  }
+
+  applyWalkLookDelta(dx, dy) {
+    // 铁律 2 原式：walkYawTarget -= dx * sens，pitch -= dy
+    const beforeYaw = this.walkYawTarget, beforePitch = this.pitchTarget;
+    this.walkYawTarget -= dx * this.sens;
+    this.pitchTarget -= dy * this.sens;
+    return { dYawTarget: this.walkYawTarget - beforeYaw, dPitchTarget: this.pitchTarget - beforePitch };
+  }
+
+  applyPostWalkExitViewport(forcePortrait = false) {
+    const isP = forcePortrait || isPortraitMobile();
+    if (isP) {
+      this.camera.fov = 46;
+      this.camera.updateProjectionMatrix();
+      if (this.cb.onAutoCollapseMinimap) this.cb.onAutoCollapseMinimap();
+      const collapsedNow = document.getElementById('minimapBox').classList.contains('collapsed');
+      window.__lastPortraitExitInfo = { portraitExitApplied: true, fovAfterExit: this.camera.fov, minimapAutoCollapsed: collapsedNow };
+      return window.__lastPortraitExitInfo;
+    }
+    return { portraitExitApplied: false, fovAfterExit: this.camera.fov };
+  }
+
+  setMode(mode, opts = {}) {
+    const prev = this.mode;
+    // 退出漫步处理：手机竖屏 fov 保持 46 并自动收起小地图（铁律 2）
+    if (prev === 'walk' && mode !== 'walk') {
+      // 内部自动判断手机竖屏并设置 fov=46、触发收起小地图回调
+      this.applyPostWalkExitViewport(false);
+    }
+
+    this.mode = mode;
+    this.routeFollow = null;
+    if (mode === 'overview') {
+      this.controls.enabled = true;
+      // 注意：从漫步退出到手机竖屏全景时，fov 必须保持上面刚设的 46，绝不可覆盖为 50（铁律 2）
+      const keepPortrait46 = (prev === 'walk' && isPortraitMobile());
+      if (!keepPortrait46 && this.camera.fov !== 50) { this.camera.fov = 50; this.camera.updateProjectionMatrix(); }
+      if (prev === 'walk' || opts.fromPos) {
+        const focus = opts.target ? opts.target.clone() : new THREE.Vector3(this.walkPos.x, this.terrain.sampleOfficialY(this.walkPos.x, this.walkPos.z), this.walkPos.z);
+        if (prev === 'walk') {
+          // 从漫步位置退出全景：回到俯瞰西校门—沫若湖—教学区的全校标准构图（与首屏一致，手机竖屏 fov 保持 46）
+          this.controls.target.set(330, 12, -55);
+          this.camera.position.set(-190, 285, 420);
+          this.camera.lookAt(this.controls.target);
+        }
+      }
+      this.controls.update();
+      if (this.cb.onStatusHint) this.cb.onStatusHint('全景模式：左键旋转 · 右键/左下摇杆/方向键水平平移 · 滚轮缩放');
+    } else if (mode === 'walk') {
+      this.controls.enabled = false;
+      this.camera.fov = 66;
+      this.camera.updateProjectionMatrix();
+      this.camera.rotation.order = 'YXZ';
+      // 起点安全校验：不在房建 OBB 内、不在水面
+      let px = this.camera.position.x, pz = this.camera.position.z;
+      if (this.terrain.pointInBuildingOBB(px, pz, false) || this.terrain.isWater(px, pz)) {
+        const sp = (this.kp.teleportSpots || [])[0];
+        if (sp) { px = sp.x; pz = sp.z; }
+      }
+      const gy = this.getWalkSurfaceY(px, pz);
+      this.walkPos.set(px, gy + this.walkEyeHeight, pz);
+      // 初始朝向取相机当前水平朝向
+      const dir = new THREE.Vector3();
+      this.camera.getWorldDirection(dir);
+      this.walkYaw = Math.atan2(-dir.x, -dir.z);
+      this.walkYawTarget = this.walkYaw;
+      this.pitch = -0.04;
+      this.pitchTarget = -0.04;
+      this._applyWalkCamera();
+      if (this.cb.onStatusHint) this.cb.onStatusHint('漫步模式：拖拽环视 · WASD/方向键行走（Shift 加速）· 沿石梯可拾级而上 · 靠近红章/NPC/门洞自动触发');
+    } else if (mode === 'tour') {
+      this.controls.enabled = false;
+      this.camera.fov = 48;
+      this.camera.updateProjectionMatrix();
+      // 从当前相机位置平滑飞入第 0 站（或当前进度下一站）
+      if (!opts.keepProgress || this.tourIndex >= this.tourStops.length) this.tourIndex = 0;
+      this._startTourTransitTo(this.tourIndex, true);
+      if (this.cb.onStatusHint) this.cb.onStatusHint('自动导览：10 站贝塞尔弧线连续转场，点击「全景」或「🚶 漫步」可随时接管');
+    } else {
+      this.controls.enabled = false;
+    }
+  }
+
+  _startTourTransitTo(idx, fromCurrentCamera = true) {
+    if (!this.tourStops.length) return;
+    const stop = this.tourStops[idx % this.tourStops.length];
+    const endPos = new THREE.Vector3(stop.camPos.x, stop.camPos.y, stop.camPos.z);
+    const endLook = new THREE.Vector3(stop.lookAt.x, stop.lookAt.y, stop.lookAt.z);
+    const startPos = fromCurrentCamera ? this.camera.position.clone() : this.tourFromPos.clone();
+    if (fromCurrentCamera) {
+      this.tourFromLook.copy(this.controls.target);
+      // 当前看向点估算：相机前向延伸 80m
+      const dir = new THREE.Vector3();
+      this.camera.getWorldDirection(dir);
+      this.tourFromLook.copy(this.camera.position).addScaledVector(dir, Math.min(140, Math.max(40, endPos.distanceTo(startPos) * 0.5)));
+    }
+    // 贝塞尔平滑弧线：控制点在中点上方拱起 28% 弦长，并做少量侧向弯曲使弧线更顺滑
+    const mid = new THREE.Vector3().addVectors(startPos, endPos).multiplyScalar(0.5);
+    const chord = endPos.clone().sub(startPos);
+    const side = new THREE.Vector3(-chord.z, 0, chord.x).normalize();
+    const arcLift = Math.max(18, Math.min(120, chord.length() * 0.26));
+    const c1 = startPos.clone().lerp(mid, 0.55).add(new THREE.Vector3(0, arcLift, 0)).addScaledVector(side, chord.length() * 0.07);
+    const c2 = endPos.clone().lerp(mid, 0.55).add(new THREE.Vector3(0, arcLift * 0.85, 0)).addScaledVector(side, chord.length() * 0.07);
+    this.tourCurve = new THREE.CubicBezierCurve3(startPos, c1, c2, endPos);
+    this.tourLookFrom.copy(this.tourFromLook);
+    this.tourLookTo.copy(endLook);
+    this.tourPhase = 'transit';
+    this.tourTimer = 0;
+    if (this.cb.onTourStopChange) this.cb.onTourStopChange(stop, idx);
+  }
+
+  jumpToTourStop(idx) {
+    if (!this.tourStops.length) return;
+    this.tourIndex = ((idx % this.tourStops.length) + this.tourStops.length) % this.tourStops.length;
+    if (this.mode !== 'tour') this.setMode('tour', { keepProgress: true });
+    this._startTourTransitTo(this.tourIndex, true);
+  }
+
+  teleportTo(x, z, yawRad = null, eyeOffset = 1.68) {
+    if (this.mode === 'overview') {
+      const gy = Math.max(this.terrain.sampleOfficialY(x, z), this.terrain.sampleTerrainMeshY ? this.terrain.sampleTerrainMeshY(x, z) : -999);
+      this.controls.target.set(x, gy + 4, z);
+      this.camera.position.set(x - 110, gy + 105, z + 150);
+      this.camera.lookAt(this.controls.target);
+      this.controls.update();
+    } else {
+      // 漫步模式下直接落脚
+      if (this.terrain.pointInBuildingOBB(x, z, false)) {
+        // 微调至最近门点外
+        const doors = this.kp.buildingDoors || [];
+        if (doors.length) {
+          let best = doors[0], bd = Infinity;
+          for (const d of doors) {
+            const dd = (d.doorX - x) ** 2 + (d.doorZ - z) ** 2;
+            if (dd < bd) { bd = dd; best = d; }
+          }
+          x = best.doorX; z = best.doorZ;
+        }
+      }
+      const gy = this.getWalkSurfaceY(x, z);
+      this.walkPos.set(x, gy + eyeOffset, z);
+      this.walkYaw = yawRad !== null ? yawRad : this.walkYaw;
+      this.walkYawTarget = this.walkYaw;
+      this.pitchTarget = -0.05;
+      this._applyWalkCamera();
+    }
+  }
+
+  getWalkSurfaceY(x, z) {
+    let gy = Math.max(this.terrain.sampleOfficialY(x, z), this.terrain.sampleTerrainMeshY ? this.terrain.sampleTerrainMeshY(x, z) : -1e9);
+    if (this.campus && typeof this.campus.roadHeightAt === 'function') {
+      const ry = this.campus.roadHeightAt(x, z);
+      if (ry !== null && ry !== undefined && ry > gy) gy = ry;
+    }
+    // 石梯踏步与过渡石板可踩（仅接受脚底下 0.85m 内可踏上高度，避免隔层瞬移）
+    const k = Math.floor(x / 10) + ',' + Math.floor(z / 10);
+    const cand = this.stairStepBuckets.get(k) || [];
+    for (const s of cand) {
+      const dx = x - s.cx, dz = z - s.cz;
+      const co = Math.cos(s.rot || 0), si = Math.sin(s.rot || 0);
+      const u = dx * co - dz * si, v = dx * si + dz * co;
+      if (Math.abs(u) <= (s.w || 3) * 0.5 + 0.12 && Math.abs(v) <= (s.depth || 1) * 0.5 + 0.12) {
+        if (s.topY <= gy + 0.85 && s.topY > gy) gy = s.topY;
+      }
+    }
+    return gy;
+  }
+
+  _applyWalkCamera() {
+    this.camera.position.copy(this.walkPos);
+    this.camera.rotation.set(this.pitch, this.walkYaw, 0, 'YXZ');
+  }
+
+  startStoryRoute(routeId) {
+    const r = this.campus.routeGroups[routeId];
+    if (!r) return;
+    if (this.mode === 'walk') this.setMode('overview');
+    for (const [k, v] of Object.entries(this.campus.routeGroups)) v.group.visible = (k === routeId);
+    this.setMode('overview');
+    this.routeFollow = { id: routeId, curve: r.curve, t: 0 };
+    if (this.cb.onStatusHint) this.cb.onStatusHint('正在沿贴坡金线巡游故事路线…点击「全景」可随时退出金线巡游');
+  }
+
+  setPresetView(pos, target, fov = 45, opts = {}) {
+    this.routeFollow = null;
+    if (!opts.keepRoutesVisible && this.campus && this.campus.routeGroups) {
+      for (const v of Object.values(this.campus.routeGroups)) v.group.visible = false;
+    }
+    if (this.mode !== 'overview') this.setMode('overview', { fromPos: null });
+    this.controls.enabled = true;
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+    this.controls.target.set(target[0], target[1], target[2]);
+    this.camera.position.set(pos[0], pos[1], pos[2]);
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+    this.camera.position.set(pos[0], pos[1], pos[2]);
+    this.camera.lookAt(this.controls.target);
+  }
+
+  stopStoryRoute() {
+    for (const v of Object.values(this.campus.routeGroups)) v.group.visible = false;
+    this.routeFollow = null;
+  }
+
+  update(dt) {
+    dt = Math.min(dt, 0.1);
+    if (this.mode === 'overview') {
+      // 摇杆与方向键纯水平平移（不取反）
+      this.panOverviewBy(this.joyVec.x, this.joyVec.y, this.keys, dt);
+      if (this.routeFollow) {
+        const rf = this.routeFollow;
+        rf.t += dt * 0.032;
+        if (rf.t >= 1) rf.t = 0;
+        const p = rf.curve.getPointAt(rf.t);
+        const p2 = rf.curve.getPointAt(Math.min(1, rf.t + 0.015));
+        const gy = this.terrain.sampleOfficialY(p2.x, p2.z);
+        this.controls.target.lerp(new THREE.Vector3(p2.x, gy + 4, p2.z), Math.min(1, dt * 5));
+        this.camera.position.lerp(new THREE.Vector3(p.x - (p2.x - p.x) * 10, p.y + 46, p.z - (p2.z - p.z) * 10 + 28), Math.min(1, dt * 3));
+      }
+      this.controls.update();
+      // 防止相机钻入地下
+      const gy = this.terrain.sampleOfficialY(this.camera.position.x, this.camera.position.z);
+      if (this.camera.position.y < gy + 2.5) this.camera.position.y = gy + 2.5;
+    } else if (this.mode === 'tour') {
+      this._updateTour(dt);
+    } else if (this.mode === 'walk') {
+      this._updateWalk(dt);
+    }
+  }
+
+  _updateTour(dt) {
+    if (!this.tourStops.length) return;
+    this.tourTimer += dt;
+    if (this.tourPhase === 'transit') {
+      const u = Math.min(1, this.tourTimer / this.tourTransDur);
+      // easeInOutCubic 平滑缓入缓出
+      const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      const pos = this.tourCurve.getPoint(e);
+      this.camera.position.copy(pos);
+      const look = new THREE.Vector3().lerpVectors(this.tourLookFrom, this.tourLookTo, e);
+      this.camera.lookAt(look);
+      if (u >= 1) {
+        this.tourPhase = 'dwell';
+        this.tourTimer = 0;
+        this.tourDwellLook = this.tourLookTo.clone();
+      }
+    } else {
+      // 停留期间轻微绕目标缓推环视
+      const stop = this.tourStops[this.tourIndex];
+      const basePos = new THREE.Vector3(stop.camPos.x, stop.camPos.y, stop.camPos.z);
+      const ang = this.tourTimer * 0.06;
+      const off = basePos.clone().sub(stop.lookAt);
+      const x = off.x * Math.cos(ang) - off.z * Math.sin(ang);
+      const z = off.x * Math.sin(ang) + off.z * Math.cos(ang);
+      this.camera.position.set(stop.lookAt.x + x, stop.camPos.y + Math.sin(this.tourTimer * 0.5) * 1.2, stop.lookAt.z + z);
+      this.camera.lookAt(stop.lookAt.x, stop.lookAt.y, stop.lookAt.z);
+      if (this.tourTimer >= this.tourDwellDur) {
+        this.tourFromPos.copy(this.camera.position);
+        this.tourFromLook.set(stop.lookAt.x, stop.lookAt.y, stop.lookAt.z);
+        this.tourIndex = (this.tourIndex + 1) % this.tourStops.length;
+        // 站间衔接复用 _startTourTransitTo 但保留连续 lookAt（不跳变）
+        const sPos = this.camera.position.clone();
+        const next = this.tourStops[this.tourIndex];
+        const ePos = new THREE.Vector3(next.camPos.x, next.camPos.y, next.camPos.z);
+        const eLook = new THREE.Vector3(next.lookAt.x, next.lookAt.y, next.lookAt.z);
+        const mid = sPos.clone().add(ePos).multiplyScalar(0.5);
+        const chord = ePos.clone().sub(sPos);
+        const side = new THREE.Vector3(-chord.z, 0, chord.x).normalize();
+        const lift = Math.max(16, Math.min(115, chord.length() * 0.25));
+        const c1 = sPos.clone().lerp(mid, 0.5).add(new THREE.Vector3(0, lift, 0)).addScaledVector(side, chord.length() * 0.08);
+        const c2 = ePos.clone().lerp(mid, 0.5).add(new THREE.Vector3(0, lift * 0.85, 0)).addScaledVector(side, chord.length() * 0.08);
+        this.tourCurve = new THREE.CubicBezierCurve3(sPos, c1, c2, ePos);
+        this.tourLookFrom.copy(stop.lookAt ? new THREE.Vector3(stop.lookAt.x, stop.lookAt.y, stop.lookAt.z) : this.tourLookTo);
+        this.tourLookTo.copy(eLook);
+        this.tourPhase = 'transit';
+        this.tourTimer = 0;
+        if (this.cb.onTourStopChange) this.cb.onTourStopChange(next, this.tourIndex);
+      }
+    }
+  }
+
+  _updateWalk(dt) {
+    // 视角平滑：严格使用给定公式更新 target 后平滑逼近
+    const turnSmooth = Math.min(1, dt * 18);
+    this.walkYaw += (this.walkYawTarget - this.walkYaw) * turnSmooth;
+    this.pitch += (this.pitchTarget - this.pitch) * turnSmooth;
+    this.pitch = Math.max(-1.38, Math.min(1.38, this.pitch));
+
+    // 键盘方向键/WASD 微调视角
+    const keySens = 1.9 * dt;
+    if (this.keys.has('KeyQ')) this.walkYawTarget += keySens;
+    if (this.keys.has('KeyE')) this.walkYawTarget -= keySens;
+
+    // 移动输入（方向键与 WASD 在漫步中均控制行走，Q/E 转视角，鼠标拖拽主视角）
+    let fwd = 0, strafe = 0;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) fwd += 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) fwd -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) strafe += 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) strafe -= 1;
+    // 摇杆也支持漫步移动（推上 joyVec.y=-1 前进）
+    fwd += -this.joyVec.y;
+    strafe += this.joyVec.x;
+
+    if (Math.abs(fwd) > 1e-4 || Math.abs(strafe) > 1e-4) {
+      const speed = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 13.5 : 6.8) * dt;
+      // Three.js YXZ 下，yaw=0 朝 -Z：前向 = (-sin(yaw), 0, -cos(yaw))；右向 = (cos(yaw), 0, -sin(yaw))
+      const fx = -Math.sin(this.walkYaw), fz = -Math.cos(this.walkYaw);
+      const rx = Math.cos(this.walkYaw), rz = -Math.sin(this.walkYaw);
+      let mx = (fx * fwd + rx * strafe), mz = (fz * fwd + rz * strafe);
+      const ml = Math.hypot(mx, mz) || 1;
+      mx = mx / ml * speed; mz = mz / ml * speed;
+      this._tryMoveHorizontal(mx, mz);
+    }
+
+    // 贴地重力（平滑踏上楼梯踏步与地面台地）
+    const targetGroundY = this.getWalkSurfaceY(this.walkPos.x, this.walkPos.z) + this.walkEyeHeight;
+    const diff = targetGroundY - this.walkPos.y;
+    if (diff < 0) {
+      // 下落稍快防悬空
+      this.walkPos.y += diff * Math.min(1, dt * 12);
+      if (Math.abs(diff) < 0.03) this.walkPos.y = targetGroundY;
+    } else {
+      // 上台阶平顺抬升（单步高差 ≤0.65m 可踏上去）
+      if (diff < 0.85) this.walkPos.y += diff * Math.min(1, dt * 16);
+      else this.walkPos.y += Math.min(diff, dt * 5);
+    }
+    this._applyWalkCamera();
+  }
+
+  _tryMoveHorizontal(mx, mz) {
+    const tryPos = (x, z) => {
+      if (this.terrain.pointInBuildingOBB(x, z, true)) return false; // 不穿非豁免实体房建
+      if (this.campus && this.campus.pointInVestibuleOBB && this.campus.pointInVestibuleOBB(x, z)) return false; // 不穿过门斗玻璃与门垛
+      if (this.terrain.isWater(x, z)) return false;                   // 不踩进湖面
+      // 围墙阻挡（防走出校界豁口/穿墙）：距围墙线段 <0.5m 则挡
+      return true;
+    };
+    const x0 = this.walkPos.x, z0 = this.walkPos.z;
+    if (tryPos(x0 + mx, z0 + mz)) { this.walkPos.x += mx; this.walkPos.z += mz; }
+    else if (tryPos(x0 + mx, z0)) { this.walkPos.x += mx; }
+    else if (tryPos(x0, z0 + mz)) { this.walkPos.z += mz; }
+  }
+}

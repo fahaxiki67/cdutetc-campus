@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>成理工程时光影集 · 3D 山地校园</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./css/main.css?v=3">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js?v=3"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="webgl"></canvas>
+
+  <div id="loadingMask">
+    <div class="load-card">
+      <div class="load-seal">成理</div>
+      <div class="load-title">成理工程时光影集</div>
+      <div class="load-sub" id="loadProgressText">正在加载山地校园与 157 处校园场景…</div>
+    </div>
+  </div>
+
+  <div id="danmuLayer" class="danmu-layer danmu" aria-live="off"></div>
+
+  <header id="topBar" class="top-bar">
+    <div class="brand-block">
+      <div class="brand-name">成理工程时光影集</div>
+      <div class="brand-sub">乐山肖坝路 222 号 · 沫若湖畔山地校园</div>
+    </div>
+
+    <nav id="weatherBar" class="weather-bar" aria-label="季节天气切换">
+      <button class="wx-btn active" data-weather="spring" title="春季樱花">🌸 春樱</button>
+      <span class="wx-sep">|</span>
+      <button class="wx-btn" data-weather="summer" title="盛夏浓荫">☀ 盛夏</button>
+      <span class="wx-sep">|</span>
+      <button class="wx-btn" data-weather="autumn" title="秋叶金黄">🍂 秋叶</button>
+      <span class="wx-sep">|</span>
+      <button class="wx-btn" data-weather="winter" title="冬雪覆盖">❄ 冬雪</button>
+      <span class="wx-sep">|</span>
+      <button class="wx-btn" data-weather="storm" title="雷雨天气">⛈ 雷雨</button>
+    </nav>
+
+    <div class="top-right-controls">
+      <select id="eraSelect" class="pill-select" title="切换校园年代">
+        <option value="2026">年代：2026 今貌</option>
+        <option value="2014">年代：2014 记忆</option>
+      </select>
+      <div id="musicBar" class="music-bar">
+        <button id="musicPlayBtn" class="pill-btn" title="播放/暂停">▶ 播放</button>
+        <button id="musicMuteBtn" class="pill-btn" title="独立一键静音">🔊 原声</button>
+        <button id="musicNextBtn" class="pill-btn" title="下一首">⏭ 下一首</button>
+        <span id="musicTrackName" class="music-track">《起风了》</span>
+      </div>
+    </div>
+  </header>
+
+  <div id="subBar" class="sub-bar">
+    <div class="mode-group" role="group" aria-label="漫游模式">
+      <button id="btnModeOverview" class="mode-btn active" data-mode="overview">全景</button>
+      <button id="btnModeTour" class="mode-btn" data-mode="tour">自动导览</button>
+      <button id="btnModeWalk" class="mode-btn" data-mode="walk">🚶 漫步</button>
+    </div>
+    <div id="indoorModeIndicator" class="indoor-mode-indicator hidden">🏫 室内漫游</div>
+    <div class="feature-group">
+      <button class="feat-btn" data-panel="pano">360° 全景</button>
+      <button class="feat-btn" data-panel="gallery">时光影集 <span class="cnt">313</span></button>
+      <button class="feat-btn" data-panel="compare">今昔对照</button>
+      <button class="feat-btn" data-panel="routes">故事路线</button>
+      <button class="feat-btn" data-panel="stamps">记忆印章 <span id="stampCountBadge" class="cnt">0/7</span></button>
+      <button class="feat-btn" data-panel="teleport">快捷传送</button>
+      <button class="feat-btn" data-panel="timeline">校史长廊</button>
+      <button id="dmToggleBtn" class="feat-btn" type="button">💬 发弹幕</button>
+      <button id="btnLabels" class="feat-btn active" type="button" title="显示或隐藏校园地标铭牌">🏷 地标铭牌</button>
+      <button id="btnPostcard" class="feat-btn" type="button" title="定制校友明信片">📮 校友明信片</button>
+      <button id="btnAbout" class="feat-btn" type="button" title="校园导览说明">ⓘ 导览说明</button>
+    </div>
+  </div>
+
+  <div id="danmuComposer" class="danmu-composer hidden">
+    <div class="dc-row">
+      <input id="dmNick" type="text" maxlength="12" placeholder="昵称（必填）" value="沫若校友">
+      <select id="dmCohort" class="dc-cohort">
+        <option value="">届别徽标</option>
+        <option value="85级">85级</option>
+        <option value="95级">95级</option>
+        <option value="05级">05级</option>
+        <option value="11级">11级</option>
+        <option value="14级">14级</option>
+        <option value="20级">20级</option>
+        <option value="26届">26届</option>
+      </select>
+    </div>
+    <div class="dc-row">
+      <input id="dmText" type="text" maxlength="60" placeholder="写下你的校园记忆…">
+      <button id="dmSendBtn" class="dm-send">发射</button>
+    </div>
+    <div id="dmHint" class="dc-hint">昵称＋届别徽标双必填 · 文明留言</div>
+  </div>
+
+  <div id="joyPad" class="joy-pad">
+    <div class="joy-title">平移视角 · 水平移动</div>
+    <div class="joy-pad-grid">
+      <span></span><button class="joy-key" data-dir="up">↑</button><span></span>
+      <button class="joy-key" data-dir="left">←</button><div id="joyKnob" class="joy-knob"></div><button class="joy-key" data-dir="right">→</button>
+      <span></span><button class="joy-key" data-dir="down">↓</button><span></span>
+    </div>
+  </div>
+
+  <div id="quickSpots" class="quick-spots"></div>
+
+  <aside id="minimapBox" class="minimap-box">
+    <div class="mm-head">
+      <span class="mm-title"><span class="lbl-expanded">校园小地图</span><span class="lbl-collapsed">🗺 地图</span></span>
+      <div class="mm-actions">
+        <button id="mmToggleBase" class="mm-btn">切卫星</button>
+        <button id="mmCollapseBtn" class="mm-btn"><span class="lbl-expanded">收起</span><span class="lbl-collapsed">展开</span></button>
+      </div>
+    </div>
+    <div class="mm-body" id="mmBody">
+      <div class="mm-canvas-wrap" id="mmWrap">
+        <img id="mmBgImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=3" alt="校园小地图底图" draggable="false">
+        <canvas id="mmOverlay" width="1024" height="829"></canvas>
+      </div>
+      <div class="mm-legend">● 我的位置　<span style="color:#c0392b">●</span> 红章　<span style="color:#d35400">●</span> 触发点</div>
+    </div>
+  </aside>
+
+  <section id="sideDrawer" class="side-drawer hidden" aria-label="内容面板">
+    <div class="drawer-head">
+      <h2 id="drawerTitle">面板</h2>
+      <button id="drawerCloseBtn" class="close-btn" aria-label="关闭">✕</button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </section>
+
+  <div id="lightbox" class="lightbox hidden">
+    <button id="lightboxClose" class="lb-close">✕ 关闭</button>
+    <div class="lb-inner">
+      <img id="lightboxImg" alt="影集大图">
+      <div id="lightboxCaption" class="lb-caption"></div>
+    </div>
+  </div>
+
+  <div id="npcBubble" class="npc-bubble hidden"></div>
+
+  <div id="interiorBar" class="interior-bar hidden">
+    <div class="ib-info">
+      <strong id="ibTitle">室内空间</strong>
+      <span id="ibBasis" class="ib-basis"></span>
+    </div>
+    <div class="ib-btns">
+      <button id="ibTourBtn" class="pill-btn">环看导览</button>
+      <button id="ibDormEraBtn" class="pill-btn hidden">切到 2014 年代记忆</button>
+      <button id="ibBasisInfoBtn" class="pill-btn" type="button" title="查看空间比例与数据口径说明">ⓘ 口径说明</button>
+      <button id="ibExitBtn" class="pill-btn primary">返回校园 3D</button>
+    </div>
+  </div>
+
+  <div id="panoUI" class="pano-ui hidden">
+    <div class="pano-top">
+      <div>
+        <div id="panoTitle" class="pano-title">全景机位</div>
+        <div id="panoDesc" class="pano-desc"></div>
+      </div>
+      <div class="pano-controls">
+        <button id="panoQualityBtn" class="pill-btn">2K 高清</button>
+        <select id="panoSceneSelect" class="pill-select"></select>
+        <button id="panoExitBtn" class="pill-btn primary">返回 3D 校园</button>
+      </div>
+    </div>
+    <div id="panoHotspotLayer" class="pano-hotspot-layer"></div>
+    <div class="pano-footer">拖拽环视 · 滚轮缩放 · 点击画面热点跳转相邻机位 · 支持手机省流模式</div>
+  </div>
+
+  <footer id="statusBar" class="status-bar">
+    <span id="stMode">模式：全景</span>
+    <span id="stCoord">X 0.0 / Z 0.0</span>
+    <span id="stElev">高程 —</span>
+    <span id="stHint">左键旋转 · 右键/摇杆平移 · 滚轮缩放</span>
+    <span id="stDisclaimer" class="st-disclaimer">校友公益留念 · 非学校官网 · 音乐图文版权归校方及原作者所有</span>
+  </footer>
+</div>
+<script type="module" src="./js/main.js?v=3"></script>
+</body>
+</html>

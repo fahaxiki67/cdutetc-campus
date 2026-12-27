@@ -1,0 +1,2266 @@
+// 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、139 处深嵌实心玻璃门斗
+// 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
+import * as THREE from 'three';
+import { EXEMPT_CATS } from './terrain.js?v=3';
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
+
+export class CampusBuilder {
+  constructor(bundle, styles, terrain, keyPoints, quality = 'high', opts = {}) {
+    this.bundle = bundle;
+    this.styles = styles || {};
+    this.terrain = terrain;
+    this.kp = keyPoints;
+    this.quality = quality;
+    this.cleanCopy = opts.cleanCopy || null;
+    this.blueprints = opts.blueprints || {};
+    this.storyRoutesData = opts.storyRoutesData || null;
+    this.era = '2026';
+
+    this.group = new THREE.Group();
+    this.group.name = 'campusEraRootGroup';
+
+    this.geoPool = {
+      unitBox: new THREE.BoxGeometry(1, 1, 1),
+      unitCyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 10),
+      unitCyl6: new THREE.CylinderGeometry(0.5, 0.62, 1, 7),
+      roofPrism: this._makePrismGeometry(),
+      quadXY: new THREE.PlaneGeometry(1, 1),
+      quadXZ: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    };
+
+    this.materialCache = new Map();
+    this.facadeTexCache = new Map();
+    this.v2TexCache = new Map();
+    this.eraTintMaterials = [];
+
+    this.buildingGroups = new Map();
+    this.windowMatrices = [];
+    this.sillMatrices = [];
+    this.treePositions = [];
+    this.lampPositions = [];
+    this.stairStepsAudit = [];
+    this.landingSlabsAudit = [];
+    this.cheekWallsAudit = [];
+    this.walkableExtraSteps = [];
+    this.stairStepInstances = [];
+    this.railMatrices = [];
+    this.stringerMatrices = [];
+    this.landingSlabMatrices = [];
+    this.vestibuleBoxes2D = [];
+    this.canopySets = {};
+    this.snowItems = [];
+    this.roadSegments2D = [];
+    this.roadMarkingVertices = [];
+    this._roadTriBuckets = new Map();
+    this._staticBoxBuckets = new Map();
+    this._geoInstBuckets = new Map();
+    this._batchStatic = false;
+    this.currentWeather = 'spring';
+
+    this._initSharedTextures();
+
+    this._batchStatic = true;
+    this._buildRoadsAndLots();
+    this._buildBuildings();
+    this._buildStairs();
+    this._buildRetainingAndPerimeterWalls();
+    this._buildTreesAndLamps();
+    this._buildStoryRouteLines();
+    this._buildSeasonCanopiesAndSnow();
+    this._flushStaticBatches();
+    this._flushWindows();
+    this._flushStairAndRailInstances();
+    this._batchStatic = false;
+
+    this.setWeather('spring');
+  }
+
+  _initSharedTextures() {
+    const base = window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href;
+    const loader = new THREE.TextureLoader();
+    const loadRepeat = (file, rx = 1, ry = 1) => {
+      const key = file + '|' + rx + '|' + ry;
+      if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
+      const tex = loader.load(base + 'textures/' + file + '?v=3');
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.repeat.set(rx, ry);
+      this.v2TexCache.set(key, tex);
+      return tex;
+    };
+    this.sharedTex = {
+      asphalt: loadRepeat('asphalt_road.webp', 1, 1),
+      rubble: loadRepeat('rubble_stone_wall.webp', 1, 1),
+      plaza: loadRepeat('plaza_stone_tiles.webp', 1, 1),
+      terrazzo: loadRepeat('terrazzo_floor.webp', 1, 1),
+      wood: loadRepeat('wood_desk.webp', 1, 1),
+    };
+    // 窗框+玻璃+窗台二合一面片纹理（单面片 2 三角面替代旧窗台盒子）
+    const wcv = document.createElement('canvas');
+    wcv.width = 128; wcv.height = 128;
+    const wc = wcv.getContext('2d');
+    wc.fillStyle = '#ECE7DC';
+    wc.fillRect(0, 0, 128, 128);
+    const grad = wc.createLinearGradient(12, 10, 112, 116);
+    grad.addColorStop(0, '#3E6F8C');
+    grad.addColorStop(0.55, '#5B93B2');
+    grad.addColorStop(1, '#2F5975');
+    wc.fillStyle = grad;
+    wc.fillRect(11, 9, 106, 104);
+    // 斜向天光反射带
+    wc.fillStyle = 'rgba(210,238,250,0.22)';
+    wc.beginPath(); wc.moveTo(20, 113); wc.lineTo(70, 9); wc.lineTo(92, 9); wc.lineTo(42, 113); wc.closePath(); wc.fill();
+    // 十字窗棂
+    wc.fillStyle = '#ECE7DC';
+    wc.fillRect(61, 9, 6, 104);
+    wc.fillRect(11, 58, 106, 5);
+    // 窗台亮边与窗套阴影
+    wc.fillStyle = '#F7F3EA'; wc.fillRect(4, 112, 120, 10);
+    wc.fillStyle = 'rgba(60,45,30,0.22)'; wc.fillRect(11, 9, 106, 4);
+    const wtex = new THREE.CanvasTexture(wcv);
+    wtex.colorSpace = THREE.SRGBColorSpace;
+    wtex.anisotropy = 4;
+    this.windowTex = wtex;
+
+    // 停车场车位线贴图（1 张纹理全校园停车场共享）
+    const pcv = document.createElement('canvas');
+    pcv.width = 256; pcv.height = 256;
+    const pc = pcv.getContext('2d');
+    pc.fillStyle = '#626567'; pc.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1800; i++) {
+      pc.fillStyle = i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)';
+      pc.fillRect((i * 37) % 256, (i * 91) % 256, 2, 2);
+    }
+    pc.fillStyle = '#EAE5D8';
+    for (let x = 16; x < 256; x += 32) { pc.fillRect(x, 12, 3, 92); pc.fillRect(x, 152, 3, 92); }
+    const ptex = new THREE.CanvasTexture(pcv);
+    ptex.colorSpace = THREE.SRGBColorSpace;
+    ptex.wrapS = THREE.RepeatWrapping; ptex.wrapT = THREE.RepeatWrapping;
+    this.parkingTex = ptex;
+  }
+
+  // 世界表面精确高程（渲染地形三角面 / pad 官方标高 / 最终道路面高取最大值，保证贴地不陷不悬）
+  renderGroundY(x, z) {
+    const m = this.terrain.sampleTerrainMeshY(x, z);
+    const o = this.terrain.sampleOfficialY(x, z);
+    const r = this.roadHeightAt(x, z);
+    let y = Math.max(m, o);
+    if (r !== null && r !== undefined && r > y) y = r;
+    return y;
+  }
+
+  surfaceYAt(x, z) {
+    return this.renderGroundY(x, z);
+  }
+
+  roadHeightAt(x, z) {
+    const k = Math.floor(x / 16) + ',' + Math.floor(z / 16);
+    const arr = this._roadTriBuckets.get(k);
+    if (!arr) return null;
+    let best = null;
+    for (let i = 0; i < arr.length; i++) {
+      const t = arr[i];
+      if (x < t.minX || x > t.maxX || z < t.minZ || z > t.maxZ) continue;
+      const den = (t.bz - t.cz) * (t.ax - t.cx) + (t.cx - t.bx) * (t.az - t.cz);
+      if (Math.abs(den) < 1e-8) continue;
+      const l1 = ((t.bz - t.cz) * (x - t.cx) + (t.cx - t.bx) * (z - t.cz)) / den;
+      const l2 = ((t.cz - t.az) * (x - t.cx) + (t.ax - t.cx) * (z - t.cz)) / den;
+      const l3 = 1 - l1 - l2;
+      if (l1 >= -1e-3 && l2 >= -1e-3 && l3 >= -1e-3) {
+        const y = l1 * t.ay + l2 * t.by + l3 * t.cy;
+        if (best === null || y > best) best = y;
+      }
+    }
+    return best;
+  }
+
+  _indexRoadTriangle(a, b, c) {
+    const t = {
+      ax: a.x, ay: a.y, az: a.z,
+      bx: b.x, by: b.y, bz: b.z,
+      cx: c.x, cy: c.y, cz: c.z,
+      minX: Math.min(a.x, b.x, c.x) - 0.05, maxX: Math.max(a.x, b.x, c.x) + 0.05,
+      minZ: Math.min(a.z, b.z, c.z) - 0.05, maxZ: Math.max(a.z, b.z, c.z) + 0.05,
+    };
+    const bx0 = Math.floor(t.minX / 16), bx1 = Math.floor(t.maxX / 16);
+    const bz0 = Math.floor(t.minZ / 16), bz1 = Math.floor(t.maxZ / 16);
+    for (let bx = bx0; bx <= bx1; bx++) {
+      for (let bz = bz0; bz <= bz1; bz++) {
+        const k = bx + ',' + bz;
+        if (!this._roadTriBuckets.has(k)) this._roadTriBuckets.set(k, []);
+        this._roadTriBuckets.get(k).push(t);
+      }
+    }
+  }
+
+  _roadApronAdjust(x, z, rawY) {
+    const k = Math.floor(x / 20) + ',' + Math.floor(z / 20);
+    const cand = this.terrain.doorPadBuckets ? this.terrain.doorPadBuckets.get(k) : null;
+    if (!cand) return rawY;
+    let out = rawY;
+    for (const dp of cand) {
+      const dx = x - dp.x, dz = z - dp.z;
+      if (Math.abs(dx) > 8.5 || Math.abs(dz) > 8.5) continue;
+      const d = Math.hypot(dx, dz);
+      if (d < 8.5) {
+        const s = smoothstep01((d - 4.6) / 3.9);
+        const target = Math.min(out, dp.padRelY - 0.25);
+        out = target + (out - target) * s;
+        if (d <= 6.0) out = Math.min(out, dp.padRelY + 0.03);
+      }
+    }
+    return out;
+  }
+
+  _makePrismGeometry() {
+    const geo = new THREE.BufferGeometry();
+    const v = [
+      -0.5, 0, -0.5, -0.5, 0, 0.5, 0, 1, 0.5,
+      -0.5, 0, -0.5, 0, 1, 0.5, 0, 1, -0.5,
+      0.5, 0, 0.5, 0.5, 0, -0.5, 0, 1, -0.5,
+      0.5, 0, -0.5, 0, 1, -0.5, 0, 1, 0.5,
+      -0.5, 0, 0.5, 0.5, 0, 0.5, 0, 1, 0.5,
+      0.5, 0, -0.5, -0.5, 0, -0.5, 0, 1, -0.5,
+      -0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5,
+      -0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5,
+    ];
+    const uvs = [];
+    for (let i = 0; i < v.length; i += 3) uvs.push(v[i] + 0.5, v[i + 1]);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  _getFacadeMaterial(wcHex, cat) {
+    const c = new THREE.Color(wcHex || '#D8D2C4');
+    // 色彩量化合并材质桶（控制材质总数与 draw calls）
+    const qr = Math.min(255, Math.round(c.r * 255 / 10) * 10);
+    const qg = Math.min(255, Math.round(c.g * 255 / 10) * 10);
+    const qb = Math.min(255, Math.round(c.b * 255 / 10) * 10);
+    const hex = '#' + [qr, qg, qb].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+    const key = 'facade_' + hex;
+    if (this.materialCache.has(key)) return this.materialCache.get(key);
+    const mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86, metalness: 0.02 });
+    mat.userData.baseColorHex = hex;
+    this.materialCache.set(key, mat);
+    this.eraTintMaterials.push(mat);
+    return mat;
+  }
+
+  _getMat(key, opts) {
+    const k = 'M_' + key;
+    if (!this.materialCache.has(k)) {
+      const mat = new THREE.MeshStandardMaterial(opts);
+      this.materialCache.set(k, mat);
+    }
+    return this.materialCache.get(k);
+  }
+
+  _addBox(parent, mat, x, y, z, sx, sy, sz, ry = 0, castShadow = false) {
+    if (this._batchStatic) {
+      parent.updateWorldMatrix(true, false);
+      const local = new THREE.Matrix4().compose(
+        new THREE.Vector3(x, y, z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry || 0, 0)),
+        new THREE.Vector3(sx, sy, sz)
+      );
+      const world = new THREE.Matrix4().multiplyMatrices(parent.matrixWorld, local);
+      let bucket = this._staticBoxBuckets.get(mat.uuid);
+      if (!bucket) { bucket = { mat, matrices: [] }; this._staticBoxBuckets.set(mat.uuid, bucket); }
+      bucket.matrices.push(world);
+      return { userData: {}, isBatchedProxy: true };
+    }
+    const m = new THREE.Mesh(this.geoPool.unitBox, mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.rotation.y = ry || 0;
+    m.castShadow = !!castShadow;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  }
+
+  _addGeoInstance(geo, mat, x, y, z, sx, sy, sz, ry = 0, parent = this.group) {
+    parent.updateWorldMatrix(true, false);
+    const local = new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry || 0, 0)),
+      new THREE.Vector3(sx, sy, sz)
+    );
+    const world = new THREE.Matrix4().multiplyMatrices(parent.matrixWorld, local);
+    const k = geo.uuid + '_' + mat.uuid;
+    if (!this._geoInstBuckets.has(k)) this._geoInstBuckets.set(k, { geo, mat, matrices: [] });
+    this._geoInstBuckets.get(k).matrices.push(world);
+  }
+
+  _flushStaticBatches() {
+    for (const bucket of this._staticBoxBuckets.values()) {
+      if (!bucket.matrices.length) continue;
+      const im = new THREE.InstancedMesh(this.geoPool.unitBox, bucket.mat, bucket.matrices.length);
+      bucket.matrices.forEach((m, i) => im.setMatrixAt(i, m));
+      im.instanceMatrix.needsUpdate = true;
+      im.castShadow = false;
+      im.receiveShadow = true;
+      im.name = 'staticBoxBucket_' + bucket.mat.uuid.slice(0, 6);
+      this.group.add(im);
+    }
+    this._staticBoxBuckets.clear();
+    for (const bucket of this._geoInstBuckets.values()) {
+      if (!bucket.matrices.length) continue;
+      const im = new THREE.InstancedMesh(bucket.geo, bucket.mat, bucket.matrices.length);
+      bucket.matrices.forEach((m, i) => im.setMatrixAt(i, m));
+      im.instanceMatrix.needsUpdate = true;
+      im.receiveShadow = true;
+      im.name = 'staticGeoBucket_' + bucket.mat.uuid.slice(0, 6);
+      this.group.add(im);
+    }
+    this._geoInstBuckets.clear();
+  }
+
+  // 道路平滑条带：生成带 UV 的索引外三角面、精确登记三角形重心插值表，并把所有道路合并为单网格
+  _makeSmoothRoadRibbon(points3, widthM, bucketKey, baseLiftM) {
+    const raw = points3.map(p => ({ x: p[0], z: p.length === 3 ? p[2] : p[1] }));
+    if (raw.length < 2) return;
+    const cum = [0];
+    for (let i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i].x - raw[i - 1].x, raw[i].z - raw[i - 1].z));
+    const total = cum[cum.length - 1];
+    if (total < 3) return;
+    const nBase = Math.max(3, Math.ceil(total / 2.4));
+    const centers = [];
+    let segIdx = 0;
+    for (let k = 0; k <= nBase; k++) {
+      const s = (k / nBase) * total;
+      while (segIdx < raw.length - 2 && cum[segIdx + 1] < s) segIdx++;
+      const sl = (cum[segIdx + 1] - cum[segIdx]) || 1;
+      const t = clamp((s - cum[segIdx]) / sl, 0, 1);
+      centers.push({ x: raw[segIdx].x + (raw[segIdx + 1].x - raw[segIdx].x) * t, z: raw[segIdx].z + (raw[segIdx + 1].z - raw[segIdx].z) * t, s });
+    }
+    for (let i = 1; i < centers.length - 1; i++) {
+      centers[i].x = (centers[i - 1].x + centers[i].x * 2 + centers[i + 1].x) * 0.25;
+      centers[i].z = (centers[i - 1].z + centers[i].z * 2 + centers[i + 1].z) * 0.25;
+    }
+    const sc = [0];
+    for (let i = 1; i < centers.length; i++) sc.push(sc[i - 1] + Math.hypot(centers[i].x - centers[i - 1].x, centers[i].z - centers[i - 1].z));
+    const scTotal = sc[sc.length - 1] || total;
+    const centerAt = (sIn) => {
+      const s = clamp(sIn, 0, scTotal);
+      let lo = 0, hi = sc.length - 1;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (sc[mid] <= s) lo = mid; else hi = mid; }
+      const span = (sc[hi] - sc[lo]) || 1;
+      const t = clamp((s - sc[lo]) / span, 0, 1);
+      return { x: centers[lo].x + (centers[hi].x - centers[lo].x) * t, z: centers[lo].z + (centers[hi].z - centers[lo].z) * t };
+    };
+    const half = widthM * 0.5;
+    const uFracs = [-1, 0, 1];
+    const buildRow = (sArc) => {
+      const s = clamp(sArc, 0, scTotal);
+      const c = centerAt(s);
+      const a = centerAt(s - 1.2), b = centerAt(s + 1.2);
+      let tx = b.x - a.x, tz = b.z - a.z;
+      const tl = Math.hypot(tx, tz) || 1;
+      tx /= tl; tz /= tl;
+      const nx = -tz, nz = tx;
+      const row = [];
+      for (const uf of uFracs) {
+        const px = c.x + nx * half * uf, pz = c.z + nz * half * uf;
+        const rawGy = Math.max(this.terrain.sampleOfficialY(px, pz), this.terrain.sampleTerrainMeshY(px, pz)) + baseLiftM;
+        const gy = this._roadApronAdjust(px, pz, rawGy);
+        row.push(new THREE.Vector3(px, gy, pz));
+      }
+      return { s: sInKey(s), row };
+    };
+    const sInKey = (v) => Math.round(v * 1000);
+    // 自适应细分：基础步长 ≤6m，当弦高差 >0.035m 或中心线曲率偏移 >0.18m 时对半细分（最大深度 5）
+    const sArr = [0, scTotal];
+    const nInit = Math.max(3, Math.ceil(scTotal / 6.0));
+    sArr.length = 0;
+    for (let i = 0; i <= nInit; i++) sArr.push((i / nInit) * scTotal);
+    const rowCache = new Map();
+    const getRow = (sVal) => {
+      const key = sInKey(sVal);
+      if (!rowCache.has(key)) rowCache.set(key, buildRow(sVal).row);
+      return rowCache.get(key);
+    };
+    const refine = (sA, sB, depth) => {
+      if (depth >= 5 || (sB - sA) < 1.1) return;
+      const sM = (sA + sB) * 0.5;
+      const rA = getRow(sA), rB = getRow(sB), rM = getRow(sM);
+      let need = false;
+      for (let k = 0; k < 3; k++) {
+        const linY = (rA[k].y + rB[k].y) * 0.5, linX = (rA[k].x + rB[k].x) * 0.5, linZ = (rA[k].z + rB[k].z) * 0.5;
+        if (Math.abs(rM[k].y - linY) > 0.035 || Math.hypot(rM[k].x - linX, rM[k].z - linZ) > 0.2) { need = true; break; }
+      }
+      if (need) { refine(sA, sM, depth + 1); refine(sM, sB, depth + 1); }
+    };
+    for (let i = 0; i < sArr.length - 1; i++) refine(sArr[i], sArr[i + 1], 0);
+    const finalS = Array.from(new Set(sArr.map(sInKey))).sort((a, b) => a - b).map(v => v / 1000);
+    const rows = finalS.map(sVal => getRow(sVal));
+
+    let b = this._roadGeoBuckets.get(bucketKey);
+    if (!b) { b = { pos: [], uv: [] }; this._roadGeoBuckets.set(bucketKey, b); }
+    const pushTri = (p1, p2, p3) => {
+      b.pos.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z);
+      b.uv.push(p1.x * 0.14, p1.z * 0.14, p2.x * 0.14, p2.z * 0.14, p3.x * 0.14, p3.z * 0.14);
+    };
+    const down = (v) => new THREE.Vector3(v.x, v.y - 1.25, v.z);
+    const mc = uFracs.length - 1;
+    for (let i = 0; i < rows.length - 1; i++) {
+      const r0 = rows[i], r1 = rows[i + 1];
+      // 下面顺序与 pushTri 完全一一对应，保证 roadHeightAt 与渲染三角面 100% 同构
+      for (let k = 0; k < mc; k++) {
+        this._indexRoadTriangle(r0[k], r0[k + 1], r1[k]);
+        pushTri(r0[k], r0[k + 1], r1[k]);
+        this._indexRoadTriangle(r0[k + 1], r1[k + 1], r1[k]);
+        pushTri(r0[k + 1], r1[k + 1], r1[k]);
+      }
+      if (bucketKey === 'xiaoba') {
+        const gL0 = this.terrain.sampleTerrainMeshY(r0[0].x, r0[0].z);
+        const gL1 = this.terrain.sampleTerrainMeshY(r1[0].x, r1[0].z);
+        if (r0[0].y - gL0 > 0.36 || r1[0].y - gL1 > 0.36) {
+          pushTri(down(r0[0]), down(r1[0]), r1[0]);
+          pushTri(down(r0[0]), r1[0], r0[0]);
+        }
+        const gR0 = this.terrain.sampleTerrainMeshY(r0[mc].x, r0[mc].z);
+        const gR1 = this.terrain.sampleTerrainMeshY(r1[mc].x, r1[mc].z);
+        if (r0[mc].y - gR0 > 0.36 || r1[mc].y - gR1 > 0.36) {
+          pushTri(r0[mc], r1[mc], down(r1[mc]));
+          pushTri(r0[mc], down(r1[mc]), down(r0[mc]));
+        }
+      }
+    }
+  }
+
+  _buildRoadsAndLots() {
+    this._roadGeoBuckets = new Map();
+    const curbMat = this._getMat('curbStone', { color: 0xd3cdbf, roughness: 0.85 });
+    const curbMatrices = [];
+
+    this.bundle.roads.forEach((r, rIdx) => {
+      const bucketKey = r.id === 'road_xiaoba_main' ? 'xiaoba' : 'normal';
+      // 微错缝高差（≤8cm）消除交叉路口共面闪烁，标线统一按全局最高路面 +0.03m 计算
+      const baseLiftM = 0.22 + (rIdx % 16) * 0.004;
+      this._makeSmoothRoadRibbon(r.points, r.w, bucketKey, baseLiftM);
+
+      const pts = r.points;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const x0 = pts[i][0], z0 = pts[i][2], x1 = pts[i + 1][0], z1 = pts[i + 1][2];
+        const segLen = Math.hypot(x1 - x0, z1 - z0);
+        this.roadSegments2D.push({ x0, z0, x1, z1, halfW: r.w * 0.5, id: r.id });
+        if (segLen < 0.6) continue;
+        const yaw = Math.atan2(x1 - x0, z1 - z0);
+        const nx = -(z1 - z0) / segLen, nz = (x1 - x0) / segLen;
+        const placeCurb = (r.w >= 10.5 || r.id === 'road_xiaoba_main');
+        const subN = placeCurb ? Math.max(1, Math.ceil(segLen / 13)) : 0;
+        for (let k = 0; k < subN; k++) {
+          const tm = (k + 0.5) / subN;
+          const subL = segLen / subN;
+          for (const side of [-1, 1]) {
+            const cx = x0 + (x1 - x0) * tm + nx * side * (r.w * 0.5 + 0.14);
+            const cz = z0 + (z1 - z0) * tm + nz * side * (r.w * 0.5 + 0.14);
+            // 门斗压平区 4.8m 内不摆放横穿入口的路缘石
+            if (this._isInDoorApronCore(cx, cz, 4.8)) continue;
+            // 横跨石梯时不摆路缘石（石梯自身有侧护墙）
+            if (this._isOnStairCorridor(cx, cz)) continue;
+            const g = this.renderGroundY(cx, cz);
+            const rIn = this.roadHeightAt(cx - nx * side * 0.4, cz - nz * side * 0.4);
+            const top = Math.max(g + 0.15, (rIn !== null ? rIn : g) + 0.10);
+            const bot = Math.min(g, rIn !== null ? rIn : g) - 0.55;
+            const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0));
+            curbMatrices.push(new THREE.Matrix4().compose(
+              new THREE.Vector3(cx, (top + bot) * 0.5, cz), q, new THREE.Vector3(0.25, top - bot, subL + 0.14)
+            ));
+          }
+        }
+      }
+    });
+
+    // 合并道路为 2 个网格（普通沥青与肖坝路各 1 个 draw call）
+    for (const [key, b] of this._roadGeoBuckets.entries()) {
+      if (!b.pos.length) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+      geo.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({
+        map: this.sharedTex.asphalt,
+        color: key === 'xiaoba' ? 0xc8ccd2 : 0xe4e2dc,
+        roughness: 0.9, metalness: 0.02, side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      mesh.name = 'roadsMerged_' + key;
+      this.group.add(mesh);
+    }
+
+    if (curbMatrices.length) {
+      const im = new THREE.InstancedMesh(this._getFaceCulledBoxGeo('curb6', ['py', 'px', 'nx']), curbMat, curbMatrices.length);
+      curbMatrices.forEach((m, i) => im.setMatrixAt(i, m));
+      im.instanceMatrix.needsUpdate = true;
+      im.receiveShadow = true;
+      im.name = 'roadCurbsInstanced';
+      this.group.add(im);
+    }
+
+    this._buildLaneMarkings();
+    this._buildParkingLots();
+  }
+
+  _isInDoorApronCore(x, z, radiusM) {
+    const k = Math.floor(x / 20) + ',' + Math.floor(z / 20);
+    const cand = this.terrain.doorPadBuckets ? this.terrain.doorPadBuckets.get(k) : null;
+    if (!cand) return false;
+    for (const dp of cand) {
+      if (Math.hypot(x - dp.x, z - dp.z) < radiusM) return true;
+    }
+    return false;
+  }
+
+  _isOnStairCorridor(x, z) {
+    for (const st of this.bundle.stairs || []) {
+      const x0 = st.startXZ[0], z0 = st.startXZ[1], dx = st.endXZ[0] - x0, dz = st.endXZ[1] - z0;
+      const l2 = dx * dx + dz * dz || 1;
+      const t = clamp(((x - x0) * dx + (z - z0) * dz) / l2, 0, 1);
+      if (Math.hypot(x - (x0 + t * dx), z - (z0 + t * dz)) < (st.w || 5) * 0.5 + 0.5) return true;
+    }
+    return false;
+  }
+
+  // 扁平标线带：每个顶点都精确落在 roadHeightAt + 0.03，绝不被 +0.22m 路面活埋
+  _pushMarkStrip(x0, z0, x1, z1, widthM, bucketArr, depth = 0) {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    if (len < 1e-4) return;
+    // 自适应二分：当路段弯折/横坡变化导致中点或侧边中点与端点线性插值偏差 >6mm 时细分（红线净空 30mm，裕量 4.7 倍以上）
+    if (depth < 3 && len > 2.2) {
+      const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+      const nx = -(z1 - z0) / len, nz = (x1 - x0) / len;
+      const hw = widthM * 0.5;
+      const yaL = this.roadHeightAt(x0 - nx * hw, z0 - nz * hw), ybL = this.roadHeightAt(x1 - nx * hw, z1 - nz * hw);
+      const yaR = this.roadHeightAt(x0 + nx * hw, z0 + nz * hw), ybR = this.roadHeightAt(x1 + nx * hw, z1 + nz * hw);
+      const ymL = this.roadHeightAt(mx - nx * hw, mz - nz * hw), ymR = this.roadHeightAt(mx + nx * hw, mz + nz * hw);
+      const vals = [yaL, ybL, yaR, ybR, ymL, ymR];
+      if (vals.some(v => v === null) ||
+          (ymL !== null && Math.abs(ymL - (yaL + ybL) * 0.5) > 0.014) ||
+          (ymR !== null && Math.abs(ymR - (yaR + ybR) * 0.5) > 0.014)) {
+        this._pushMarkStrip(x0, z0, mx, mz, widthM, bucketArr, depth + 1);
+        this._pushMarkStrip(mx, mz, x1, z1, widthM, bucketArr, depth + 1);
+        return;
+      }
+    }
+    const ux = (x1 - x0) / len, uz = (z1 - z0) / len;
+    const hw = widthM * 0.5;
+    const ptsXZ = [
+      [x0 - uz * hw, z0 + ux * hw],
+      [x1 - uz * hw, z1 + ux * hw],
+      [x0 + uz * hw, z0 - ux * hw],
+      [x1 + uz * hw, z1 - ux * hw],
+    ];
+    const V = [];
+    for (const [px, pz] of ptsXZ) {
+      const ry = this.roadHeightAt(px, pz);
+      if (ry === null || ry === undefined) return; // 任一角不落在路面内则跳过本段，防越界悬空
+      V.push(new THREE.Vector3(px, ry + 0.03, pz));
+    }
+    const emit = (p, q, r) => {
+      bucketArr.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z);
+      this.roadMarkingVertices.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z);
+    };
+    emit(V[0], V[1], V[2]);
+    emit(V[2], V[1], V[3]);
+  }
+
+  _buildLaneMarkings() {
+    this.whiteMarkPos = [];
+    this.yellowMarkPos = [];
+    const isXiaobaId = (id) => id === 'road_xiaoba_main';
+    for (const r of this.bundle.roads) {
+      const isXiaoba = isXiaobaId(r.id);
+      // 施划分级：肖坝路（双黄线+白边线+中央虚线）与宽主干路（≥12m 白边线+中央白虚线）画完整标线；9~12m 支路画中央白虚线；窄步道不画车道线
+      const isArterial = isXiaoba || r.w >= 12;
+      if (!isXiaoba && r.w < 9.0) continue;
+      const pts = r.points;
+      const drawDashes = true;
+      const drawEdgeLine = isXiaoba || r.w >= 14;
+      const drawDoubleYellow = isXiaoba;
+      const dashLanes = drawDoubleYellow ? [-0.22, 0.22] : (drawDashes ? [0] : []);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const ax = pts[i][0], az = pts[i][2], bx = pts[i + 1][0], bz = pts[i + 1][2];
+        const segLen = Math.hypot(bx - ax, bz - az);
+        if (segLen < 0.5) continue;
+        const ux = (bx - ax) / segLen, uz = (bz - az) / segLen;
+        const nx = -uz, nz = ux;
+        const lineRun = (off, wBar, arr, sFrom, sTo) => {
+          const runLen = sTo - sFrom;
+          if (runLen < 0.2) return;
+          this._pushMarkStrip(ax + ux * sFrom + nx * off, az + uz * sFrom + nz * off, ax + ux * sTo + nx * off, az + uz * sTo + nz * off, wBar, arr);
+        };
+        if (drawDoubleYellow) {
+          for (const off of dashLanes) {
+            lineRun(off, 0.15, this.yellowMarkPos, 0, segLen);
+          }
+        } else if (dashLanes.length === 1) {
+          for (let s = 0; s < segLen; s += 4.5) {
+            const s2 = Math.min(segLen, s + 2.6);
+            if (s2 - s >= 0.5) lineRun(0, 0.15, this.whiteMarkPos, s, s2);
+          }
+        }
+        if (drawEdgeLine) {
+          for (const side of [-1, 1]) {
+            lineRun(side * (r.w * 0.5 - 0.42), 0.14, this.whiteMarkPos, 0, segLen);
+          }
+        }
+        // 人行横道斑马线：仅肖坝路固定点位与 ≥12m 干路（每条干路中部 2 处）
+        const zebras = [];
+        if (isXiaoba && this.blueprints.xiaobaRoad) {
+          const cumStart = (() => {
+            let c = 0;
+            for (let k = 0; k < i; k++) c += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][2] - pts[k][2]);
+            return c;
+          })();
+          for (const zm of (this.blueprints.xiaobaRoad.zebraCrossingsAlongM || [])) {
+            if (zm >= cumStart - 0.5 && zm < cumStart + segLen) zebras.push(zm - cumStart);
+          }
+        } else if (isArterial && (i === Math.floor(pts.length * 0.3) || i === Math.floor(pts.length * 0.7))) {
+          zebras.push(segLen * 0.5);
+        }
+        for (const zs of zebras) {
+          if (zs < 2 || zs > segLen - 2) continue;
+          const nBars = Math.floor((r.w - 1.4) / 1.15);
+          for (let b = 0; b < nBars; b++) {
+            const off = -((nBars - 1) * 1.15) * 0.5 + b * 1.15;
+            const cxB = ax + ux * zs + nx * off, czB = az + uz * zs + nz * off;
+            this._pushMarkStrip(cxB - ux * 1.4, czB - uz * 1.4, cxB + ux * 1.4, czB + uz * 1.4, 0.56, this.whiteMarkPos);
+          }
+        }
+      }
+    }
+    const mkMesh = (posArr, color, name) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, this._getMat(name + 'Mat', { color, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      m.name = name;
+      m.userData.isRoadMarking = true;
+      this.group.add(m);
+      return m;
+    };
+    this.roadMarkMeshes = [
+      mkMesh(this.whiteMarkPos, 0xf2f0e6, 'roadWhiteMarkingsMerged'),
+      mkMesh(this.yellowMarkPos, 0xe8b92c, 'roadDoubleYellowMarkingsMerged'),
+    ];
+  }
+
+  verifyRoadMarkings() {
+    let checked = 0, buried = 0, minOff = Infinity, maxOff = -Infinity;
+    for (let i = 0; i < this.roadMarkingVertices.length; i += 3) {
+      const x = this.roadMarkingVertices[i], y = this.roadMarkingVertices[i + 1], z = this.roadMarkingVertices[i + 2];
+      const ry = this.roadHeightAt(x, z);
+      if (ry === null) continue;
+      checked++;
+      const off = y - ry;
+      minOff = Math.min(minOff, off);
+      maxOff = Math.max(maxOff, off);
+      if (off < 0.02) buried++;
+    }
+    return {
+      checkedVertices: checked,
+      buriedCount: buried,
+      minAboveRoadM: Number((minOff === Infinity ? 0 : minOff).toFixed(4)),
+      maxAboveRoadM: Number((maxOff === -Infinity ? 0 : maxOff).toFixed(4)),
+      targetAboveRoadM: 0.03,
+      passed: checked > 0 && buried === 0 && minOff >= 0.028 && maxOff <= 0.032,
+    };
+  }
+
+  _buildParkingLots() {
+    const parkMat = this._getMat('parkingTexMat', { map: this.parkingTex, color: 0xffffff, roughness: 0.92 });
+    for (const pl of (this.bundle.parkingLots || [])) {
+      const topY = Math.max(this.terrain.sampleOfficialY(pl.x, pl.z), this.terrain.sampleTerrainMeshY(pl.x, pl.z)) + 0.03;
+      this._addBox(this.group, parkMat, pl.x, topY - 0.55, pl.z, pl.w, 1.1, pl.d, pl.rot || 0);
+    }
+  }
+
+  _isNearRoad(x, z, bufferM) {
+    for (const seg of this.roadSegments2D) {
+      if (x < Math.min(seg.x0, seg.x1) - bufferM - seg.halfW || x > Math.max(seg.x0, seg.x1) + bufferM + seg.halfW) continue;
+      if (z < Math.min(seg.z0, seg.z1) - bufferM - seg.halfW || z > Math.max(seg.z0, seg.z1) + bufferM + seg.halfW) continue;
+      const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0;
+      const l2 = dx * dx + dz * dz || 1;
+      const t = clamp(((x - seg.x0) * dx + (z - seg.z0) * dz) / l2, 0, 1);
+      const px = seg.x0 + t * dx, pz = seg.z0 + t * dz;
+      if (Math.hypot(x - px, z - pz) < seg.halfW + bufferM) return true;
+    }
+    return false;
+  }
+
+  _roadClearanceAt(x, z) {
+    let best = Infinity;
+    for (const seg of this.roadSegments2D) {
+      const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0;
+      const l2 = dx * dx + dz * dz || 1;
+      const t = clamp(((x - seg.x0) * dx + (z - seg.z0) * dz) / l2, 0, 1);
+      const d = Math.hypot(x - (seg.x0 + t * dx), z - (seg.z0 + t * dz)) - seg.halfW;
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
+  _makeSportsTrackTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 1024; cv.height = 640;
+    const ctx = cv.getContext('2d');
+    // 外环红色塑胶、内场绿茵
+    ctx.fillStyle = '#B54634'; ctx.fillRect(0, 0, 1024, 640);
+    const cx = 512, cy = 320, straightHalf = 210, outerR = 248;
+    const ringPath = (r, sh) => {
+      ctx.beginPath();
+      ctx.arc(cx - sh, cy, r, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.lineTo(cx + sh, cy - r);
+      ctx.arc(cx + sh, cy, r, Math.PI * 1.5, Math.PI * 2.5);
+      ctx.closePath();
+    };
+    ringPath(outerR, straightHalf);
+    ctx.fillStyle = '#B54634'; ctx.fill();
+    // 内场草皮
+    const innerR = outerR - 6 * 28; // 6 条跑道，比例按 1:20.4 缩放
+    ringPath(innerR, straightHalf);
+    ctx.fillStyle = '#3C8A52'; ctx.fill();
+    // 草皮深浅条纹
+    ctx.save();
+    ringPath(innerR, straightHalf); ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.045)';
+    for (let i = -12; i < 12; i += 2) ctx.fillRect(cx + i * 34, 0, 34, 640);
+    ctx.restore();
+    // 跑道分道白线
+    ctx.strokeStyle = '#F8F5EC'; ctx.lineWidth = 3.2;
+    for (let l = 0; l <= 6; l++) {
+      ringPath(outerR - l * 28, straightHalf); ctx.stroke();
+    }
+    // 内场足球场白线
+    const fw = 560, fh = 330, fx = cx - fw / 2, fy = cy - fh / 2;
+    ctx.strokeStyle = '#F8F5EC'; ctx.lineWidth = 4;
+    ctx.strokeRect(fx, fy, fw, fh);
+    ctx.beginPath(); ctx.moveTo(cx, fy); ctx.lineTo(cx, fy + fh); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, 52, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeRect(fx, cy - 88, 84, 176);
+    ctx.strokeRect(fx + fw - 84, cy - 88, 84, 176);
+    // 跑道终点线
+    ctx.fillStyle = '#F8F5EC'; ctx.fillRect(cx + straightHalf - 2, cy + innerR, 4, outerR - innerR);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  _makeRooftopCourtsTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 1024;
+    const ctx = cv.getContext('2d');
+    // 浅灰屋面步道基底 + 3 块红绿双色屋顶露天篮球/羽球场
+    ctx.fillStyle = '#C9C4BA'; ctx.fillRect(0, 0, 512, 1024);
+    ctx.strokeStyle = '#9D978C'; ctx.lineWidth = 10;
+    ctx.strokeRect(10, 10, 492, 1004);
+    const courtColors = ['#3B7D56', '#336C96', '#3B7D56'];
+    const borderColors = ['#A84B3C', '#A84B3C', '#A84B3C'];
+    for (let i = 0; i < 3; i++) {
+      const y0 = 36 + i * 326, ch = 294;
+      ctx.fillStyle = borderColors[i];
+      ctx.fillRect(36, y0, 440, ch);
+      ctx.fillStyle = courtColors[i];
+      ctx.fillRect(62, y0 + 22, 388, ch - 44);
+      ctx.strokeStyle = '#F5F3EC'; ctx.lineWidth = 4;
+      ctx.strokeRect(62, y0 + 22, 388, ch - 44);
+      // 中线与中圈
+      ctx.beginPath(); ctx.moveTo(256, y0 + 22); ctx.lineTo(256, y0 + ch - 22); ctx.stroke();
+      ctx.beginPath(); ctx.arc(256, y0 + ch * 0.5, 34, 0, Math.PI * 2); ctx.stroke();
+      // 两侧禁区与罚球弧
+      ctx.strokeRect(62, y0 + ch * 0.5 - 46, 72, 92);
+      ctx.strokeRect(378, y0 + ch * 0.5 - 46, 72, 92);
+      ctx.beginPath(); ctx.arc(134, y0 + ch * 0.5, 28, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
+      ctx.beginPath(); ctx.arc(378, y0 + ch * 0.5, 28, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  _makeS04RinkTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 512;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#2474C8'; ctx.fillRect(0, 0, 512, 512);
+    // 蓝色场地面微渐变
+    const g = ctx.createLinearGradient(0, 0, 512, 512);
+    g.addColorStop(0, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(0,20,60,0.12)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = '#F5F8FC'; ctx.lineWidth = 6;
+    ctx.strokeRect(20, 20, 472, 472);
+    ctx.strokeRect(34, 34, 444, 444);
+    ctx.beginPath(); ctx.moveTo(256, 34); ctx.lineTo(256, 478); ctx.stroke();
+    ctx.beginPath(); ctx.arc(256, 256, 62, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#E03A2E'; ctx.beginPath(); ctx.arc(256, 256, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#F5F8FC'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(128, 256, 44, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(384, 256, 44, 0, Math.PI * 2); ctx.stroke();
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  _makeRooftopCourtsTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 1024;
+    const ctx = cv.getContext('2d');
+    // 浅灰屋面步道基底 + 3 块红绿双色屋顶露天篮球/羽球场
+    ctx.fillStyle = '#C9C4BA'; ctx.fillRect(0, 0, 512, 1024);
+    ctx.strokeStyle = '#9D978C'; ctx.lineWidth = 10;
+    ctx.strokeRect(10, 10, 492, 1004);
+    const courtColors = ['#3B7D56', '#336C96', '#3B7D56'];
+    const borderColors = ['#A84B3C', '#A84B3C', '#A84B3C'];
+    for (let i = 0; i < 3; i++) {
+      const y0 = 36 + i * 326, ch = 294;
+      ctx.fillStyle = borderColors[i];
+      ctx.fillRect(36, y0, 440, ch);
+      ctx.fillStyle = courtColors[i];
+      ctx.fillRect(62, y0 + 22, 388, ch - 44);
+      ctx.strokeStyle = '#F5F3EC'; ctx.lineWidth = 4;
+      ctx.strokeRect(62, y0 + 22, 388, ch - 44);
+      // 中线与中圈
+      ctx.beginPath(); ctx.moveTo(256, y0 + 22); ctx.lineTo(256, y0 + ch - 22); ctx.stroke();
+      ctx.beginPath(); ctx.arc(256, y0 + ch * 0.5, 34, 0, Math.PI * 2); ctx.stroke();
+      // 两侧禁区与罚球弧
+      ctx.strokeRect(62, y0 + ch * 0.5 - 46, 72, 92);
+      ctx.strokeRect(378, y0 + ch * 0.5 - 46, 72, 92);
+      ctx.beginPath(); ctx.arc(134, y0 + ch * 0.5, 28, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
+      ctx.beginPath(); ctx.arc(378, y0 + ch * 0.5, 28, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  _buildBuildings() {
+    const baseYFor = (b) => b.baseRelY;
+    const fhDefault = 3.6;
+    this._doorCapsByBid = new Map();
+    for (const cap of (this.kp.doorVestibuleCapsV2 || [])) {
+      if (!this._doorCapsByBid.has(cap.bid)) this._doorCapsByBid.set(cap.bid, []);
+      this._doorCapsByBid.get(cap.bid).push(cap);
+    }
+
+    const plinthMat = this._getMat('plinthGranite', { color: 0x9c9486, roughness: 0.9 });
+    const corrRoofMat = this._getMat('corrRoof', { color: 0xded8cb, roughness: 0.75 });
+    const busBlueMat = this._getMat('busBlueRoof', { color: 0x2b6cb0, roughness: 0.55, metalness: 0.12 });
+    const glassMat = this._getMat('shelterGlass', { color: 0x9fd3e6, transparent: true, opacity: 0.42, roughness: 0.12, metalness: 0.2, depthWrite: false });
+
+    for (const b of this.bundle.buildings) {
+      const st = this.styles[b.id] || {};
+      const wc = st.wc || b.wc || '#D8D2C4';
+      const rc = st.rc || '#9E3B2C';
+      const fh = st.fh || (b.floors ? (b.h / b.floors) : fhDefault);
+      const baseY = baseYFor(b);
+
+      if (EXEMPT_CATS.has(b.cat)) {
+        // 露天/场地豁免类（不挂门斗，另由 doorVestibuleCompleteForNonExempt 只统计非豁免 138 栋）
+        if (b.cat === 'sports_ground' || b.cat === 'open_paved' || b.cat === 'parking') {
+          if (b.id === 'bld_rink_s04') {
+            this.s04Group = new THREE.Group();
+            this.s04Group.name = 'bld_rink_s04_blueRink';
+            this.s04Group.position.set(b.x, 0, b.z);
+            this.s04Group.rotation.y = b.rot || 0;
+            const s04Tex = this._makeS04RinkTexture();
+            const s04Mat = new THREE.MeshStandardMaterial({ map: s04Tex, roughness: 0.72, metalness: 0.03 });
+            const s04Mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, 1.3, b.d), s04Mat);
+            s04Mesh.position.set(0, b.baseRelY + 0.045 - 0.65, 0);
+            s04Mesh.receiveShadow = true;
+            this.s04Group.add(s04Mesh);
+            this.group.add(this.s04Group);
+
+            this.s04Era2014Group = new THREE.Group();
+            this.s04Era2014Group.name = 'bld_rink_s04_era2014Lawn';
+            this.s04Era2014Group.position.set(b.x, 0, b.z);
+            this.s04Era2014Group.rotation.y = b.rot || 0;
+            const lawnMat = this._getMat('s04Lawn2014', { color: 0x6d9b58, roughness: 0.96 });
+            const lawnMesh = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.995, 1.3, b.d * 0.995), lawnMat);
+            lawnMesh.position.set(0, b.baseRelY + 0.05 - 0.65, 0);
+            this.s04Era2014Group.add(lawnMesh);
+            this.s04Era2014Group.visible = false;
+            this.group.add(this.s04Era2014Group);
+          } else if (b.id === (this.blueprints.sports ? this.blueprints.sports.trackBid : 'bld_track_main')) {
+            // 主运动场基底垫层 + 矢量 6 跑道/绿茵足球场贴面
+            const subMat = this._getMat('trackSubPad', { color: 0xa86e58, roughness: 0.94 });
+            this._addBox(this.group, subMat, b.x, b.baseRelY + 0.01 - 0.65, b.z, b.w, 1.3, b.d, b.rot || 0);
+            const trackTex = this._makeSportsTrackTexture();
+            const topPlane = new THREE.Mesh(this.geoPool.quadXZ, new THREE.MeshStandardMaterial({ map: trackTex, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+            topPlane.scale.set(b.w, 1, b.d);
+            topPlane.position.set(b.x, b.baseRelY + 0.05, b.z);
+            topPlane.rotation.y = b.rot || 0;
+            topPlane.receiveShadow = true;
+            topPlane.name = 'mainTrackVectorSurface';
+            this.group.add(topPlane);
+            this.mainTrackSurfaceMesh = topPlane;
+          } else {
+            const padMat = b.cat === 'parking'
+              ? this._getMat('parkingTexMat', { map: this.parkingTex, roughness: 0.92 })
+              : this._getMat('plazaPavedMat', { map: this.sharedTex.plaza, color: 0xf4efe4, roughness: 0.88 });
+            this._addBox(this.group, padMat, b.x, b.baseRelY + 0.02 - 0.65, b.z, b.w, 1.3, b.d, b.rot || 0);
+          }
+        } else if (b.cat === 'bus_stop') {
+          // 蓝顶公交站亭（4 个 bus_stop 建筑统一建设，避免与 bundle.busStops 重复）
+          const g = new THREE.Group();
+          g.position.set(b.x, baseY, b.z);
+          g.rotation.y = b.rot || 0;
+          this.group.add(g);
+          this.buildingGroups.set(b.id, g);
+          // 站台铺装底座
+          this._addBox(g, plinthMat, 0, -0.35, 0, b.w + 0.8, 0.9, b.d + 1.0);
+          // 4 根金属立柱下埋地面 0.55m
+          for (const px of [-b.w * 0.42, b.w * 0.42]) {
+            for (const pz of [-b.d * 0.32, b.d * 0.32]) {
+              this._addBox(g, plinthMat, px, 1.05, pz, 0.16, 3.6, 0.16);
+            }
+          }
+          this._addBox(g, busBlueMat, 0, 2.85, 0.15, b.w + 1.2, 0.22, b.d + 1.5);
+          this._addBox(g, busBlueMat, 0, 2.72, b.d * 0.5 + 0.65, b.w + 1.2, 0.12, 0.18);
+          // 背侧玻璃挡板与长条坐凳
+          this._addBox(g, glassMat, 0, 1.3, -b.d * 0.32, b.w * 0.86, 2.0, 0.06);
+          this._addBox(g, this._getMat('woodBench', { map: this.sharedTex.wood, roughness: 0.8 }), 0, 0.45, -0.15, b.w * 0.78, 0.1, 0.42);
+        } else if (b.cat === 'corridor') {
+          const coC = Math.cos(b.rot || 0), siC = Math.sin(b.rot || 0);
+          let maxOffY = -Infinity;
+          for (const [cu, cv] of [[-b.w * 0.5, -b.d * 0.5], [b.w * 0.5, -b.d * 0.5], [b.w * 0.5, b.d * 0.5], [-b.w * 0.5, b.d * 0.5]]) {
+            maxOffY = Math.max(maxOffY, this.terrain.sampleOfficialY(b.x + cu * coC + cv * siC, b.z - cu * siC + cv * coC));
+          }
+          const corrBase = Math.max(baseY, maxOffY);
+          b.baseRelY = corrBase;
+          b._renderTopY = corrBase;
+          const g = new THREE.Group();
+          g.position.set(b.x, corrBase, b.z);
+          g.rotation.y = b.rot || 0;
+          this.group.add(g);
+          this.buildingGroups.set(b.id, g);
+          this._addBox(g, corrRoofMat, 0, b.h, 0, b.w + 0.8, 0.32, b.d + 0.8);
+          this._addBox(g, plinthMat, 0, -0.32, 0, b.w + 0.3, 0.72, b.d + 0.3);
+          const alongZ = b.d >= b.w;
+          const span = alongZ ? b.d : b.w;
+          const spanOther = alongZ ? b.w : b.d;
+          const nCol = Math.max(2, Math.round(span / 3.4));
+          for (let i = 0; i <= nCol; i++) {
+            const u = -span * 0.5 + 0.45 + (span - 0.9) * (i / nCol);
+            for (const s of [-1, 1]) {
+              const v = s * (spanOther * 0.5 - 0.3);
+              const lx = alongZ ? v : u, lz = alongZ ? u : v;
+              this._addBox(g, plinthMat, lx, b.h * 0.5 - 0.3, lz, 0.42, b.h + 0.6, 0.42);
+            }
+          }
+          this._addBox(g, this._getMat('woodBench', { map: this.sharedTex.wood, roughness: 0.8 }), 0, 0.45, 0, alongZ ? 0.45 : b.w * 0.9, 0.12, alongZ ? b.d * 0.9 : 0.45);
+        }
+        continue;
+      }
+
+      // ===== 非豁免实体建筑 =====
+      const group = new THREE.Group();
+      group.position.set(b.x, 0, b.z);
+      group.rotation.y = b.rot || 0;
+      group.userData = { id: b.id, cat: b.cat, baseRelY: baseY, h: b.h };
+      this.group.add(group);
+      this.buildingGroups.set(b.id, group);
+
+      const padTop = baseY;
+      b._renderTopY = padTop;
+      const wallHex = b.id === 'bld_lib' ? ((this.blueprints.library && this.blueprints.library.facadeColor) || '#CFA184') : wc;
+      const wallMat = this._getFacadeMaterial(wallHex, b.cat);
+
+      // 深埋基础裙边（基础顶 padTop，底深包至 foundationDropM 以下 1.2m）
+      const drop = Math.max(1.2, (b.foundationDropM || 0.8) + 0.6);
+      const skirtMat = this._getMat('plinthSkirt', { color: 0x9a9182, roughness: 0.92 });
+      this._addBox(group, skirtMat, 0, baseY - drop * 0.5, 0, b.w + 0.24, drop + 0.1, b.d + 0.24);
+
+      const skipBody = (b.id === 'bld_gate_west_main');
+      if (!skipBody) {
+        this._addBox(group, wallMat, 0, baseY + b.h * 0.5, 0, b.w, b.h, b.d);
+        // 屋面女儿墙压顶（平顶类）
+        const rt = b.rt || st.rt || 'flat';
+        const isGable = rt === 'gable' || rt === 'sawtooth_gable' || rt === 'gable_metal';
+        if (b.id !== 'bld_museum' && b.id !== 'bld_station_main') {
+          const rMat = this._getMat('roof_' + rc, { color: rc, roughness: 0.82 });
+          if (isGable) {
+            const prismRot = (b.w > b.d) ? Math.PI * 0.5 : 0;
+            const sx = prismRot === 0 ? b.w + 0.7 : b.d + 0.7;
+            const sz = prismRot === 0 ? b.d + 0.7 : b.w + 0.7;
+            const rh = Math.min(3.4, Math.max(1.2, (prismRot === 0 ? b.d : b.w) * 0.17));
+            this._addGeoInstance(this.geoPool.roofPrism, rMat, 0, baseY + b.h - 0.05, 0, sx, rh, sz, prismRot, group);
+            if (rt !== 'membrane') {
+              // 记录雪帽（挂 winterSnow 父组统一控制）
+              this.snowItems.push({ type: 'prism', wx: b.x, wy: baseY + b.h + 0.09, wz: b.z, rotY: (b.rot || 0) + prismRot, sx: sx * 0.996, sy: rh * 0.992, sz: sz * 0.996 });
+            }
+          } else {
+            const slabH = b.cat === 'open_paved' ? 0.4 : 0.35;
+            this._addBox(group, rMat, 0, baseY + b.h + slabH * 0.5 - 0.05, 0, b.w + 0.36, slabH, b.d + 0.36);
+            if (b.id === 'bld_gym_roofcourts') {
+              // 屋顶露天球场贴图 + 女儿墙围栏压顶 + 屋面楼梯间，彻底消除纯白泡沫块观感
+              const rcTex = this._makeRooftopCourtsTexture();
+              const rcPlane = new THREE.Mesh(
+                this.geoPool.quadXZ,
+                new THREE.MeshStandardMaterial({ map: rcTex, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+              );
+              rcPlane.scale.set(b.w - 1.4, 1, b.d - 1.4);
+              rcPlane.position.set(0, baseY + b.h + slabH + 0.02, 0);
+              rcPlane.receiveShadow = true;
+              rcPlane.name = 'roofCourtsSurface';
+              group.add(rcPlane);
+              const paraMat = this._getMat('roofCourtParapet', { color: 0xbab3a5, roughness: 0.84 });
+              const pH = 1.05, pY = baseY + b.h + slabH + pH * 0.5 - 0.05;
+              this._addBox(group, paraMat, 0, pY, b.d * 0.5 - 0.25, b.w, pH, 0.5);
+              this._addBox(group, paraMat, 0, pY, -b.d * 0.5 + 0.25, b.w, pH, 0.5);
+              this._addBox(group, paraMat, b.w * 0.5 - 0.25, pY, 0, 0.5, pH, b.d);
+              this._addBox(group, paraMat, -b.w * 0.5 + 0.25, pY, 0, 0.5, pH, b.d);
+              // 立面水平饰带（增强三层建筑比例层次）
+              const bandMat = this._getMat('roofCourtBand', { color: 0x8f887d, roughness: 0.85 });
+              this._addBox(group, bandMat, 0, baseY + b.h * 0.34, 0, b.w + 0.22, 0.28, b.d + 0.22);
+              this._addBox(group, bandMat, 0, baseY + b.h * 0.68, 0, b.w + 0.22, 0.28, b.d + 0.22);
+              // 屋面楼梯出入口小房
+              this._addBox(group, paraMat, b.w * 0.34, baseY + b.h + slabH + 1.45, -b.d * 0.43, 6.2, 2.9, 5.2);
+              this._addBox(group, paraMat, -b.w * 0.34, baseY + b.h + slabH + 1.45, b.d * 0.43, 6.2, 2.9, 5.2);
+            }
+            if (b.id !== 'bld_rink_s04') {
+              this.snowItems.push({ type: 'box', wx: b.x, wy: baseY + b.h + slabH + 0.06, wz: b.z, rotY: b.rot || 0, sx: b.w * 0.98, sy: 0.14, sz: b.d * 0.98 });
+            }
+          }
+        } else {
+          // 博物馆与车站由地标模块精建锯齿天窗/拱顶与波浪金属屋面，此处仅做平屋面封口板
+          const rMat = this._getMat('roof_' + rc, { color: rc, roughness: 0.82 });
+          this._addBox(group, rMat, 0, baseY + b.h + 0.12, 0, b.w, 0.3, b.d);
+          this.snowItems.push({ type: 'box', wx: b.x, wy: baseY + b.h + 0.34, wz: b.z, rotY: b.rot || 0, sx: b.w * 0.97, sy: 0.12, sz: b.d * 0.97 });
+        }
+
+        // 4 面窗列（按真实面宽独立排布、跳过一层门斗帽区 4.6m 与图书馆中庭幕墙区）
+        const caps = this._doorCapsByBid.get(b.id) || [];
+        const flCount = Math.max(1, Math.min(12, Math.round(b.h / fh)));
+        const floorStep = b.h / flCount;
+        const winH = Math.min(1.95, Math.max(1.2, floorStep * 0.54));
+        const faces = [
+          { axis: 'z', sign: 1, faceHalf: b.d * 0.5, spanHalf: b.w * 0.5, ry: 0 },
+          { axis: 'z', sign: -1, faceHalf: b.d * 0.5, spanHalf: b.w * 0.5, ry: Math.PI },
+          { axis: 'x', sign: 1, faceHalf: b.w * 0.5, spanHalf: b.d * 0.5, ry: Math.PI * 0.5 },
+          { axis: 'x', sign: -1, faceHalf: b.w * 0.5, spanHalf: b.d * 0.5, ry: -Math.PI * 0.5 },
+        ];
+        const bayPitch = b.cat === 'commercial' ? 4.0 : 3.4;
+        for (const f of faces) {
+          const usableHalf = f.spanHalf - 1.1;
+          if (usableHalf < 1.2) continue;
+          const bays = Math.max(1, Math.floor((usableHalf * 2) / bayPitch));
+          const pitch = (usableHalf * 2) / bays;
+          for (let fl = 0; fl < flCount; fl++) {
+            const wy = baseY + fl * floorStep + Math.min(0.95, floorStep * 0.28) + winH * 0.5;
+            if (wy + winH * 0.5 > baseY + b.h - 0.45) continue;
+            for (let bi = 0; bi < bays; bi++) {
+              const u = -usableHalf + (bi + 0.5) * pitch;
+              const lx = f.axis === 'z' ? u : f.sign * (f.faceHalf + 0.07);
+              const lz = f.axis === 'z' ? f.sign * (f.faceHalf + 0.07) : u;
+              const wx = b.x + lx * Math.cos(b.rot || 0) + lz * Math.sin(b.rot || 0);
+              const wz = b.z - lx * Math.sin(b.rot || 0) + lz * Math.cos(b.rot || 0);
+              // 门斗帽上方与侧方净空避让
+              let nearCap = false;
+              for (const cap of caps) {
+                if (Math.hypot(wx - cap.x, wz - cap.z) < 4.7 && wy < cap.padRelY + 5.2) { nearCap = true; break; }
+              }
+              if (nearCap) continue;
+              // 图书馆正立面中庭玻璃幕墙区不排普通方窗
+              if (b.id === 'bld_lib' && f.axis === 'z' && f.sign === 1 && Math.abs(u) < 11.4 && wy > baseY + 4.5) continue;
+              // 车站正立面大玻璃幕与门头区由地标统一建，保留两侧窗列但避让正门上中庭
+              if (b.id === 'bld_station_main' && f.axis === 'x' && f.sign === -1 && Math.abs(u) < 14 && wy < baseY + 10.5) continue;
+              const winW = Math.min(2.35, pitch * 0.64);
+              this._addWindowInstance(group, lx, wy, lz, winW + 0.28, winH + 0.32, f.ry);
+            }
+          }
+        }
+      }
+
+      // 全部非豁免建筑：按 doorVestibuleCapsV2 生成深嵌实心玻璃门斗（含西校门平移门卫接待室）
+      for (const cap of (this._doorCapsByBid.get(b.id) || [])) {
+        this._buildSolidDoorVestibule(group, b, st, cap);
+      }
+    }
+  }
+
+  _addWindowInstance(parent, lx, y, lz, sx, sy, ry) {
+    parent.updateWorldMatrix(true, false);
+    const local = new THREE.Matrix4().compose(
+      new THREE.Vector3(lx, y, lz),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)),
+      new THREE.Vector3(sx, sy, 1)
+    );
+    this.windowMatrices.push(new THREE.Matrix4().multiplyMatrices(parent.matrixWorld, local));
+  }
+
+  _flushWindows() {
+    if (!this.windowMatrices.length) return;
+    const mat = new THREE.MeshStandardMaterial({ map: this.windowTex, roughness: 0.38, metalness: 0.12 });
+    this.windowMat = mat;
+    const im = new THREE.InstancedMesh(this.geoPool.quadXY, mat, this.windowMatrices.length);
+    this.windowMatrices.forEach((m, i) => im.setMatrixAt(i, m));
+    im.instanceMatrix.needsUpdate = true;
+    im.receiveShadow = true;
+    im.name = 'facadeWindowQuadsInstanced';
+    this.group.add(im);
+  }
+
+  // 139 个实心深嵌门斗：内退玻璃门 + 金属竖梃横梃 + 门把手 + 实心侧墙/挑檐 + 落地台阶 + 顶底过渡板 + 竖直实心侧护墙
+  _buildSolidDoorVestibule(bg, b, st, cap) {
+    const dg = new THREE.Group();
+    let lxCenter = cap.lx;
+    let lzCenter = cap.lz;
+    const shiftLX = (b.id === 'bld_gate_west_main' && this.blueprints.westGate) ? (this.blueprints.westGate.vestibuleShiftLocalX || 0) : 0;
+    lxCenter += shiftLX;
+    dg.position.set(lxCenter, cap.padRelY, lzCenter);
+    dg.rotation.y = cap.outYawLocal || 0;
+    dg.userData = {
+      isSolidDoorVestibule: true,
+      bid: b.id,
+      tag: cap.tag || 'main',
+      capLX: cap.lx,
+      capLZ: cap.lz,
+      shiftLX,
+      vestibuleOffsetFromWallM: 2.0,
+      padRelY: cap.padRelY,
+    };
+    bg.add(dg);
+    bg.updateWorldMatrix(true, true);
+    dg.updateWorldMatrix(true, true);
+
+    const padRelY = cap.padRelY;
+    const isLibMain = (b.id === 'bld_lib' && (cap.tag || 'main') === 'main');
+
+    const frameMat = this._getMat('vestFrameMetal', { color: 0x3d444b, roughness: 0.38, metalness: 0.55 });
+    const steelMat = this._getMat('vestSteel', { color: 0xc4cbd2, roughness: 0.26, metalness: 0.72 });
+    const pierMat = this._getMat('vestPierStone', { color: 0xd5ccbc, roughness: 0.84 });
+    const roofMat = this._getMat('vestRoofStone', { color: 0xc9c0b0, roughness: 0.82 });
+    const glassMat = this._getMat('vestGlass', { color: 0x93cde3, transparent: true, opacity: 0.34, roughness: 0.08, metalness: 0.22, depthWrite: false });
+    const innerDoorMat = this._getMat('vestInnerDoor', { color: 0x6a5a48, roughness: 0.42, metalness: 0.45 });
+    const innerGlassMat = this._getMat('vestInnerGlass', { color: 0x3e6a82, roughness: 0.2, metalness: 0.3 });
+    const slabTopMat = this._getMat('thresholdSlab', { color: 0xd9d2c5, roughness: 0.8 });
+
+    const vw = 4.4, vh = 4.4;
+    // 两侧实心石材门垛（底深埋 padRelY 下 0.65m）
+    for (const s of [-1, 1]) {
+      this._addBox(dg, pierMat, s * 1.92, 1.875, -0.9, 0.56, 5.05, 2.9);
+    }
+    // 内退金属双开门（位于墙体前表面 z_dg=-1.90）+ 门框 + 横窗玻璃 + 推杠
+    this._addBox(dg, innerGlassMat, 0, 3.38, -1.93, 2.9, 1.42, 0.07);
+    for (const s of [-1, 1]) {
+      this._addBox(dg, innerDoorMat, s * 0.52, 1.33, -1.90, 1.0, 2.66, 0.08);
+      this._addBox(dg, innerGlassMat, s * 0.52, 1.72, -1.85, 0.32, 1.25, 0.02);
+      this._addBox(dg, steelMat, s * 0.23, 1.12, -1.83, 0.38, 0.06, 0.05);
+    }
+    this._addBox(dg, frameMat, -1.06, 1.33, -1.87, 0.09, 2.68, 0.09);
+    this._addBox(dg, frameMat, 1.06, 1.33, -1.87, 0.09, 2.68, 0.09);
+    this._addBox(dg, frameMat, 0, 2.67, -1.87, 2.2, 0.09, 0.09);
+    this._addBox(dg, frameMat, 0, 4.1, -1.89, 3.0, 0.09, 0.09);
+
+    // 侧墙玻璃与不锈钢竖梃（玻璃自墙面向外伸展，不悬空）
+    for (const s of [-1, 1]) {
+      this._addBox(dg, glassMat, s * 1.61, 2.05, -0.62, 0.06, 3.9, 2.2);
+      for (const zz of [-1.62, 0.42]) {
+        this._addBox(dg, steelMat, s * 1.61, 2.05, zz, 0.065, 3.95, 0.065);
+      }
+      this._addBox(dg, steelMat, s * 1.61, 4.02, -0.62, 0.07, 0.1, 2.2);
+    }
+
+    // 正面玻璃幕墙 + 双扇平开玻璃门 + 竖梃横梃 + 拉手 + 门斗顶实心挑檐
+    // 横梃（顶梁与门顶梁）
+    this._addBox(dg, frameMat, 0, 4.14, 0.52, 3.32, 0.1, 0.1);
+    this._addBox(dg, frameMat, 0, 3.04, 0.52, 3.32, 0.1, 0.1);
+    // 两侧竖梃与中梃
+    for (const xx of [-1.62, -0.95, 0, 0.95, 1.62]) {
+      this._addBox(dg, frameMat, xx, 2.11, 0.52, xx === 0 ? 0.09 : 0.065, 4.1, 0.1);
+    }
+    // 上亮子玻璃（一整片在横梃后）
+    this._addBox(dg, glassMat, 0, 3.6, 0.53, 3.2, 1.02, 0.04);
+    // 两侧固定玻璃
+    for (const s of [-1, 1]) {
+      this._addBox(dg, glassMat, s * 1.285, 1.56, 0.53, 0.62, 2.86, 0.04);
+    }
+    // 中间双扇玻璃门扇（门扇框 + 玻璃芯 + 双拉手）
+    for (const s of [-1, 1]) {
+      const cxLeaf = s * 0.47;
+      this._addBox(dg, glassMat, cxLeaf, 1.56, 0.53, 0.82, 2.82, 0.035);
+      this._addBox(dg, steelMat, cxLeaf, 0.16, 0.535, 0.88, 0.08, 0.055);
+      // 竖向拉手（截面加厚直接生根贴到玻璃面 z=0.5475，无悬空支座）
+      this._addBox(dg, steelMat, s * 0.13, 1.38, 0.585, 0.042, 0.86, 0.075);
+    }
+    // 门斗顶部实心挑檐顶板（盖住门斗顶部，前挑 0.65m）
+    this._addBox(dg, roofMat, 0, vh + 0.14, -0.55, vw + 0.56, 0.28, 3.65);
+    this._addBox(dg, frameMat, 0, vh + 0.1, 1.26, vw + 0.6, 0.18, 0.06);
+
+    // 门斗主体 2D OBB 供漫步防穿玻璃碰撞
+    const yawW = (b.rot || 0) + (cap.outYawLocal || 0);
+    const dgW = new THREE.Vector3();
+    dg.getWorldPosition(dgW);
+    this.vestibuleBoxes2D.push({
+      cx: dgW.x + Math.sin(yawW) * (-0.9),
+      cz: dgW.z + Math.cos(yawW) * (-0.9),
+      w: vw + 0.1, d: 2.95, rot: yawW,
+    });
+
+    // ===== 台阶、顶底过渡石板与落地竖直侧护墙 =====
+    const localToWorld = (xd, zd) => {
+      const v = new THREE.Vector3(xd, 0, zd).applyMatrix4(dg.matrixWorld);
+      return { x: v.x, z: v.z };
+    };
+
+    // 1) 门槛平整过渡石板（顶面与 padRelY 差 0.002m <= 0.04，底埋入地面）
+    const thSamples = [];
+    for (const [ux, vz] of [[0, -0.75], [-1.3, -1.8], [1.3, -1.8], [-1.3, 0.3], [1.3, 0.3]]) {
+      const w = localToWorld(ux, vz);
+      thSamples.push(this.renderGroundY(w.x, w.z));
+    }
+    const thTop = padRelY + 0.002;
+    const thBot = Math.min(...thSamples) - 0.3;
+    const thW = localToWorld(0, -0.75);
+    const thDepth = 2.7, thWidth = 3.2;
+    this._addBox(dg, slabTopMat, 0, thTop - padRelY - (thTop - thBot) * 0.5, -0.75, thWidth, thTop - thBot, thDepth);
+    this.landingSlabsAudit.push({ cx: thW.x, cz: thW.z, topY: thTop, botY: thBot, w: thWidth, depth: thDepth, rot: yawW, kind: 'threshold_landing', padRelY, dyFromPadM: 0.002 });
+    this.walkableExtraSteps.push({ cx: thW.x, cz: thW.z, topY: thTop, w: thWidth, depth: thDepth, rot: yawW });
+
+    // 2) 向前探测路缘/车道边界，确定踏步不得伸上沥青路面
+    let zCurbLimit = 4.15;
+    for (let s = 0.9; s <= 8.0; s += 0.25) {
+      const w = localToWorld(0, s);
+      const ry = this.roadHeightAt(w.x, w.z);
+      const rc = this._roadClearanceAt(w.x, w.z);
+      if (rc < 0.3 || (ry !== null && ry > padRelY - 0.06)) {
+        zCurbLimit = Math.max(2.0, s - 0.35);
+        break;
+      }
+    }
+
+    let nSteps = 3, zStart = 0.58, zEnd = Math.min(zCurbLimit - 0.85, 2.45);
+    if (isLibMain) {
+      nSteps = 0;
+      zStart = 0.62;
+      // 图书馆正面 9.6m 宽大台阶：直抵门前路缘（8~12 级）
+      zEnd = Math.max(3.2, zCurbLimit - 0.35);
+      // 估算落差决定级数
+      let footG = 0, cnt = 0;
+      for (const dzs of [zEnd - 0.3, zEnd]) {
+        const w = localToWorld(0, dzs);
+        footG += this.renderGroundY(w.x, w.z); cnt++;
+      }
+      footG /= Math.max(1, cnt);
+      nSteps = clamp(Math.round((padRelY - footG) / 0.15), 8, 12);
+    }
+    zEnd = Math.max(zStart + nSteps * 0.42, zEnd);
+    const runLen = zEnd - zStart;
+    const stepDepth = runLen / nSteps + 0.05;
+    const treadW = isLibMain ? 9.6 : 3.26;
+
+    let prevTop = padRelY + 0.01;
+    for (let i = 0; i < nSteps; i++) {
+      const zA = zStart + (runLen * i) / nSteps;
+      const zB = zStart + (runLen * (i + 1)) / nSteps;
+      const zm = (zA + zB) * 0.5;
+      const pW = localToWorld(0, zm);
+      const fpStep = this._footprintMinMaxG(pW.x, pW.z, treadW, stepDepth, yawW, 4);
+      const minG = fpStep.minG, gCenter = fpStep.gC;
+      let topY;
+      if (isLibMain) {
+        const t = (i + 1) / nSteps;
+        const linTop = lerpNum(padRelY - 0.04, Math.min(padRelY - 0.25, gCenter - 0.05), t);
+        topY = Math.max(gCenter + 0.065, Math.min(prevTop - 0.025, linTop));
+      } else {
+        topY = Math.max(gCenter + 0.065, padRelY - 0.065 * (i + 1));
+      }
+      if (topY < gCenter + 0.065) topY = gCenter + 0.065;
+      prevTop = topY;
+      // 旋转矩形全包围盒 25 点最小地面下扎 0.42m（硬指标 ≥0.22m）
+      const botY = minG - 0.42;
+      this.stairStepInstances.push({
+        matrix: new THREE.Matrix4().compose(
+          new THREE.Vector3(pW.x, (topY + botY) * 0.5, pW.z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yawW, 0)),
+          new THREE.Vector3(treadW, topY - botY, stepDepth)
+        ),
+        cx: pW.x, cz: pW.z, topY, botY, stairId: 'door_' + b.id + '_' + i,
+      });
+      this.stairStepsAudit.push({
+        cx: pW.x, cz: pW.z, topY, botY, w: treadW, depth: stepDepth, rot: yawW,
+        stairId: 'door_' + b.id, kind: isLibMain ? 'library_front_tread' : 'door_vestibule_tread',
+        minLocalRenderGroundM: minG,
+      });
+    }
+
+    // 3) 底部平整过渡石板（与末级踏步平顺相接、不盖路）
+    const zL0 = zEnd - 0.03, zL1 = Math.min(zCurbLimit, zEnd + (isLibMain ? 0.85 : 0.85));
+    const zLc = (zL0 + zL1) * 0.5;
+    const ldDepth = Math.max(0.4, zL1 - zL0);
+    const lg = [];
+    for (const [ux, vz] of [[0, 0], [-treadW * 0.48, -ldDepth * 0.45], [treadW * 0.48, -ldDepth * 0.45], [treadW * 0.48, ldDepth * 0.45], [-treadW * 0.48, ldDepth * 0.45]]) {
+      const w = localToWorld(ux, zLc + vz);
+      lg.push(this.renderGroundY(w.x, w.z));
+    }
+    const ldCenterW = localToWorld(0, zLc);
+    const ldCenterG = this.renderGroundY(ldCenterW.x, ldCenterW.z);
+    const ldTop = ldCenterG + 0.035; // 高于局部地面 3.5cm，低于相邻踏面，过渡平顺不活埋
+    const ldBot = this._footprintMinMaxG(ldCenterW.x, ldCenterW.z, treadW + 0.2, ldDepth, yawW, 4).minG - 0.38;
+    this.landingSlabMatrices.push(new THREE.Matrix4().compose(
+      new THREE.Vector3(ldCenterW.x, (ldTop + ldBot) * 0.5, ldCenterW.z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yawW, 0)),
+      new THREE.Vector3(treadW + 0.2, ldTop - ldBot, ldDepth)
+    ));
+    this.landingSlabsAudit.push({ cx: ldCenterW.x, cz: ldCenterW.z, topY: ldTop, botY: ldBot, w: treadW + 0.2, depth: ldDepth, rot: yawW, kind: 'bottom_transition_slab', padRelY });
+    this.walkableExtraSteps.push({ cx: ldCenterW.x, cz: ldCenterW.z, topY: ldTop, w: treadW + 0.2, depth: ldDepth, rot: yawW });
+
+    // 4) 两侧落地实心侧护墙（纯竖直 Box，rotation.x=0，绝无斜杆）+ 水平压顶石
+    const segN = Math.max(2, Math.ceil(runLen / 1.3));
+    const sideOff = treadW * 0.5 + 0.16;
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < segN; k++) {
+        const za = zStart - 0.05 + (runLen * k) / segN;
+        const zb = zStart - 0.05 + (runLen * (k + 1)) / segN + 0.06;
+        const zc = (za + zb) * 0.5;
+        const segLen = zb - za;
+        const wcCenterTmp = localToWorld(s * sideOff, zc);
+        const cwFp = this._footprintMinMaxG(wcCenterTmp.x, wcCenterTmp.z, 0.32, segLen, yawW, 4);
+        const gs = [cwFp.minG, cwFp.maxG];
+        // 该段内台阶顶标高
+        const segMidIdx = clamp(Math.floor(((zc - zStart) / Math.max(0.1, runLen)) * nSteps), 0, nSteps - 1);
+        const stepApproxTop = prevTop; // 兜底
+        const treadTopHere = (() => {
+          // 与上面同式计算该级近似顶高
+          const t = (segMidIdx + 1) / nSteps;
+          if (isLibMain) {
+            const lin = lerpNum(padRelY - 0.04, padRelY - 0.16 - 0.02 * nSteps, t);
+            const wMid = localToWorld(0, zc);
+            return Math.max(wMid.y + this.renderGroundY(wMid.x, wMid.z) - padRelY + 0.04, lin);
+          }
+          const wMid = localToWorld(0, zc);
+          return Math.max(this.renderGroundY(wMid.x, wMid.z) + 0.045, padRelY - 0.065 * (segMidIdx + 1));
+        })();
+        const wallTop = Math.max(treadTopHere, Math.min(...gs) + 0.25) + 0.88;
+        const wallBot = cwFp.minG - 0.60;
+        const wcW = localToWorld(s * sideOff, zc);
+        this.stringerMatrices.push(new THREE.Matrix4().compose(
+          new THREE.Vector3(wcW.x, (wallTop + wallBot) * 0.5, wcW.z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yawW, 0)),
+          new THREE.Vector3(0.32, wallTop - wallBot, segLen)
+        ));
+        // 顶部水平压顶石（不倾斜）
+        this.railMatrices.push(new THREE.Matrix4().compose(
+          new THREE.Vector3(wcW.x, wallTop + 0.05, wcW.z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yawW, 0)),
+          new THREE.Vector3(0.4, 0.1, segLen + 0.02)
+        ));
+        this.cheekWallsAudit.push({ cx: wcW.x, cz: wcW.z, botY: wallBot, topY: wallTop, w: 0.32, depth: segLen, rot: yawW, pitch: 0, roll: 0 });
+      }
+    }
+
+    // 门斗主结构石材顶部雪盖（挂父组 snowRoot）
+    this.snowItems.push({
+      type: 'box',
+      wx: dgW.x + Math.sin(yawW) * (-0.55), wy: padRelY + vh + 0.33, wz: dgW.z + Math.cos(yawW) * (-0.55),
+      rotY: yawW, sx: vw + 0.46, sy: 0.1, sz: 3.45,
+    });
+  }
+
+  _buildStairs() {
+    const stepMat = this._getMat('stairStone', { color: 0xc8c0b0, roughness: 0.86 });
+    this._stepMaterial = stepMat;
+
+    for (const st of this.bundle.stairs) {
+      const sx = st.startXZ[0], sz = st.startXZ[1];
+      const ex = st.endXZ[0], ez = st.endXZ[1];
+      const dx = ex - sx, dz = ez - sz;
+      const L = Math.hypot(dx, dz);
+      if (L < 0.5) continue;
+      const ux = dx / L, uz = dz / L;
+      const rx = -uz, rz = ux;
+      const w = Math.max(2.5, st.w || 5);
+      const yaw = Math.atan2(dx, dz);
+      const nSteps = Math.max(4, Math.min(260, Math.round(L / 0.44)));
+      const segDepth = L / nSteps + 0.06;
+      const raw = [];
+
+      for (let i = 0; i < nSteps; i++) {
+        const t0 = i / nSteps, t1 = (i + 1) / nSteps, tm = (t0 + t1) * 0.5;
+        const cx = sx + dx * tm, cz = sz + dz * tm;
+        const fpSt = this._footprintMinMaxG(cx, cz, w, segDepth, yaw, 4);
+        const gMin = fpSt.minG, gMax = fpSt.maxG, gC = fpSt.gC;
+        const linY = st.startTopY + (st.endTopY - st.startTopY) * tm;
+        const topY = Math.max(gC + 0.065, Math.min(gMax, linY + 0.08), gMin + 0.05);
+        // 旋转矩形全包围盒最低地面下深扎 0.42m（硬指标 ≥0.22m）
+        const botY = gMin - 0.42;
+        raw.push({ cx, cz, topY, botY });
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0));
+        this.stairStepInstances.push({
+          matrix: new THREE.Matrix4().compose(new THREE.Vector3(cx, (topY + botY) * 0.5, cz), q, new THREE.Vector3(w, topY - botY, segDepth)),
+          cx, cz, topY, botY, stairId: st.id,
+        });
+        this.stairStepsAudit.push({ cx, cz, topY, botY, w, depth: segDepth, rot: yaw, stairId: st.id, kind: 'campus_stone_stair' });
+      }
+
+      // 顶底平整过渡石板（记入 landingSlabsAudit 与漫步可踩面）
+      for (const endIdx of [0, 1]) {
+        const anchor = endIdx === 0 ? raw[0] : raw[raw.length - 1];
+        const dirSign = endIdx === 0 ? -1 : 1;
+        const lDepth = 2.0;
+        const lxC = anchor.cx + ux * dirSign * (lDepth * 0.5 + segDepth * 0.5);
+        const lzC = anchor.cz + uz * dirSign * (lDepth * 0.5 + segDepth * 0.5);
+        const gs = [];
+        for (const [ou, ov] of [[0, 0], [-w * 0.48, -lDepth * 0.45], [w * 0.48, -lDepth * 0.45], [w * 0.48, lDepth * 0.45], [-w * 0.48, lDepth * 0.45]]) {
+          gs.push(this.renderGroundY(lxC + ou, lzC + ov));
+        }
+        const topY = Math.max(Math.min(...gs) + 0.06, this.renderGroundY(lxC, lzC) + 0.04, anchor.topY - 0.12);
+        const botY = this._footprintMinMaxG(lxC, lzC, w + 0.4, lDepth, yaw, 4).minG - 0.38;
+        this.landingSlabMatrices.push(new THREE.Matrix4().compose(
+          new THREE.Vector3(lxC, (topY + botY) * 0.5, lzC),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)),
+          new THREE.Vector3(w + 0.4, topY - botY, lDepth)
+        ));
+        this.landingSlabsAudit.push({ cx: lxC, cz: lzC, topY, botY, w: w + 0.4, depth: lDepth, rot: yaw, kind: 'stair_end_transition_slab' });
+        this.walkableExtraSteps.push({ cx: lxC, cz: lzC, topY, w: w + 0.4, depth: lDepth, rot: yaw });
+      }
+
+      // 两侧落地实心侧护墙（竖直石柱墩/竖直实心栏墙，分段水平压顶，绝无斜长方体栏板）
+      for (const side of [-1, 1]) {
+        const off = side * (w * 0.5 + 0.2);
+        const segN = Math.max(3, Math.ceil(L / 2.2));
+        for (let k = 0; k < segN; k++) {
+          const idxA = Math.min(nSteps - 1, Math.floor(k * nSteps / segN));
+          const idxB = Math.min(nSteps - 1, Math.floor((k + 1) * nSteps / segN) + 1);
+          const a = raw[idxA], bR = raw[Math.min(nSteps - 1, idxB)];
+          const ax = a.cx + rx * off, az = a.cz + rz * off;
+          const bx = bR.cx + rx * off, bz = bR.cz + rz * off;
+          const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+          const segL = Math.hypot(bx - ax, bz - az) + 0.16;
+          const segYaw = Math.atan2(bx - ax, bz - az);
+          const gA = this.renderGroundY(ax, az), gB = this.renderGroundY(bx, bz), gM = this.renderGroundY(mx, mz);
+          const cwFpSt = this._footprintMinMaxG(mx, mz, 0.38, segL, segYaw, 4);
+          const wallBot = Math.min(cwFpSt.minG, gA, gB, gM) - 0.60;
+          const wallTop = Math.max(a.topY, bR.topY) + 0.88;
+          const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, segYaw, 0));
+          this.stringerMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(mx, (wallTop + wallBot) * 0.5, mz), q, new THREE.Vector3(0.38, wallTop - wallBot, segL)));
+          // 顶部水平压顶板（保持水平不俯仰）
+          this.railMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(mx, wallTop + 0.065, mz), q, new THREE.Vector3(0.48, 0.13, segL + 0.02)));
+          this.cheekWallsAudit.push({ cx: mx, cz: mz, botY: wallBot, topY: wallTop, w: 0.38, depth: segL, rot: segYaw, pitch: 0, roll: 0 });
+        }
+        // 竖直石柱栏杆点缀立柱（全部竖直！）供 stairHandrailInstances 计数与视觉节奏
+        const postEvery = Math.max(6, Math.round(nSteps / 7));
+        for (let i = 0; i < nSteps; i += postEvery) {
+          const r = raw[i];
+          const px = r.cx + rx * (w * 0.5 + 0.2), pz = r.cz + rz * (w * 0.5 + 0.2);
+          const bY = r.botY, tY = r.topY + 1.12;
+          this.railMatrices.push(new THREE.Matrix4().compose(
+            new THREE.Vector3(px, (tY + bY) * 0.5, pz),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)),
+            new THREE.Vector3(0.34, tY - bY, 0.34)
+          ));
+        }
+      }
+    }
+
+    // walkConnectors 合并为 1 个网格（不逐个 draw call）
+    const connGeos = [];
+    const connMat = this._getMat('connPaving', { color: 0xc2baab, roughness: 0.9, side: THREE.DoubleSide });
+    for (const wc of (this.kp.walkConnectors || [])) {
+      if (wc.kind !== 'auto_terrace_link' || !Array.isArray(wc.points) || wc.points.length < 2) continue;
+      const subRuns = [];
+      let cur = [];
+      for (let i = 0; i < wc.points.length; i++) {
+        const p = wc.points[i];
+        const x = p[0], z = p[2];
+        if (!this.terrain.pointInBuildingOBB(x, z, true)) cur.push(p);
+        else { if (cur.length >= 2) subRuns.push(cur); cur = []; }
+      }
+      if (cur.length >= 2) subRuns.push(cur);
+      for (const run of subRuns) {
+        const m = this.terrain.buildRibbonMesh(run, 2.2, connMat, 0.09, 0.9);
+        if (m) connGeos.push(m.geometry);
+      }
+    }
+    if (connGeos.length) {
+      const merged = mergeNonIndexedGeometries(connGeos);
+      const mesh = new THREE.Mesh(merged, connMat);
+      mesh.receiveShadow = true;
+      mesh.name = 'walkConnectorsMerged';
+      this.group.add(mesh);
+    }
+  }
+
+  _flushStairAndRailInstances() {
+    if (this.stairStepInstances.length) {
+      const stepIM = new THREE.InstancedMesh(this._getFaceCulledBoxGeo('tread6', ['py', 'pz', 'nz']), this._stepMaterial, this.stairStepInstances.length);
+      this.stairStepInstances.forEach((it, i) => stepIM.setMatrixAt(i, it.matrix));
+      stepIM.instanceMatrix.needsUpdate = true;
+      stepIM.receiveShadow = true;
+      stepIM.name = 'solidStairStepsInstanced';
+      this.group.add(stepIM);
+    }
+    const railMat = this._getMat('stairRailStone', { color: 0xb5ad9e, roughness: 0.85 });
+    if (this.railMatrices.length) {
+      const im = new THREE.InstancedMesh(this._getFaceCulledBoxGeo('openBot10', ['py', 'px', 'nx', 'pz', 'nz']), railMat, this.railMatrices.length);
+      this.railMatrices.forEach((m, i) => im.setMatrixAt(i, m));
+      im.instanceMatrix.needsUpdate = true;
+      im.receiveShadow = true;
+      im.name = 'stairVerticalStonePostsAndCoping';
+      this.group.add(im);
+    }
+    if (this.stringerMatrices.length) {
+      const strMat = this._getMat('stairStringer', { color: 0xb2aa9a, roughness: 0.88 });
+      const im = new THREE.InstancedMesh(this._getFaceCulledBoxGeo('openBot10', ['py', 'px', 'nx', 'pz', 'nz']), strMat, this.stringerMatrices.length);
+      this.stringerMatrices.forEach((m, i) => im.setMatrixAt(i, m));
+      im.instanceMatrix.needsUpdate = true;
+      im.receiveShadow = true;
+      im.name = 'stairVerticalSolidCheekWalls';
+      this.group.add(im);
+    }
+    if (this.landingSlabMatrices.length) {
+      const lmMat = this._getMat('landingSlabMat', { color: 0xd5cdc0, roughness: 0.86 });
+      const im = new THREE.InstancedMesh(this._getFaceCulledBoxGeo('openBot10', ['py', 'px', 'nx', 'pz', 'nz']), lmMat, this.landingSlabMatrices.length);
+      this.landingSlabMatrices.forEach((m, i) => im.setMatrixAt(i, m));
+      im.instanceMatrix.needsUpdate = true;
+      im.receiveShadow = true;
+      im.name = 'stairTopBottomTransitionSlabs';
+      this.group.add(im);
+    }
+  }
+
+  pointInVestibuleOBB(x, z) {
+    for (const v of this.vestibuleBoxes2D) {
+      if (Math.abs(x - v.cx) > 4 || Math.abs(z - v.cz) > 4) continue;
+      const dx = x - v.cx, dz = z - v.cz;
+      const co = Math.cos(v.rot), si = Math.sin(v.rot);
+      const u = dx * co - dz * si, w = dx * si + dz * co;
+      if (Math.abs(u) <= v.w * 0.5 && Math.abs(w) <= v.d * 0.5) return true;
+    }
+    return false;
+  }
+
+  _buildRetainingAndPerimeterWalls() {
+    // 毛石挡墙贴 rubble_stone_wall 贴图（UV 世界比例需独立平面，这里用同色肌理 + 石材配色，控制纹理数）
+    const rwMat = this._getMat('rubbleWall', { map: this.sharedTex.rubble, color: 0xd9d3c7, roughness: 0.95 });
+    const rwMatrices = [];
+    for (const rw of (this.bundle.retainingWalls || [])) {
+      const pts = rw.points || [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const x0 = pts[i][0], y0 = pts[i][1], z0 = pts[i][2];
+        const x1 = pts[i + 1][0], y1 = pts[i + 1][1], z1 = pts[i + 1][2];
+        const segL = Math.hypot(x1 - x0, z1 - z0);
+        if (segL < 0.5) continue;
+        const subN = Math.max(1, Math.ceil(segL / 8));
+        for (let k = 0; k < subN; k++) {
+          const ta = k / subN, tb = (k + 1) / subN, tm = (ta + tb) * 0.5;
+          const ax = x0 + (x1 - x0) * ta, az = z0 + (z1 - z0) * ta;
+          const bx = x0 + (x1 - x0) * tb, bz = z0 + (z1 - z0) * tb;
+          const cx = x0 + (x1 - x0) * tm, cz = z0 + (z1 - z0) * tm;
+          const gA = this.terrain.sampleTerrainMeshY(ax, az), gB = this.terrain.sampleTerrainMeshY(bx, bz);
+          const gC = this.terrain.sampleTerrainMeshY(cx, cz);
+          const botY = Math.min(gA, gB, gC) - 1.4;
+          const topY = Math.max(y0 + (y1 - y0) * tm, gA, gB, gC) + 0.4;
+          const yaw = Math.atan2(bx - ax, bz - az);
+          rwMatrices.push(new THREE.Matrix4().compose(
+            new THREE.Vector3(cx, (topY + botY) * 0.5, cz),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)),
+            new THREE.Vector3(0.7, topY - botY, segL / subN + 0.4)
+          ));
+        }
+      }
+    }
+    if (rwMatrices.length) {
+      const rwIM = new THREE.InstancedMesh(this._getFaceCulledBoxGeo('openBot10', ['py', 'px', 'nx', 'pz', 'nz']), rwMat, rwMatrices.length);
+      rwMatrices.forEach((m, i) => rwIM.setMatrixAt(i, m));
+      rwIM.instanceMatrix.needsUpdate = true;
+      rwIM.receiveShadow = true;
+      rwIM.name = 'retainingWallsInstanced';
+      this.group.add(rwIM);
+    }
+
+    // 围墙顺坡闭环、相邻子段搭接 0.22m 消除豁口；在围墙拆改施工区保留真实拆改缺口
+    const wallMat = this._getMat('perimeterWall', { color: 0xe2d9c7, roughness: 0.88 });
+    const capMat = this._getMat('perimeterCap', { color: 0x9b4a3a, roughness: 0.8 });
+    const cSite = (this.blueprints && this.blueprints.constructionSite) || null;
+    const breachX = cSite && cSite.wallBreachCenter ? cSite.wallBreachCenter[0] : null;
+    const breachZ = cSite && cSite.wallBreachCenter ? cSite.wallBreachCenter[1] : null;
+    const breachR = cSite && cSite.wallBreachRadiusM ? cSite.wallBreachRadiusM : 0;
+    const wallM = [], capM = [], pillarM = [];
+    for (const wg of (this.bundle.wallsAndGates || [])) {
+      const pts = wg.points || [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const x0 = pts[i][0], z0 = pts[i][2], x1 = pts[i + 1][0], z1 = pts[i + 1][2];
+        const segL = Math.hypot(x1 - x0, z1 - z0);
+        if (segL < 0.2) continue;
+        const subN = Math.max(1, Math.ceil(segL / 11));
+        for (let k = 0; k < subN; k++) {
+          const t0 = k / subN, t1 = (k + 1) / subN;
+          const ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0;
+          const bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
+          const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+          if (breachX !== null && Math.hypot(mx - breachX, mz - breachZ) < breachR) continue;
+          let minGS = Infinity, maxGS = -Infinity;
+          for (const tt of [t0, t0 + (t1 - t0) * 0.25, (t0 + t1) * 0.5, t0 + (t1 - t0) * 0.75, t1]) {
+            const gx = x0 + (x1 - x0) * tt, gz = z0 + (z1 - z0) * tt;
+            const gy = this.terrain.sampleTerrainMeshY(gx, gz);
+            minGS = Math.min(minGS, gy); maxGS = Math.max(maxGS, gy);
+          }
+          const bot = minGS - 1.2;
+          const top = maxGS + 2.35;
+          const yaw = Math.atan2(bx - ax, bz - az);
+          const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0));
+          const subLen = Math.hypot(bx - ax, bz - az) + 0.22;
+          wallM.push(new THREE.Matrix4().compose(new THREE.Vector3((ax + bx) * 0.5, (top + bot) * 0.5, (az + bz) * 0.5), q, new THREE.Vector3(0.32, top - bot, subLen)));
+          capM.push(new THREE.Matrix4().compose(new THREE.Vector3((ax + bx) * 0.5, top + 0.08, (az + bz) * 0.5), q, new THREE.Vector3(0.42, 0.16, subLen)));
+          if (k === 0 && i % 2 === 0) {
+            pillarM.push(new THREE.Matrix4().compose(new THREE.Vector3(ax, (top + bot) * 0.5 + 0.1, az), q, new THREE.Vector3(0.5, top - bot + 0.2, 0.5)));
+          }
+        }
+      }
+    }
+    for (const [arr, mat, name] of [[wallM, wallMat, 'perimeterWallsInstanced'], [capM, capMat, 'perimeterWallCaps'], [pillarM, wallMat, 'perimeterPillars']]) {
+      if (!arr.length) continue;
+      const wGeo = name === 'perimeterPillars' ? this.geoPool.unitBox : this._getFaceCulledBoxGeo('openBot10', ['py', 'px', 'nx', 'pz', 'nz']);
+      const im = new THREE.InstancedMesh(wGeo, mat, arr.length);
+      arr.forEach((m, i) => im.setMatrixAt(i, m));
+      im.instanceMatrix.needsUpdate = true;
+      im.name = name;
+      this.group.add(im);
+    }
+  }
+
+  // 兼容占位：4 个蓝顶公交站亭已在 cat==='bus_stop' 建筑分支建设，不再重复堆叠
+  _buildBusStops() {}
+
+  _buildTreesAndLamps() {
+    const clearZones = (this.kp.doorClearanceZones4m || []).map(z => ({ x: z.x, z: z.z, r: (z.radiusM || 4) + 0.8 }));
+    const isClearOfObstacles = (x, z, selfBuffer) => {
+      if (this.terrain.isWater(x, z)) return false;
+      if (this.terrain.pointInBuildingOBB(x, z, false)) return false;
+      // 保护图书馆正面大台阶柱廊广场、青年影院正门广场与围墙拆改施工区不被行道树遮挡
+      if (Math.abs(x - 703.5) < 15.0 && z > -68.0 && z < -51.0) return false;
+      if (this.blueprints && this.blueprints.cinema && Math.abs(x - this.blueprints.cinema.x) < 15.0 && Math.abs(z - this.blueprints.cinema.z) < 16.0) return false;
+      if (this.blueprints && this.blueprints.constructionSite && this.blueprints.constructionSite.yardCenter && Math.hypot(x - this.blueprints.constructionSite.yardCenter[0], z - this.blueprints.constructionSite.yardCenter[1]) < 15.0) return false;
+      if (this._isNearRoad(x, z, selfBuffer)) return false;
+      for (const cz of clearZones) {
+        if (Math.hypot(x - cz.x, z - cz.z) < cz.r + 1.2) return false;
+      }
+      for (const st of this.bundle.stairs || []) {
+        const dx = st.endXZ[0] - st.startXZ[0], dz = st.endXZ[1] - st.startXZ[1];
+        const l2 = dx * dx + dz * dz || 1;
+        const t = clamp(((x - st.startXZ[0]) * dx + (z - st.startXZ[1]) * dz) / l2, 0, 1);
+        if (Math.hypot(x - (st.startXZ[0] + t * dx), z - (st.startXZ[1] + t * dz)) < (st.w || 5) * 0.5 + 2.5) return false;
+      }
+      return true;
+    };
+
+    const treePts = [];
+    const targetCount = this.quality === 'low' ? 480 : 640;
+    let seed = 20261227;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+    for (const r of this.bundle.roads) {
+      const pts = r.points;
+      const cum = [0];
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]));
+      const total = cum[cum.length - 1];
+      const sampleAt = (s) => {
+        let j = 0;
+        while (j < cum.length - 2 && cum[j + 1] < s) j++;
+        const sl = (cum[j + 1] - cum[j]) || 1;
+        const t = clamp((s - cum[j]) / sl, 0, 1);
+        const bx = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * t, bz = pts[j][2] + (pts[j + 1][2] - pts[j][2]) * t;
+        const nx = -(pts[j + 1][2] - pts[j][2]) / sl, nz = (pts[j + 1][0] - pts[j][0]) / sl;
+        return { x: bx, z: bz, nx, nz };
+      };
+      for (let s = 14; s < total - 8; s += 30) {
+        const sp = sampleAt(s);
+        for (const side of [-1, 1]) {
+          const off = r.w * 0.5 + 4.4;
+          const tx = sp.x + sp.nx * side * off, tz = sp.z + sp.nz * side * off;
+          if (isClearOfObstacles(tx, tz, 2.6) && !treePts.some(p => Math.hypot(p.x - tx, p.z - tz) < 11.5)) {
+            treePts.push({ x: tx, z: tz, scale: 0.88 + rand() * 0.38, cherry: Math.abs(tx - 165) < 120 && tz < -50 && tz > -240 ? 1 : 0 });
+          }
+        }
+      }
+    }
+    let guard = 0;
+    while (treePts.length < targetCount && guard < targetCount * 14) {
+      guard++;
+      const x = -90 + rand() * 1120;
+      const z = -460 + rand() * 840;
+      if (!isClearOfObstacles(x, z, 4.4)) continue;
+      if (treePts.some(p => Math.hypot(p.x - x, p.z - z) < 13)) continue;
+      treePts.push({ x, z, scale: 0.9 + rand() * 0.55, cherry: 0 });
+    }
+
+    // 树干下埋地面下 0.65m（按精确渲染地面与道路高），同步写回 tp.y 彻底杜绝树冠 NaN
+    this.treePositions = treePts.map(tp => {
+      const gy = this.renderGroundY(tp.x, tp.z);
+      tp.y = gy;
+      return { x: tp.x, z: tp.z, y: gy, scale: tp.scale, cherry: tp.cherry };
+    });
+    const trunkMat = this._getMat('treeTrunk', { color: 0x6b523d, roughness: 0.95 });
+    const trunkIM = new THREE.InstancedMesh(this._getTrunkGeo(), trunkMat, treePts.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+    treePts.forEach((tp, i) => {
+      const gy = tp.y;
+      p3.set(tp.x, gy + 1.7 * tp.scale - 0.35, tp.z);
+      s3.set(0.4 * tp.scale, 3.6 * tp.scale + 0.7, 0.4 * tp.scale);
+      q.identity();
+      m4.compose(p3, q, s3);
+      trunkIM.setMatrixAt(i, m4);
+    });
+    trunkIM.instanceMatrix.needsUpdate = true;
+    trunkIM.name = 'treeTrunksInstanced';
+    this.group.add(trunkIM);
+
+    // 柔和多球簇树冠几何：1 主球 + 2 副球簇，共享 1 几何体，法线平滑无硬棱角
+    const crownGeo = this._makeSoftCrownGeometry();
+    const palette = {
+      spring: ['#7cb267', '#6aa55b', '#8fbe72', '#f1b6c8', '#f5c5d2'],
+      summer: ['#4d8a4a', '#5b9852', '#3f7c40', '#6ba85c', '#56924f'],
+      autumn: ['#d9892f', '#c7562b', '#e3a438', '#b84428', '#e0b144'],
+      winter: ['#756c60', '#7f766a', '#6b6359', '#857c70', '#756c60'],
+    };
+    const seasonKeys = Object.keys(palette);
+    for (const season of seasonKeys) {
+      const grp = new THREE.Group();
+      grp.name = 'canopySet_' + season;
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, flatShading: false });
+      const im = new THREE.InstancedMesh(crownGeo, mat, treePts.length);
+      const col = new THREE.Color();
+      treePts.forEach((tp, i) => {
+        const rad = 2.85 * tp.scale;
+        const yLift = season === 'winter' ? 3.25 : 3.85;
+        const gy = Number.isFinite(tp.y) ? tp.y : this.renderGroundY(tp.x, tp.z);
+        p3.set(tp.x, gy + yLift * tp.scale, tp.z);
+        s3.set(rad, rad * 0.82, rad);
+        q.identity();
+        m4.compose(p3, q, s3);
+        im.setMatrixAt(i, m4);
+        const arr = palette[season];
+        let pickIdx = i % 3;
+        if (season === 'spring' && tp.cherry) pickIdx = (i % 2) + 3; // 沫若湖片区春樱粉色
+        else if (season === 'spring' && i % 17 === 0) pickIdx = 3;
+        col.set(arr[pickIdx]);
+        im.setColorAt(i, col);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.name = 'canopyCluster_' + season;
+      im.userData.isCanopyForSeason = season;
+      grp.add(im);
+      grp.visible = (season === 'spring');
+      this.group.add(grp);
+      this.canopySets[season] = grp;
+    }
+
+    // 路灯（避开道路中线、房建 OBB、门前 4m 净空、门斗台阶与大台阶区域、施工区，下埋地面下 0.85m）
+    const cSiteRef = (this.blueprints && this.blueprints.constructionSite) || null;
+    const isNearStairOrVestibule = (lx, lz) => {
+      for (const s of (this.stairStepsAudit || [])) {
+        if (Math.abs(lx - s.cx) < (s.w || 4) * 0.5 + 2.2 && Math.abs(lz - s.cz) < (s.depth || 2) * 0.5 + 2.2) return true;
+      }
+      for (const s of (this.landingSlabsAudit || [])) {
+        if (Math.abs(lx - s.cx) < (s.w || 4) * 0.5 + 2.2 && Math.abs(lz - s.cz) < (s.depth || 2) * 0.5 + 2.2) return true;
+      }
+      // 图书馆正面大台阶专属净空保护（防任何路灯落在大台阶前缘）
+      if (Math.abs(lx - 703.5) < 7.5 && lz > -65.5 && lz < -53.0) return true;
+      if (cSiteRef && cSiteRef.yardCenter && Math.hypot(lx - cSiteRef.yardCenter[0], lz - cSiteRef.yardCenter[1]) < 12) return true;
+      return false;
+    };
+    const lampPts = [];
+    for (const r of this.bundle.roads) {
+      const pts = r.points;
+      const cum = [0];
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]));
+      const total = cum[cum.length - 1];
+      let idxK = 0;
+      for (let s = 16; s < total - 6; s += 34, idxK++) {
+        let j = 0;
+        while (j < cum.length - 2 && cum[j + 1] < s) j++;
+        const sl = (cum[j + 1] - cum[j]) || 1;
+        const t = clamp((s - cum[j]) / sl, 0, 1);
+        const bx = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * t, bz = pts[j][2] + (pts[j + 1][2] - pts[j][2]) * t;
+        const nx = -(pts[j + 1][2] - pts[j][2]) / sl, nz = (pts[j + 1][0] - pts[j][0]) / sl;
+        const side = (idxK % 2 === 0) ? 1 : -1;
+        const off = r.w * 0.5 + 1.15;
+        const lx = bx + nx * side * off, lz = bz + nz * side * off;
+        if (this.terrain.isWater(lx, lz)) continue;
+        if (this.terrain.pointInBuildingOBB(lx, lz, true)) continue;
+        if (this._isNearRoad(lx, lz, 0.35)) continue;
+        if (isNearStairOrVestibule(lx, lz)) continue;
+        let nearDoor = false;
+        for (const cz of clearZones) if (Math.hypot(lx - cz.x, lz - cz.z) < cz.r + 0.5) { nearDoor = true; break; }
+        if (nearDoor) continue;
+        if (lampPts.some(p => Math.hypot(p.x - lx, p.z - lz) < 14)) continue;
+        lampPts.push({ x: lx, z: lz });
+      }
+    }
+    this.lampPositions = lampPts;
+    const poleMat = this._getMat('lampPole', { color: 0x4a5054, roughness: 0.5, metalness: 0.4 });
+    const poleIM = new THREE.InstancedMesh(this._getTrunkGeo(), poleMat, lampPts.length);
+    const headIM = new THREE.InstancedMesh(this.geoPool.unitBox, this._getMat('lampHead', { color: 0xfff1c9, emissive: 0xffd980, emissiveIntensity: 0.35 }), lampPts.length);
+    lampPts.forEach((lp, i) => {
+      const g = this.renderGroundY(lp.x, lp.z);
+      lp.y = g;
+      // 杆中心 lp.y + 2.5，高 6.7 → 底端 lp.y-0.85 深埋，顶端 lp.y+5.85 接灯头
+      p3.set(lp.x, g + 2.5, lp.z); s3.set(0.15, 6.7, 0.15);
+      m4.compose(p3, q.identity(), s3); poleIM.setMatrixAt(i, m4);
+      p3.set(lp.x, g + 5.92, lp.z); s3.set(0.52, 0.24, 0.86);
+      m4.compose(p3, q.identity(), s3); headIM.setMatrixAt(i, m4);
+    });
+    poleIM.instanceMatrix.needsUpdate = true; headIM.instanceMatrix.needsUpdate = true;
+    poleIM.name = 'streetLampPoles'; headIM.name = 'streetLampHeads';
+    this.group.add(poleIM); this.group.add(headIM);
+  }
+
+  _getFaceCulledBoxGeo(key, dirs, scaleArr) {
+    this._fcBoxGeos = this._fcBoxGeos || new Map();
+    if (this._fcBoxGeos.has(key)) return this._fcBoxGeos.get(key);
+    const src = new THREE.BoxGeometry(1, 1, 1);
+    const p = src.attributes.position, n = src.attributes.normal, uv = src.attributes.uv, idx = src.index;
+    const pos = [], norm = [], uvs = [];
+    for (let t = 0; t < idx.count; t += 3) {
+      const i0 = idx.getX(t);
+      const nx = n.getX(i0), ny = n.getY(i0), nz = n.getZ(i0);
+      let tag = '';
+      if (ny > 0.5) tag = 'py'; else if (ny < -0.5) tag = 'ny';
+      else if (nx > 0.5) tag = 'px'; else if (nx < -0.5) tag = 'nx';
+      else if (nz > 0.5) tag = 'pz'; else tag = 'nz';
+      if (!dirs.includes(tag)) continue;
+      for (const k of [0, 1, 2]) {
+        const vi = idx.getX(t + k);
+        pos.push(p.getX(vi), p.getY(vi), p.getZ(vi));
+        norm.push(nx, ny, nz);
+        uvs.push(uv.getX(vi), uv.getY(vi));
+      }
+    }
+    src.dispose();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    if (scaleArr) geo.scale(scaleArr[0], scaleArr[1], scaleArr[2]);
+    this._fcBoxGeos.set(key, geo);
+    return geo;
+  }
+
+  _getTrunkGeo() {
+    if (!this._trunkGeoCache) this._trunkGeoCache = new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true);
+    return this._trunkGeoCache;
+  }
+
+  _makeSoftCrownGeometry() {
+    // 3 个 detail-0 球瓣（共 60 三角面/棵）＋单位球径向平滑法线，保留圆润饱满树冠外观
+    const parts = [
+      { p: [0, 0, 0], s: [1.1, 0.94, 1.1] },
+      { p: [0.62, -0.12, 0.34], s: [0.74, 0.64, 0.74] },
+      { p: [-0.54, -0.06, -0.38], s: [0.72, 0.62, 0.72] },
+    ];
+    const posArr = [], normArr = [];
+    for (const part of parts) {
+      const g = new THREE.IcosahedronGeometry(1, 0);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const ux = p.getX(i), uy = p.getY(i), uz = p.getZ(i);
+        posArr.push(ux * part.s[0] + part.p[0], uy * part.s[1] + part.p[1], uz * part.s[2] + part.p[2]);
+        normArr.push(ux, uy, uz);
+      }
+      g.dispose();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normArr, 3));
+    return geo;
+  }
+
+  // 4 条贴路金线：按 story_routes_on_road.json 的 XZ 逐点调 surfaceYAt + 0.65m，扁平金色条带
+  _buildStoryRouteLines() {
+    const prevVis = {};
+    for (const [k, rg] of Object.entries(this.routeGroups || {})) {
+      if (rg && rg.group) { prevVis[k] = !!rg.group.visible; this.group.remove(rg.group); }
+    }
+    this.routeGroups = {};
+    this.goldRouteAudit = [];
+    const srcRoutes = (this.storyRoutesData && this.storyRoutesData.routes) || [];
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xe8a012, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff0a8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 });
+    for (const r of srcRoutes) {
+      const rawPts = r.points || r.path || [];
+      if (rawPts.length < 2) continue;
+      // 抽稀到 ≤5m 间距计算精确 surfaceY，避免 2238 点造成大量面片
+      const pts = [];
+      let lastX = rawPts[0][0], lastZ = rawPts[0][2];
+      pts.push([lastX, lastZ]);
+      for (let i = 1; i < rawPts.length; i++) {
+        const x = rawPts[i][0], z = rawPts[i][2];
+        if (Math.hypot(x - lastX, z - lastZ) >= 3.6 || i === rawPts.length - 1) {
+          pts.push([x, z]); lastX = x; lastZ = z;
+        }
+      }
+      const posGold = [], posCore = [];
+      let minH = Infinity, maxH = -Infinity, obbHits = 0, waterHits = 0;
+      const pushSeg = (arr, p0, p1, w, liftExtra = 0) => {
+        const dx = p1[0] - p0[0], dz = p1[1] - p0[1];
+        const l = Math.hypot(dx, dz) || 1;
+        const nx = -dz / l * w * 0.5, nz = dx / l * w * 0.5;
+        const ax0 = p0[0] + nx, az0 = p0[1] + nz, bx0 = p0[0] - nx, bz0 = p0[1] - nz;
+        const cx0 = p1[0] + nx, cz0 = p1[1] + nz, dx0 = p1[0] - nx, dz0 = p1[1] - nz;
+        const hAdd = 0.65 + liftExtra;
+        const a = [ax0, this.surfaceYAt(ax0, az0) + hAdd, az0];
+        const b = [bx0, this.surfaceYAt(bx0, bz0) + hAdd, bz0];
+        const c = [cx0, this.surfaceYAt(cx0, cz0) + hAdd, cz0];
+        const d = [dx0, this.surfaceYAt(dx0, dz0) + hAdd, dz0];
+        arr.push(...a, ...b, ...c, ...b, ...d, ...c);
+      };
+      for (let i = 0; i < pts.length - 1; i++) {
+        const x0 = pts[i][0], z0 = pts[i][1], x1 = pts[i + 1][0], z1 = pts[i + 1][1];
+        // 逐 2m 内插精确贴路，确保整段高度在 0.45~0.85m
+        const segLen = Math.hypot(x1 - x0, z1 - z0);
+        const subN = Math.max(1, Math.ceil(segLen / 2.0));
+        for (let k = 0; k < subN; k++) {
+          const ta = k / subN, tb = (k + 1) / subN;
+          const ax = x0 + (x1 - x0) * ta, az = z0 + (z1 - z0) * ta;
+          const bx = x0 + (x1 - x0) * tb, bz = z0 + (z1 - z0) * tb;
+          const ay = this.surfaceYAt(ax, az) + 0.65, by = this.surfaceYAt(bx, bz) + 0.65;
+          pushSeg(posGold, [ax, az, ay], [bx, bz, by], 2.0);
+          pushSeg(posCore, [ax, az, ay], [bx, bz, by], 0.45, 0.015);
+          for (const [px, pz, py] of [[ax, az, ay], [bx, bz, by]]) {
+            const h = py - this.surfaceYAt(px, pz);
+            minH = Math.min(minH, h); maxH = Math.max(maxH, h);
+          }
+        }
+      }
+      for (const p of pts) {
+        if (this.terrain.pointInBuildingOBB(p[0], p[1], true)) obbHits++;
+        if (this.terrain.isWater(p[0], p[1])) waterHits++;
+      }
+      const gGold = new THREE.BufferGeometry();
+      gGold.setAttribute('position', new THREE.Float32BufferAttribute(posGold, 3));
+      const gCore = new THREE.BufferGeometry();
+      gCore.setAttribute('position', new THREE.Float32BufferAttribute(posCore, 3));
+      const grp = new THREE.Group();
+      grp.name = 'goldRoute_' + r.id;
+      const m1 = new THREE.Mesh(gGold, goldMat);
+      const m2 = new THREE.Mesh(gCore, coreMat);
+      grp.add(m1, m2);
+      grp.visible = prevVis[r.id] !== undefined ? prevVis[r.id] : false;
+      this.group.add(grp);
+
+      // 导览平滑曲线（相机轨迹高于地面，curve 用 3D 点）
+      const curvePts = pts.filter((_, idx) => idx % 3 === 0).map(p => new THREE.Vector3(p[0], this.surfaceYAt(p[0], p[1]) + 1.2, p[1]));
+      const curve = new THREE.CatmullRomCurve3(curvePts, false, 'centripetal');
+      this.routeGroups[r.id] = { group: grp, curve, name: r.name || r.id };
+      this.goldRouteAudit.push({ id: r.id, pointCount: pts.length, minAboveSurfaceM: Number(minH.toFixed(3)), maxAboveSurfaceM: Number(maxH.toFixed(3)), nonExemptOBBHits: obbHits, waterHits });
+    }
+  }
+
+  _buildSeasonCanopiesAndSnow() {
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf7fafd, roughness: 0.92, metalness: 0.0 });
+    const snowRoot = new THREE.Group();
+    snowRoot.name = 'winterSnowOverlayGroup';
+    snowRoot.userData.isSnowRoot = true;
+    snowRoot.visible = false;
+    this.group.add(snowRoot);
+    this.snowRoot = snowRoot;
+
+    const boxItems = this.snowItems.filter(it => it.type === 'box');
+    const prismItems = this.snowItems.filter(it => it.type === 'prism');
+    if (boxItems.length) {
+      const im = new THREE.InstancedMesh(this.geoPool.unitBox, snowMat, boxItems.length);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      boxItems.forEach((it, i) => {
+        e.set(0, it.rotY || 0, 0); q.setFromEuler(e);
+        m4.compose(new THREE.Vector3(it.wx, it.wy, it.wz), q, new THREE.Vector3(it.sx, it.sy, it.sz));
+        im.setMatrixAt(i, m4);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.userData.isSnow = true;
+      im.name = 'roofAndFlatSnowIM';
+      snowRoot.add(im);
+    }
+    if (prismItems.length) {
+      const im = new THREE.InstancedMesh(this.geoPool.roofPrism, snowMat, prismItems.length);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      prismItems.forEach((it, i) => {
+        e.set(0, it.rotY || 0, 0); q.setFromEuler(e);
+        m4.compose(new THREE.Vector3(it.wx, it.wy, it.wz), q, new THREE.Vector3(it.sx, it.sy, it.sz));
+        im.setMatrixAt(i, m4);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.userData.isSnow = true;
+      im.name = 'gableRoofSnowPrismIM';
+      snowRoot.add(im);
+    }
+    // 树冠雪帽（低面球簇顶帽，挂 snowRoot）
+    const snowCapGeo = new THREE.IcosahedronGeometry(1, 0);
+    const capIM = new THREE.InstancedMesh(snowCapGeo, snowMat, this.treePositions.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    this.treePositions.forEach((tp, i) => {
+      m4.compose(new THREE.Vector3(tp.x, tp.y + 4.7 * tp.scale, tp.z), q, new THREE.Vector3(2.2 * tp.scale, 1.0 * tp.scale, 2.2 * tp.scale));
+      capIM.setMatrixAt(i, m4);
+    });
+    capIM.instanceMatrix.needsUpdate = true;
+    capIM.userData.isSnow = true;
+    capIM.name = 'treeCrownSnowCaps';
+    snowRoot.add(capIM);
+
+    const flakeCount = this.quality === 'low' ? 500 : 1100;
+    const fPos = new Float32Array(flakeCount * 3);
+    for (let i = 0; i < flakeCount; i++) {
+      fPos[i * 3] = -100 + Math.random() * 1200;
+      fPos[i * 3 + 1] = 10 + Math.random() * 90;
+      fPos[i * 3 + 2] = -500 + Math.random() * 1000;
+    }
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
+    this.snowParticles = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, transparent: true, opacity: 0.85 }));
+    this.snowParticles.userData.isSnow = true;
+    snowRoot.add(this.snowParticles);
+
+    this.rainGroup = this._makePrecipGroup('rain', this.quality === 'low' ? 900 : 1800, 0x9ab8d4, 0.55);
+    this.petalGroup = this._makePrecipGroup('petal', this.quality === 'low' ? 240 : 480, 0xf6b9cc, 1.05);
+    this.group.add(this.rainGroup, this.petalGroup);
+  }
+
+  _makePrecipGroup(kind, count, color, size) {
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      arr[i * 3] = -100 + Math.random() * 1200;
+      arr[i * 3 + 1] = 10 + Math.random() * 100;
+      arr[i * 3 + 2] = -500 + Math.random() * 1000;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    const p = new THREE.Points(g, new THREE.PointsMaterial({ color, size, transparent: true, opacity: 0.78 }));
+    p.name = kind + 'Particles';
+    p.visible = false;
+    return p;
+  }
+
+  setWeather(w) {
+    const activeCanopy = (w === 'storm') ? 'summer' : w;
+    for (const s of ['spring', 'summer', 'autumn', 'winter']) {
+      if (this.canopySets[s]) this.canopySets[s].visible = (s === activeCanopy);
+    }
+    if (this.snowRoot) this.snowRoot.visible = (w === 'winter');
+    if (this.rainGroup) this.rainGroup.visible = (w === 'storm');
+    if (this.petalGroup) this.petalGroup.visible = (w === 'spring');
+    this.currentWeather = w;
+  }
+
+  updateWeatherParticles(dt, centerXZ) {
+    const step = (ptsObj, speed, windX, resetY) => {
+      if (!ptsObj || !ptsObj.visible) return;
+      const pos = ptsObj.geometry.attributes.position.array;
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i] += windX * dt;
+        pos[i + 1] -= speed * dt;
+        if (pos[i + 1] < -8 || (centerXZ && Math.abs(pos[i] - centerXZ.x) > 320)) {
+          pos[i] = (centerXZ ? centerXZ.x - 200 : -100) + Math.random() * 400;
+          pos[i + 1] = resetY + Math.random() * 50;
+          if (centerXZ) pos[i + 2] = centerXZ.z - 200 + Math.random() * 400;
+        }
+      }
+      ptsObj.geometry.attributes.position.needsUpdate = true;
+    };
+    if (this.currentWeather === 'winter') step(this.snowParticles, 6.5, 1.2, 85);
+    if (this.currentWeather === 'storm') step(this.rainGroup, 52, 8, 95);
+    if (this.currentWeather === 'spring') step(this.petalGroup, 3.2, 2.8, 55);
+  }
+
+  // 年代外观联动（2011–2014 昔日母校 / 2026 今貌）：S04 蓝色轮滑场显隐、看台座椅配色与建筑立面暖色
+  setEraVisual(eraYear) {
+    const is2014 = String(eraYear) === '2014';
+    this.era = is2014 ? '2014' : '2026';
+    if (this.s04Group) this.s04Group.visible = !is2014;
+    if (this.s04Era2014Group) this.s04Era2014Group.visible = is2014;
+    const warmTarget = new THREE.Color('#d8b48a');
+    for (const m of this.eraTintMaterials) {
+      m.color.set(m.userData.baseColorHex);
+      if (is2014) m.color.lerp(warmTarget, 0.3);
+    }
+    if (this.mainStandSeatIM) {
+      const colors = (this.blueprints.sports && this.blueprints.sports.standSeatColors2026) || ['#D94F3D', '#F2B33D', '#3E8BC2', '#4BA86E'];
+      const col2014 = new THREE.Color((this.blueprints.sports && this.blueprints.sports.standSeatColor2014) || '#B8A88E');
+      const tmp = new THREE.Color();
+      for (let i = 0; i < this.mainStandSeatIM.count; i++) {
+        if (is2014) tmp.copy(col2014);
+        else tmp.set(colors[i % colors.length]);
+        this.mainStandSeatIM.setColorAt(i, tmp);
+      }
+      if (this.mainStandSeatIM.instanceColor) this.mainStandSeatIM.instanceColor.needsUpdate = true;
+    }
+    return {
+      era: this.era,
+      s04BlueRinkVisible: !!(this.s04Group && this.s04Group.visible),
+      s04GrassVisible: !!(this.s04Era2014Group && this.s04Era2014Group.visible),
+    };
+  }
+
+  auditTreesAndLamps() {
+    const clearZones = (this.kp.doorClearanceZones4m || []).map(z => ({ x: z.x, z: z.z, r: (z.radiusM || 4) }));
+    const checkOne = (x, z) => {
+      if (this.terrain.pointInBuildingOBB(x, z, true)) return true;
+      for (const seg of this.roadSegments2D) {
+        const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0;
+        const l2 = dx * dx + dz * dz || 1;
+        const t = clamp(((x - seg.x0) * dx + (z - seg.z0) * dz) / l2, 0, 1);
+        if (Math.hypot(x - (seg.x0 + t * dx), z - (seg.z0 + t * dz)) < seg.halfW + 0.15) return true;
+      }
+      for (const cz of clearZones) {
+        if (Math.hypot(x - cz.x, z - cz.z) < cz.r) return true;
+      }
+      return false;
+    };
+    let treeViolations = 0, lampViolations = 0;
+    for (const t of this.treePositions) if (checkOne(t.x, t.z)) treeViolations++;
+    for (const l of this.lampPositions) if (checkOne(l.x, l.z)) lampViolations++;
+    return { treeViolations, lampViolations, totalViolations: treeViolations + lampViolations, treeCount: this.treePositions.length, lampCount: this.lampPositions.length };
+  }
+
+  auditTreeCanopies() {
+    let checked = 0, nanCount = 0, minY = Infinity, maxY = -Infinity;
+    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    for (const season of ['spring', 'summer', 'autumn', 'winter']) {
+      const grp = this.canopySets[season];
+      if (!grp || !grp.children.length) continue;
+      const im = grp.children[0];
+      for (let i = 0; i < im.count; i++) {
+        im.getMatrixAt(i, m);
+        m.decompose(p, q, s);
+        checked++;
+        if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) nanCount++;
+        else { minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
+      }
+    }
+    return {
+      treeCount: this.treePositions.length,
+      checkedMatrices: checked,
+      nanCount,
+      minY: Number((minY === Infinity ? 0 : minY).toFixed(2)),
+      maxY: Number((maxY === -Infinity ? 0 : maxY).toFixed(2)),
+      passed: this.treePositions.length >= 400 && checked === this.treePositions.length * 4 && nanCount === 0,
+    };
+  }
+
+  auditBuildingPads() {
+    let floating = 0, buried = 0, maxAbsDiff = 0;
+    const fails = [];
+    for (const b of this.bundle.buildings) {
+      const hw = b.w * 0.5, hd = b.d * 0.5;
+      const corners = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
+      const co = Math.cos(b.rot || 0), si = Math.sin(b.rot || 0);
+      const padTopRef = (b._renderTopY !== undefined ? b._renderTopY : b.baseRelY);
+      const diffs = [];
+      for (const [u, v] of corners) {
+        const wx = b.x + u * co + v * si;
+        const wz = b.z - u * si + v * co;
+        const gy = this.terrain.sampleOfficialY(wx, wz);
+        diffs.push(padTopRef - gy);
+      }
+      const maxDiff = Math.max(...diffs.map(Math.abs));
+      maxAbsDiff = Math.max(maxAbsDiff, maxDiff);
+      if (diffs.some(d => d > 0.05)) { floating++; fails.push({ id: b.id, type: 'floating', diffs }); }
+      if (diffs.some(d => d < -0.05)) { buried++; fails.push({ id: b.id, type: 'buried', diffs }); }
+    }
+    const minDrop = Math.min(...this.bundle.buildings.map(b => b.foundationDropM || 0));
+    return { totalBuildings: this.bundle.buildings.length, fourCornerFloatingCount: floating, fourCornerBuriedCount: buried, maxCornerAbsDiffM: Number(maxAbsDiff.toFixed(5)), minFoundationDropM: minDrop, fails: fails.slice(0, 5) };
+  }
+
+  // 台阶下扎与活埋自检：基于最终渲染表面（地形渲染三角面 + 道路面），并验证下扎 ≥0.22m 与侧护墙零俯仰斜杆
+  _footprintMinMaxG(cx, cz, w, depth, rot, nSub = 4) {
+    const co = Math.cos(rot || 0), si = Math.sin(rot || 0);
+    let minG = Infinity, maxG = -Infinity;
+    for (let i = 0; i <= nSub; i++) {
+      const u = -w * 0.5 + (w * i) / nSub;
+      for (let j = 0; j <= nSub; j++) {
+        const v = -depth * 0.5 + (depth * j) / nSub;
+        const wx = cx + u * co + v * si, wz = cz - u * si + v * co;
+        const g = this.renderGroundY(wx, wz);
+        if (g < minG) minG = g;
+        if (g > maxG) maxG = g;
+      }
+    }
+    return { minG, maxG, gC: this.renderGroundY(cx, cz) };
+  }
+
+  auditStairSteps() {
+    let floating = 0, buriedTop = 0, notEmbedded022 = 0;
+    let minEmbed = Infinity, minAboveCenter = Infinity;
+    const fails = [];
+    // 拱桥桥面板由桥台与拱肋支承（非落地踏步），单列计数；台阶踏步、过渡石板、桥端垫石逐一验证下扎 ≥0.22m
+    const stairItems = this.stairStepsAudit.filter(s => s.kind !== 'lake_bridge_deck');
+    const bridgeDeckCount = this.stairStepsAudit.length - stairItems.length;
+    for (const s of stairItems) {
+      const co = Math.cos(s.rot), si = Math.sin(s.rot);
+      const hw = s.w * 0.5, hd = s.depth * 0.5;
+      const minG = this._footprintMinMaxG(s.cx, s.cz, s.w, s.depth, s.rot, 6).minG;
+      const gC = this.renderGroundY(s.cx, s.cz);
+      const embedDepth = minG - s.botY;
+      minEmbed = Math.min(minEmbed, embedDepth);
+      minAboveCenter = Math.min(minAboveCenter, s.topY - gC);
+      if (s.botY > minG + 0.001) floating++;
+      if (embedDepth < 0.22) notEmbedded022++;
+      if (s.topY <= gC + 0.01) buriedTop++;
+      if (embedDepth < 0.22 || s.topY <= gC + 0.01) {
+        if (fails.length < 6) fails.push({ kind: s.kind, cx: Number(s.cx.toFixed(1)), cz: Number(s.cz.toFixed(1)), embedDepth: Number(embedDepth.toFixed(3)), topAboveCenter: Number((s.topY - gC).toFixed(3)) });
+      }
+    }
+    // 斜杆检测：检查侧护墙与栏杆矩阵四元数的 X/Z 分量（竖直放置 Euler(0,yaw,0) 的 x,z 严格为 0）
+    let slopedRailCount = 0;
+    const allRailM = this.railMatrices.concat(this.stringerMatrices);
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    for (const m of allRailM) {
+      m.decompose(p, q, sc);
+      if (Math.abs(q.x) > 1e-3 || Math.abs(q.z) > 1e-3) slopedRailCount++;
+    }
+    let cheekEmbedFail = 0;
+    for (const c of this.cheekWallsAudit) {
+      const gMin = this._footprintMinMaxG(c.cx, c.cz, c.w || 0.32, c.depth || 1, c.rot || 0, 6).minG;
+      if (c.botY > gMin - 0.2) cheekEmbedFail++;
+    }
+    return {
+      stepCount: stairItems.length,
+      bridgeDeckSegmentCountExcludedFromGroundStairAudit: bridgeDeckCount,
+      floatingSteps: floating,
+      fullyBuriedTreads: buriedTop,
+      notEmbedded022Count: notEmbedded022,
+      minEmbedDepthM: Number((minEmbed === Infinity ? 0 : minEmbed).toFixed(4)),
+      minTopAboveCenterM: Number((minAboveCenter === Infinity ? 0 : minAboveCenter).toFixed(4)),
+      cheekWallsCount: this.cheekWallsAudit.length,
+      cheekWallEmbedFailCount: cheekEmbedFail,
+      landingSlabCount: this.landingSlabsAudit.length,
+      slopedRailCount,
+      fails,
+    };
+  }
+}
+
+function lerpNum(a, b, t) { return a + (b - a) * t; }
+
+function mergeNonIndexedGeometries(geos) {
+  const pos = [], uv = [];
+  for (const g of geos) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) pos.push(p.getX(i), p.getY(i), p.getZ(i));
+    if (g.attributes.uv) {
+      const u = g.attributes.uv;
+      for (let i = 0; i < u.count; i++) uv.push(u.getX(i), u.getY(i));
+    } else {
+      for (let i = 0; i < p.count; i++) uv.push(0, 0);
+    }
+    g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  out.computeVertexNormals();
+  return out;
+}

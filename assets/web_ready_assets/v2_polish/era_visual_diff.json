@@ -1,0 +1,1842 @@
+{
+  "schema": "era-visual-diff-v2",
+  "buildings": [
+    {
+      "id": "bld_t1",
+      "name": "第一教学楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_t8",
+      "name": "第八教学楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_t2",
+      "name": "第二教学楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_t3",
+      "name": "第三教学楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_t4",
+      "name": "第四教学楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_t6",
+      "name": "第六教学楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_t7",
+      "name": "第七教学楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_lab_engtrain",
+      "name": "北区斜向实验实训楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_lab_north_1",
+      "name": "北部实验实训配套楼（西段）",
+      "era": "both"
+    },
+    {
+      "id": "bld_lib",
+      "name": "图书馆",
+      "era": "both"
+    },
+    {
+      "id": "bld_museum",
+      "name": "中国核聚变博物馆（585工程旧址）",
+      "era": "both"
+    },
+    {
+      "id": "bld_nuc_lab",
+      "name": "核技术应用工程技术研究中心/博物馆北侧科研实验楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_canteen2",
+      "name": "学生第二食堂（二食堂）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_canteen_lake",
+      "name": "沫若湖东岸坡顶餐饮楼",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_canteen_chenxi",
+      "name": "晨曦园学生食堂/生活服务楼",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_clinic_585",
+      "name": "校医院（核工业五八五医院门诊楼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_gym_blue",
+      "name": "南区蓝色大跨风雨馆",
+      "era": "both"
+    },
+    {
+      "id": "bld_gym_roofcourts",
+      "name": "斜向大平顶文体馆（顶面露天球场图案）",
+      "era": "both"
+    },
+    {
+      "id": "bld_gym_dome",
+      "name": "西地块白色膜结构穹顶馆（气膜馆）",
+      "era": "both"
+    },
+    {
+      "id": "bld_track_main",
+      "name": "主运动场（田径场与足球场露天场地）",
+      "era": "both"
+    },
+    {
+      "id": "bld_track_stand",
+      "name": "主运动场白色张拉膜看台",
+      "era": "both"
+    },
+    {
+      "id": "bld_track_south_svc",
+      "name": "主运动场南侧体育服务楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_rink_s04",
+      "name": "S04速度轮滑场（省运会200米环形速度轮滑场）",
+      "era": "2026_only"
+    },
+    {
+      "id": "bld_court_east_grid",
+      "name": "东区连片标准篮球场群",
+      "era": "both"
+    },
+    {
+      "id": "bld_court_chenxi_red",
+      "name": "晨曦园西南红绿篮球场",
+      "era": "both"
+    },
+    {
+      "id": "bld_court_southwest",
+      "name": "西南片区连片球场（蓝绿硬地场）",
+      "era": "both"
+    },
+    {
+      "id": "bld_bmy_nw",
+      "name": "半亩园学生公寓（西列北楼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_bmy_wm",
+      "name": "半亩园学生公寓（西列中楼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_bmy_ws",
+      "name": "半亩园学生公寓（西列南楼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_bmy_en",
+      "name": "半亩园学生公寓（东列北楼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_bmy_em",
+      "name": "半亩园学生公寓（东列中楼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_bmy_es",
+      "name": "半亩园学生公寓（东列南楼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_bmy_east_annex",
+      "name": "半亩园东侧生活配套楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_cxy_w",
+      "name": "晨曦园学生公寓（西楼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_cxy_m",
+      "name": "晨曦园学生公寓（中楼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_cxy_e",
+      "name": "晨曦园学生公寓（东楼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fl_a",
+      "name": "芳林园学生公寓（西北斜向长楼A）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fl_c",
+      "name": "芳林园学生公寓（中部斜楼C）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fl_d",
+      "name": "芳林园学生公寓（中部斜楼D）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fl_e",
+      "name": "芳林园学生公寓（中部斜楼E）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fl_nw",
+      "name": "芳林园北侧配楼（西南翼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fl_court",
+      "name": "芳林园回字形公寓楼（芳林园蓝标锁定）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fl_mid_s",
+      "name": "芳林园中南横楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_fl_s",
+      "name": "芳林园南横楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_fl_se1",
+      "name": "芳林园学生公寓（南横楼东段）",
+      "era": "both"
+    },
+    {
+      "id": "bld_pavilion_lake",
+      "name": "沫若湖湖岸亲水廊亭",
+      "era": "both"
+    },
+    {
+      "id": "bld_lesw_track",
+      "name": "乐山外国语学校田径场（西侧400m操场）",
+      "era": "both"
+    },
+    {
+      "id": "bld_lesw_stand",
+      "name": "乐山外国语学校西侧看台",
+      "era": "both"
+    },
+    {
+      "id": "bld_lesw_01",
+      "name": "乐山外国语学校教学/宿舍楼（北排1）",
+      "era": "both"
+    },
+    {
+      "id": "bld_lesw_2",
+      "name": "乐山外国语学校（百度白字2栋标签处）",
+      "era": "both"
+    },
+    {
+      "id": "bld_lesw_3",
+      "name": "乐山外国语学校（百度白字3栋标签处）",
+      "era": "both"
+    },
+    {
+      "id": "bld_lesw_4",
+      "name": "乐山外国语学校（百度白字4栋标签处）",
+      "era": "both"
+    },
+    {
+      "id": "bld_lesw_5",
+      "name": "乐山外国语学校（百度白字5栋标签处）",
+      "era": "both"
+    },
+    {
+      "id": "bld_lesw_06",
+      "name": "乐山外国语学校教学/宿舍楼（南排6）",
+      "era": "both"
+    },
+    {
+      "id": "bld_wgy_01",
+      "name": "乐山市外国语小学教学楼（西列北段）",
+      "era": "both"
+    },
+    {
+      "id": "bld_wgy_02",
+      "name": "乐山市外国语小学教学楼（西列中南）",
+      "era": "both"
+    },
+    {
+      "id": "bld_wgy_03",
+      "name": "乐山市外国语小学教学楼（西列南段）",
+      "era": "both"
+    },
+    {
+      "id": "bld_wgy_04",
+      "name": "乐山市外国语小学功能楼（东列北段）",
+      "era": "both"
+    },
+    {
+      "id": "bld_wgy_05",
+      "name": "乐山市外国语小学宿舍楼/功能楼（东列南）",
+      "era": "both"
+    },
+    {
+      "id": "bld_wgy_pitch",
+      "name": "外国语小学小足球场（露天）",
+      "era": "both"
+    },
+    {
+      "id": "bld_xfgarden_01",
+      "name": "嘉州新城·学府花园一期（实测住宅楼01）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_xfgarden_02",
+      "name": "嘉州新城·学府花园一期（实测住宅楼02）",
+      "era": "both"
+    },
+    {
+      "id": "bld_xfgarden_03",
+      "name": "嘉州新城·学府花园一期（实测住宅楼03）",
+      "era": "both"
+    },
+    {
+      "id": "bld_xfgarden_04",
+      "name": "嘉州新城·学府花园一期（实测住宅楼04）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_xfgarden_05",
+      "name": "嘉州新城·学府花园一期（实测住宅楼05）",
+      "era": "both"
+    },
+    {
+      "id": "bld_xfgarden_06",
+      "name": "嘉州新城·学府花园一期（实测住宅楼06）",
+      "era": "both"
+    },
+    {
+      "id": "bld_xfgarden_07",
+      "name": "嘉州新城·学府花园一期（实测住宅楼07）",
+      "era": "both"
+    },
+    {
+      "id": "bld_flb_01",
+      "name": "佛伦堡（红顶洋房住区）（实测住宅楼01）",
+      "era": "both"
+    },
+    {
+      "id": "bld_flb_02",
+      "name": "佛伦堡（红顶洋房住区）（实测住宅楼02）",
+      "era": "both"
+    },
+    {
+      "id": "bld_flb_03",
+      "name": "佛伦堡（红顶洋房住区）（实测住宅楼03）",
+      "era": "both"
+    },
+    {
+      "id": "bld_flb_04",
+      "name": "佛伦堡（红顶洋房住区）（实测住宅楼04）",
+      "era": "both"
+    },
+    {
+      "id": "bld_flb_05",
+      "name": "佛伦堡（红顶洋房住区）（实测住宅楼05）",
+      "era": "both"
+    },
+    {
+      "id": "bld_flb_06",
+      "name": "佛伦堡（红顶洋房住区）（实测住宅楼06）",
+      "era": "both"
+    },
+    {
+      "id": "bld_flb_07",
+      "name": "佛伦堡（红顶洋房住区）（实测住宅楼07）",
+      "era": "both"
+    },
+    {
+      "id": "bld_mtf_jl_02",
+      "name": "满庭芳锦邻（街坊地块补框02）",
+      "era": "both"
+    },
+    {
+      "id": "bld_mtf_jl_03",
+      "name": "满庭芳锦邻（街坊地块补框03）",
+      "era": "both"
+    },
+    {
+      "id": "bld_jzsa_01",
+      "name": "嘉州水岸/嘉州新城（西片组团）（实测住宅楼01）",
+      "era": "both"
+    },
+    {
+      "id": "bld_jzsa_02",
+      "name": "嘉州水岸/嘉州新城（西片组团）（实测住宅楼02）",
+      "era": "both"
+    },
+    {
+      "id": "bld_jzsa_03",
+      "name": "嘉州水岸/嘉州新城（西片组团）（实测住宅楼03）",
+      "era": "both"
+    },
+    {
+      "id": "bld_jzsa_04",
+      "name": "嘉州水岸/嘉州新城（西片组团）（实测住宅楼04）",
+      "era": "both"
+    },
+    {
+      "id": "bld_jzsa_05",
+      "name": "嘉州水岸/嘉州新城（西片组团）（实测住宅楼05）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fam_east_01",
+      "name": "东侧家属区住宅楼群（官方图家属区）（实测住宅楼01）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fam_east_02",
+      "name": "东侧家属区住宅楼群（官方图家属区）（实测住宅楼02）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fam_east_03",
+      "name": "东侧家属区住宅楼群（官方图家属区）（街坊地块补框03）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fam_east_04",
+      "name": "东侧家属区住宅楼群（官方图家属区）（街坊地块补框04）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fire_rescue",
+      "name": "乐山市消防救援支队办公楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_fire_annex",
+      "name": "乐山市消防救援支队训练/车库裙楼（弧形顶）",
+      "era": "both"
+    },
+    {
+      "id": "bld_green_street",
+      "name": "绿心街道办事处办公楼主楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_cng_canopy",
+      "name": "利嘉CNG加气站白色罩棚",
+      "era": "both"
+    },
+    {
+      "id": "bld_station_main",
+      "name": "肖坝旅游车站主站房",
+      "era": "both"
+    },
+    {
+      "id": "bld_station_hotel1",
+      "name": "站区南侧院落楼群（西翼，禅驿·邑樂酒店片区）",
+      "era": "both"
+    },
+    {
+      "id": "bld_station_hotel2",
+      "name": "站区南侧院落楼群（中翼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_station_hotel3",
+      "name": "站区南侧院落楼群（东翼）",
+      "era": "both"
+    },
+    {
+      "id": "bld_station_hotel4",
+      "name": "站区南侧院落南配楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_station_river_bld",
+      "name": "车站东侧临江板楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_river_pontoon",
+      "name": "大渡河临江趸船/亲水浮码头（天际线元素）",
+      "era": "both"
+    },
+    {
+      "id": "bld_gatehouse_west_n",
+      "name": "西校门北侧门卫室",
+      "era": "both"
+    },
+    {
+      "id": "bld_gatehouse_west_s",
+      "name": "西校门南侧门卫室",
+      "era": "both"
+    },
+    {
+      "id": "bld_gatehouse_south",
+      "name": "南门门卫室（含闸机值班）",
+      "era": "both"
+    },
+    {
+      "id": "bld_gatehouse_east",
+      "name": "东门门卫室",
+      "era": "both"
+    },
+    {
+      "id": "bld_bathhouse_bmy",
+      "name": "半亩园公共浴室/热水供应后勤楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_boiler_fl",
+      "name": "芳林园锅炉/水泵后勤辅房",
+      "era": "both"
+    },
+    {
+      "id": "bld_power_lab",
+      "name": "教学区配电/设备用房",
+      "era": "both"
+    },
+    {
+      "id": "bld_shop_bmy",
+      "name": "半亩园学生超市/小卖部（宿舍裙房服务点）",
+      "era": "both"
+    },
+    {
+      "id": "bld_park_station_front",
+      "name": "肖坝旅游车站站前停车场",
+      "era": "both"
+    },
+    {
+      "id": "bld_park_teach_south",
+      "name": "教学区南侧划线停车场",
+      "era": "both"
+    },
+    {
+      "id": "bld_park_ximen_north",
+      "name": "西校门北侧林荫停车场",
+      "era": "both"
+    },
+    {
+      "id": "bld_bus_waiguoyu",
+      "name": "外国语学校公交站亭（OSM实名点位）",
+      "era": "both"
+    },
+    {
+      "id": "bld_bus_station_n",
+      "name": "肖坝旅游车站公交站亭（站前路）",
+      "era": "both"
+    },
+    {
+      "id": "bld_bus_station_s",
+      "name": "肖坝旅游车站对向公交站亭",
+      "era": "both"
+    },
+    {
+      "id": "bld_bus_west",
+      "name": "理工学院西门外公交站亭",
+      "era": "both"
+    },
+    {
+      "id": "bld_corridor_lib_west",
+      "name": "图书馆西主楼与东楼之间连廊",
+      "era": "both"
+    },
+    {
+      "id": "bld_corridor_t2_t3",
+      "name": "第二教学楼与第三教学楼间连接廊",
+      "era": "both"
+    },
+    {
+      "id": "bld_corridor_bmy_pass",
+      "name": "半亩园学生公寓底层架空人行连廊段",
+      "era": "both"
+    },
+    {
+      "id": "bld_gate_west_main",
+      "name": "西校门实体门楼（红褐现代门架与校名墙）",
+      "era": "both"
+    },
+    {
+      "id": "bld_gate_south_main",
+      "name": "南门门岗门架（南坡路口门）",
+      "era": "both"
+    },
+    {
+      "id": "bld_gate_east_main",
+      "name": "东门门岗门架",
+      "era": "both"
+    },
+    {
+      "id": "bld_school_stone_west",
+      "name": "西校门广场校名石（入口景观石构筑）",
+      "era": "both"
+    },
+    {
+      "id": "bld_fl_e_h3",
+      "name": "芳林园南段西南配楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_fl_e_n1",
+      "name": "芳林园东北灰平顶楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_mtf_main_1",
+      "name": "满庭芳本部住宅1栋（方位代号）",
+      "era": "both"
+    },
+    {
+      "id": "bld_mtf_main_2",
+      "name": "满庭芳本部住宅2栋（方位代号）",
+      "era": "both"
+    },
+    {
+      "id": "bld_mtf_main_3",
+      "name": "满庭芳本部住宅3栋（方位代号）",
+      "era": "both"
+    },
+    {
+      "id": "bld_mtf_main_4",
+      "name": "满庭芳本部住宅4栋（方位代号）",
+      "era": "both"
+    },
+    {
+      "id": "bld_wj_n_w1",
+      "name": "万景园西北横排楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_wj_nw_slope",
+      "name": "万景园西北斜灰楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_wj_w_red",
+      "name": "万景园西红棕横楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_wj_n_big",
+      "name": "万景园北中大灰横楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_wj_n_mid_h",
+      "name": "万景园北中横楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_wj_n_e_sq",
+      "name": "万景园北东部方块楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_wj_c_north",
+      "name": "万景园中东部北段方楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_wj_c_south",
+      "name": "万景园中东部南段长楼",
+      "era": "both"
+    },
+    {
+      "id": "bld_wj_pink",
+      "name": "万景园东北粉顶斜楼（栋号待核）",
+      "era": "both"
+    },
+    {
+      "id": "bld_wj_e_slope",
+      "name": "万景园东北平行斜灰楼（栋号待核）",
+      "era": "both"
+    },
+    {
+      "id": "bld_wj_51",
+      "name": "万景园51栋",
+      "era": "both"
+    },
+    {
+      "id": "bld_np_p_01",
+      "name": "肖坝路南侧坡脚商住楼01栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_02",
+      "name": "肖坝路南侧坡脚商住楼02栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_03",
+      "name": "肖坝路南侧坡脚商住楼03栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_04",
+      "name": "肖坝路南侧坡脚商住楼04栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_05",
+      "name": "肖坝路南侧坡脚商住楼05栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_06",
+      "name": "肖坝路南侧坡脚商住楼06栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_07",
+      "name": "肖坝路南侧坡脚商住楼07栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_08",
+      "name": "肖坝路南侧坡脚商住楼08栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_09",
+      "name": "肖坝路南侧坡脚商住楼09栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_10",
+      "name": "肖坝路南侧坡脚商住楼10栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_11",
+      "name": "肖坝路南侧坡脚商住楼11栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_12",
+      "name": "肖坝路南侧坡脚商住楼12栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_13",
+      "name": "肖坝路南侧坡脚商住楼13栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_14",
+      "name": "肖坝路南侧坡脚商住楼14栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_15",
+      "name": "肖坝路南侧坡脚商住楼15栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_16",
+      "name": "肖坝路南侧坡脚商住楼16栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_17",
+      "name": "肖坝路南侧坡脚商住楼17栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_18",
+      "name": "肖坝路南侧坡脚商住楼18栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_19",
+      "name": "肖坝路南侧坡脚商住楼19栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_20",
+      "name": "肖坝路南侧坡脚商住楼20栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_p_21",
+      "name": "肖坝路南侧坡脚商住楼21栋（南坡下）",
+      "era": "changed_2014_2026"
+    },
+    {
+      "id": "bld_np_south_plaza",
+      "name": "南门广场铺装与圆花坛（南门外）",
+      "era": "both"
+    }
+  ],
+  "eraByBuildingId": {
+    "bld_t1": "both",
+    "bld_t8": "both",
+    "bld_t2": "both",
+    "bld_t3": "both",
+    "bld_t4": "both",
+    "bld_t6": "both",
+    "bld_t7": "both",
+    "bld_lab_engtrain": "both",
+    "bld_lab_north_1": "both",
+    "bld_lib": "both",
+    "bld_museum": "both",
+    "bld_nuc_lab": "both",
+    "bld_canteen2": "changed_2014_2026",
+    "bld_canteen_lake": "changed_2014_2026",
+    "bld_canteen_chenxi": "changed_2014_2026",
+    "bld_clinic_585": "both",
+    "bld_gym_blue": "both",
+    "bld_gym_roofcourts": "both",
+    "bld_gym_dome": "both",
+    "bld_track_main": "both",
+    "bld_track_stand": "both",
+    "bld_track_south_svc": "both",
+    "bld_rink_s04": "2026_only",
+    "bld_court_east_grid": "both",
+    "bld_court_chenxi_red": "both",
+    "bld_court_southwest": "both",
+    "bld_bmy_nw": "both",
+    "bld_bmy_wm": "both",
+    "bld_bmy_ws": "both",
+    "bld_bmy_en": "both",
+    "bld_bmy_em": "both",
+    "bld_bmy_es": "both",
+    "bld_bmy_east_annex": "both",
+    "bld_cxy_w": "both",
+    "bld_cxy_m": "both",
+    "bld_cxy_e": "both",
+    "bld_fl_a": "both",
+    "bld_fl_c": "both",
+    "bld_fl_d": "both",
+    "bld_fl_e": "both",
+    "bld_fl_nw": "both",
+    "bld_fl_court": "both",
+    "bld_fl_mid_s": "both",
+    "bld_fl_s": "both",
+    "bld_fl_se1": "both",
+    "bld_pavilion_lake": "both",
+    "bld_lesw_track": "both",
+    "bld_lesw_stand": "both",
+    "bld_lesw_01": "both",
+    "bld_lesw_2": "both",
+    "bld_lesw_3": "both",
+    "bld_lesw_4": "both",
+    "bld_lesw_5": "both",
+    "bld_lesw_06": "both",
+    "bld_wgy_01": "both",
+    "bld_wgy_02": "both",
+    "bld_wgy_03": "both",
+    "bld_wgy_04": "both",
+    "bld_wgy_05": "both",
+    "bld_wgy_pitch": "both",
+    "bld_xfgarden_01": "changed_2014_2026",
+    "bld_xfgarden_02": "both",
+    "bld_xfgarden_03": "both",
+    "bld_xfgarden_04": "changed_2014_2026",
+    "bld_xfgarden_05": "both",
+    "bld_xfgarden_06": "both",
+    "bld_xfgarden_07": "both",
+    "bld_flb_01": "both",
+    "bld_flb_02": "both",
+    "bld_flb_03": "both",
+    "bld_flb_04": "both",
+    "bld_flb_05": "both",
+    "bld_flb_06": "both",
+    "bld_flb_07": "both",
+    "bld_mtf_jl_02": "both",
+    "bld_mtf_jl_03": "both",
+    "bld_jzsa_01": "both",
+    "bld_jzsa_02": "both",
+    "bld_jzsa_03": "both",
+    "bld_jzsa_04": "both",
+    "bld_jzsa_05": "both",
+    "bld_fam_east_01": "both",
+    "bld_fam_east_02": "both",
+    "bld_fam_east_03": "both",
+    "bld_fam_east_04": "both",
+    "bld_fire_rescue": "both",
+    "bld_fire_annex": "both",
+    "bld_green_street": "both",
+    "bld_cng_canopy": "both",
+    "bld_station_main": "both",
+    "bld_station_hotel1": "both",
+    "bld_station_hotel2": "both",
+    "bld_station_hotel3": "both",
+    "bld_station_hotel4": "both",
+    "bld_station_river_bld": "both",
+    "bld_river_pontoon": "both",
+    "bld_gatehouse_west_n": "both",
+    "bld_gatehouse_west_s": "both",
+    "bld_gatehouse_south": "both",
+    "bld_gatehouse_east": "both",
+    "bld_bathhouse_bmy": "both",
+    "bld_boiler_fl": "both",
+    "bld_power_lab": "both",
+    "bld_shop_bmy": "both",
+    "bld_park_station_front": "both",
+    "bld_park_teach_south": "both",
+    "bld_park_ximen_north": "both",
+    "bld_bus_waiguoyu": "both",
+    "bld_bus_station_n": "both",
+    "bld_bus_station_s": "both",
+    "bld_bus_west": "both",
+    "bld_corridor_lib_west": "both",
+    "bld_corridor_t2_t3": "both",
+    "bld_corridor_bmy_pass": "both",
+    "bld_gate_west_main": "both",
+    "bld_gate_south_main": "both",
+    "bld_gate_east_main": "both",
+    "bld_school_stone_west": "both",
+    "bld_fl_e_h3": "both",
+    "bld_fl_e_n1": "both",
+    "bld_mtf_main_1": "both",
+    "bld_mtf_main_2": "both",
+    "bld_mtf_main_3": "both",
+    "bld_mtf_main_4": "both",
+    "bld_wj_n_w1": "both",
+    "bld_wj_nw_slope": "both",
+    "bld_wj_w_red": "both",
+    "bld_wj_n_big": "both",
+    "bld_wj_n_mid_h": "both",
+    "bld_wj_n_e_sq": "both",
+    "bld_wj_c_north": "both",
+    "bld_wj_c_south": "both",
+    "bld_wj_pink": "both",
+    "bld_wj_e_slope": "both",
+    "bld_wj_51": "both",
+    "bld_np_p_01": "changed_2014_2026",
+    "bld_np_p_02": "changed_2014_2026",
+    "bld_np_p_03": "changed_2014_2026",
+    "bld_np_p_04": "changed_2014_2026",
+    "bld_np_p_05": "changed_2014_2026",
+    "bld_np_p_06": "changed_2014_2026",
+    "bld_np_p_07": "changed_2014_2026",
+    "bld_np_p_08": "changed_2014_2026",
+    "bld_np_p_09": "changed_2014_2026",
+    "bld_np_p_10": "changed_2014_2026",
+    "bld_np_p_11": "changed_2014_2026",
+    "bld_np_p_12": "changed_2014_2026",
+    "bld_np_p_13": "changed_2014_2026",
+    "bld_np_p_14": "changed_2014_2026",
+    "bld_np_p_15": "changed_2014_2026",
+    "bld_np_p_16": "changed_2014_2026",
+    "bld_np_p_17": "changed_2014_2026",
+    "bld_np_p_18": "changed_2014_2026",
+    "bld_np_p_19": "changed_2014_2026",
+    "bld_np_p_20": "changed_2014_2026",
+    "bld_np_p_21": "changed_2014_2026",
+    "bld_np_south_plaza": "both"
+  },
+  "summary": {
+    "total": 157,
+    "both": 130,
+    "changed_2014_2026": 26,
+    "2026_only": 1,
+    "floaterCount": 24
+  },
+  "floaters": [
+    {
+      "id": "ed_01",
+      "title": "西校门：从老门楼到新校牌",
+      "buildingIds": [
+        "bld_gate_west_main",
+        "bld_school_stone_west",
+        "bld_gatehouse_west_n",
+        "bld_gatehouse_west_s"
+      ],
+      "x": -65.5,
+      "y": 30.1,
+      "z": -18.5,
+      "oldText": "记忆里的西校门门楼方正厚重，门口是同学们拍毕业照的固定站位。",
+      "newText": "如今的西校门以红褐色双翼门架展开，校名卧石与旗阵迎向远道而来的校友。",
+      "photoId": "P0246"
+    },
+    {
+      "id": "ed_02",
+      "title": "图书馆：从借书排队到阅览新空间",
+      "buildingIds": [
+        "bld_lib"
+      ],
+      "x": 703.5,
+      "y": 54.9,
+      "z": -119.0,
+      "oldText": "当年占座要趁早，靠窗的阅览桌和过刊架是大家最熟悉的位置。",
+      "newText": "今天馆前柱廊与大台阶焕然一新，入馆旋转门与自助服务区更方便了。",
+      "photoId": "P0249"
+    },
+    {
+      "id": "ed_03",
+      "title": "核聚变博物馆：厂区记忆到国家级展馆",
+      "buildingIds": [
+        "bld_museum"
+      ],
+      "x": 656.0,
+      "y": 42.2,
+      "z": -377.0,
+      "oldText": "上学时路过这栋大厂房只觉得神秘，听说里面装着了不起的“人造太阳”。",
+      "newText": "2012 年博物馆正式开馆后，这里成了校友返校必到的科普地标。",
+      "photoId": "P0050"
+    },
+    {
+      "id": "ed_04",
+      "title": "文体馆：大跨度屋顶下的球赛与晚会",
+      "buildingIds": [
+        "bld_gym_blue"
+      ],
+      "x": 629.5,
+      "y": 39.9,
+      "z": 163.5,
+      "oldText": "当年的室内球馆灯光不算亮，班级联赛和迎新晚会却总挤满人。",
+      "newText": "现在场馆外立面和屋面做了翻新维护，蓝色金属屋面在绿树间依然醒目。",
+      "photoId": "P0166"
+    },
+    {
+      "id": "ed_05",
+      "title": "主运动场：煤渣跑道到红色塑胶",
+      "buildingIds": [
+        "bld_track_main",
+        "bld_track_stand",
+        "bld_track_south_svc"
+      ],
+      "x": 875.63,
+      "y": 49.9,
+      "z": 135.37,
+      "oldText": "记得体测跑八百米时，晴天一身灰、雨天一脚泥，看台上的呐喊声却一样响。",
+      "newText": "如今四百米标准塑胶跑道与绿茵场铺展开来，看台也换了清爽的座椅色。",
+      "photoId": "P0077"
+    },
+    {
+      "id": "ed_06",
+      "title": "蓝色轮滑场：这片场地的新模样",
+      "buildingIds": [
+        "bld_rink_s04"
+      ],
+      "x": 963.0,
+      "y": 37.1,
+      "z": -80.0,
+      "oldText": "2014 年毕业离开时，主操场北侧这片区域还是平整的校园场地。",
+      "newText": "2022 年省运会轮滑赛后，这里建成了高标准的蓝色速度轮滑场。",
+      "photoId": "P0077"
+    },
+    {
+      "id": "ed_07",
+      "title": "轮滑场看台与场地边界",
+      "buildingIds": [
+        "bld_rink_s04"
+      ],
+      "x": 951.0,
+      "y": 37.1,
+      "z": -74.0,
+      "oldText": "早年这里更多是土路和边角空地，晚饭后散步才会走到边上。",
+      "newText": "现在场边划出了清晰的缓冲区与护栏，蓝色场地在俯瞰视角下一眼就能认出。",
+      "photoId": "P0077"
+    },
+    {
+      "id": "ed_08",
+      "title": "宿舍园区：公共水房到上床下桌",
+      "buildingIds": [
+        "bld_bmy_em",
+        "bld_bmy_en",
+        "bld_bmy_es",
+        "bld_bmy_nw",
+        "bld_bmy_wm",
+        "bld_bmy_ws",
+        "bld_cxy_e",
+        "bld_cxy_m",
+        "bld_cxy_w",
+        "bld_fl_a",
+        "bld_fl_c",
+        "bld_fl_court",
+        "bld_fl_d",
+        "bld_fl_e",
+        "bld_fl_e_h3",
+        "bld_fl_e_n1",
+        "bld_fl_mid_s",
+        "bld_fl_nw",
+        "bld_fl_s",
+        "bld_fl_se1",
+        "bld_wj_51",
+        "bld_wj_c_north",
+        "bld_wj_c_south",
+        "bld_wj_e_slope",
+        "bld_wj_n_big",
+        "bld_wj_n_e_sq",
+        "bld_wj_n_mid_h",
+        "bld_wj_n_w1",
+        "bld_wj_nw_slope",
+        "bld_wj_pink",
+        "bld_wj_w_red"
+      ],
+      "x": 294.1,
+      "y": 58.6,
+      "z": -80.92,
+      "oldText": "那几年最怕冬天去走廊尽头洗漱，屋里还是上下铺铁架床和小书桌。",
+      "newText": "如今园区宿舍陆续改成上床下桌，独立卫浴和洗衣房成了标配。",
+      "photoId": "P0166"
+    },
+    {
+      "id": "ed_09",
+      "title": "食堂：搪瓷餐盘到新窗口",
+      "buildingIds": [
+        "bld_canteen2",
+        "bld_canteen_chenxi",
+        "bld_canteen_lake"
+      ],
+      "x": 630.93,
+      "y": 52.0,
+      "z": -129.27,
+      "oldText": "一到下课铃响就往食堂冲，最爱窗口那碗热腾腾的冒菜和小面。",
+      "newText": "现在食堂档口明亮整洁，灯箱菜单清楚标价，座位和动线都宽敞了许多。",
+      "photoId": "P0126"
+    },
+    {
+      "id": "ed_10",
+      "title": "沫若湖花廊：水边的一条花径",
+      "buildingIds": [
+        "bld_pavilion_lake"
+      ],
+      "x": 96.0,
+      "y": 25.1,
+      "z": -192.0,
+      "oldText": "春天沿着湖岸走，风里都是水汽和花香，湖边栏杆还是老旧的铁管。",
+      "newText": "如今湖畔花廊、亲水栈道和拱桥连成一线，傍晚散步的人比当年更多。",
+      "photoId": "P0115"
+    },
+    {
+      "id": "ed_14",
+      "title": "南坡下：山脚出租屋与烟火小街",
+      "buildingIds": [
+        "bld_np_p_01",
+        "bld_np_p_02",
+        "bld_np_p_03",
+        "bld_np_p_04",
+        "bld_np_p_05",
+        "bld_np_p_06",
+        "bld_np_p_07",
+        "bld_np_p_08",
+        "bld_np_p_09",
+        "bld_np_p_10",
+        "bld_np_p_11",
+        "bld_np_p_12",
+        "bld_np_p_13",
+        "bld_np_p_14",
+        "bld_np_p_15",
+        "bld_np_p_16",
+        "bld_np_p_17",
+        "bld_np_p_18",
+        "bld_np_p_19",
+        "bld_np_p_20",
+        "bld_np_p_21"
+      ],
+      "x": 478.24,
+      "y": 30.6,
+      "z": 307.42,
+      "oldText": "在校外租房备考的那两年，楼下永远是小吃摊、打印店和晾晒的衣服。",
+      "newText": "山脚街面修整后依然热闹，招牌更整齐了，晚高峰的烟火气一点没变。",
+      "photoId": "P0267"
+    },
+    {
+      "id": "ed_15",
+      "title": "肖坝旅游车站：候车厅里的离别与归来",
+      "buildingIds": [
+        "bld_station_main"
+      ],
+      "x": 947.0,
+      "y": 16.9,
+      "z": 462.0,
+      "oldText": "开学和放假时背着大包小包挤在这里买票，去市区和周边都指望班车。",
+      "newText": "今天车站雨棚更宽敞，站前广场停满了班车，想到家还是要先路过这里。",
+      "photoId": "P0273"
+    },
+    {
+      "id": "ed_16",
+      "title": "乐山外国语学校周边：周边街景的变化",
+      "buildingIds": [
+        "bld_lesw_01",
+        "bld_lesw_06",
+        "bld_lesw_2",
+        "bld_lesw_3",
+        "bld_lesw_4",
+        "bld_lesw_5",
+        "bld_lesw_stand"
+      ],
+      "x": 68.59,
+      "y": 35.1,
+      "z": 355.39,
+      "oldText": "上学时肖坝这一带还有不少矮房和空地，周末骑车去江边要从旁边绕。",
+      "newText": "这些年周边住宅和学校配套起来了，街面比当年规整了不少。",
+      "photoId": "P0265"
+    },
+    {
+      "id": "ed_17",
+      "title": "东家属区：树荫里的老楼",
+      "buildingIds": [
+        "bld_fam_east_01",
+        "bld_fam_east_02",
+        "bld_fam_east_03",
+        "bld_fam_east_04"
+      ],
+      "x": 1149.33,
+      "y": 67.2,
+      "z": -46.08,
+      "oldText": "教师家属区的楼不算高，傍晚常看到老师拎着菜往家走。",
+      "newText": "老楼外立面维护过，树长高了，夏天的蝉鸣和树荫还和从前一样浓。",
+      "photoId": "P0048"
+    },
+    {
+      "id": "ed_22",
+      "title": "校门门禁：从门卫登记到刷脸道闸",
+      "buildingIds": [
+        "bld_gate_west_main",
+        "bld_gate_south_main",
+        "bld_gate_east_main",
+        "bld_gatehouse_west_n",
+        "bld_gatehouse_west_s",
+        "bld_gatehouse_south",
+        "bld_gatehouse_east"
+      ],
+      "x": 411.0,
+      "y": 50.7,
+      "z": 104.0,
+      "oldText": "晚上晚归最怕门卫大叔的手电筒，登记本上要写下院系和姓名。",
+      "newText": "现在校门装上了道闸与人脸识别设备，通行快了很多。",
+      "photoId": "P0019"
+    },
+    {
+      "id": "ed_24",
+      "title": "体育与展馆：校园公共空间的升级",
+      "buildingIds": [
+        "bld_track_main",
+        "bld_track_stand",
+        "bld_museum"
+      ],
+      "x": 800.67,
+      "y": 49.2,
+      "z": -43.67,
+      "oldText": "那时候锻炼 主要靠靠操场和水泥球场，周末想打球得早点去占场。",
+      "newText": "现在轮滑场、文体馆与露天球场各有分工，运动的选择比十年前多了不少。",
+      "photoId": "P0077"
+    },
+    {
+      "id": "ed_27",
+      "title": "食堂与宿舍片区：山上生活圈成形",
+      "buildingIds": [
+        "bld_canteen2",
+        "bld_canteen_chenxi",
+        "bld_canteen_lake"
+      ],
+      "x": 624.93,
+      "y": 52.0,
+      "z": -129.27,
+      "oldText": "山上生活区的楼一栋挨一栋，去食堂、回寝室、打水都在这几百米内打转。",
+      "newText": "如今生活区道路铺装平整了，绿化与夜间照明也比以前舒服。",
+      "photoId": "P0126"
+    },
+    {
+      "id": "ed_28",
+      "title": "西校门广场：入校第一眼的校园",
+      "buildingIds": [
+        "bld_gate_west_main"
+      ],
+      "x": -58.0,
+      "y": 23.1,
+      "z": 0.0,
+      "oldText": "从肖坝路拐进西校门，第一眼看到的广场和行道树就是大学四年的起点。",
+      "newText": "广场铺装重新整理过，树也长高了一截，拍照的角度还和当年差不多。",
+      "photoId": "P0019"
+    },
+    {
+      "id": "ed_32",
+      "title": "主田径场：山顶台地上的大操场",
+      "buildingIds": [
+        "bld_track_main",
+        "bld_lesw_track"
+      ],
+      "x": 884.0,
+      "y": 39.6,
+      "z": 78.0,
+      "oldText": "操场在山顶台地上，跑完一圈回头看教学楼，才知道自己爬了多高。",
+      "newText": "红色跑道和四周绿树依旧开阔，晚风吹过看台时最能想起晚自习前的黄昏。",
+      "photoId": "P0077"
+    },
+    {
+      "id": "ed_33",
+      "title": "芳林园：山坡上的宿舍楼群",
+      "buildingIds": [
+        "bld_boiler_fl",
+        "bld_fl_a",
+        "bld_fl_c",
+        "bld_fl_court",
+        "bld_fl_d",
+        "bld_fl_e",
+        "bld_fl_e_h3",
+        "bld_fl_e_n1",
+        "bld_fl_mid_s",
+        "bld_fl_nw",
+        "bld_fl_s",
+        "bld_fl_se1"
+      ],
+      "x": 183.25,
+      "y": 54.9,
+      "z": 34.32,
+      "oldText": "芳林园的坡陡，每天上下楼再爬回寝室，腿肚子都是酸的。",
+      "newText": "楼群还是沿着山势错落排开，外墙洗刷一新，周围绿植更茂密了。",
+      "photoId": "P0166"
+    },
+    {
+      "id": "ed_34",
+      "title": "万景园：山间台地上的生活区",
+      "buildingIds": [
+        "bld_wj_51",
+        "bld_wj_c_north",
+        "bld_wj_c_south",
+        "bld_wj_e_slope",
+        "bld_wj_n_big",
+        "bld_wj_n_e_sq",
+        "bld_wj_n_mid_h",
+        "bld_wj_n_w1",
+        "bld_wj_nw_slope",
+        "bld_wj_pink",
+        "bld_wj_w_red"
+      ],
+      "x": 175.61,
+      "y": 55.1,
+      "z": -303.69,
+      "oldText": "万景园地势高，推开窗能看见远处的山影和城市灯火。",
+      "newText": "园区立面经过修缮，色调更温暖，楼间步道也重新铺过。",
+      "photoId": "P0166"
+    },
+    {
+      "id": "ed_35",
+      "title": "南坡沿街楼：筒子楼与街铺的日常",
+      "buildingIds": [
+        "bld_np_p_01",
+        "bld_np_p_02",
+        "bld_np_p_03",
+        "bld_np_p_04",
+        "bld_np_p_05",
+        "bld_np_p_06",
+        "bld_np_p_07",
+        "bld_np_p_08",
+        "bld_np_p_09",
+        "bld_np_p_10",
+        "bld_np_p_11",
+        "bld_np_p_12",
+        "bld_np_p_13",
+        "bld_np_p_14",
+        "bld_np_p_15",
+        "bld_np_p_16",
+        "bld_np_p_17",
+        "bld_np_p_18",
+        "bld_np_p_19",
+        "bld_np_p_20",
+        "bld_np_p_21"
+      ],
+      "x": 472.24,
+      "y": 30.6,
+      "z": 313.42,
+      "oldText": "沿街筒子楼的走廊里总有饭菜香，一楼小店的老板记得熟客的口味。",
+      "newText": "如今一楼店招统一规整了，外廊栏杆修缮过，居民和学生往来依然亲切。",
+      "photoId": "P0267"
+    },
+    {
+      "id": "ed_36",
+      "title": "三个年份：585 所、HL-1 与博物馆",
+      "buildingIds": [
+        "bld_museum"
+      ],
+      "x": 650.0,
+      "y": 42.2,
+      "z": -371.0,
+      "oldText": "老师讲课时常提起：六五年选址肖坝，八四年装置建成放电，那是属于这片土地的高光时刻。",
+      "newText": "2012 年核聚变博物馆落成开放，把半个世纪的科研记忆留在了我们每个人都能走进的展厅里。",
+      "photoId": "P0051"
+    },
+    {
+      "id": "ed_37",
+      "title": "肖坝周边学校片区：山脚下的读书声",
+      "buildingIds": [
+        "bld_lesw_01",
+        "bld_lesw_06",
+        "bld_lesw_2",
+        "bld_lesw_3",
+        "bld_lesw_4",
+        "bld_lesw_5",
+        "bld_lesw_stand",
+        "bld_wgy_01",
+        "bld_wgy_02",
+        "bld_wgy_03",
+        "bld_wgy_04",
+        "bld_wgy_05"
+      ],
+      "x": 126.25,
+      "y": 35.1,
+      "z": 355.57,
+      "oldText": "周边学校和我们隔路相望，下课铃响的时间都差不多。",
+      "newText": "片区道路与绿化慢慢完善，山脚下的书香和市井气交织在一起。",
+      "photoId": "P0265"
+    }
+  ],
+  "records": [
+    {
+      "id": "ed_01",
+      "title": "西校门：从老门楼到新校牌",
+      "buildingIds": [
+        "bld_gate_west_main",
+        "bld_school_stone_west",
+        "bld_gatehouse_west_n",
+        "bld_gatehouse_west_s"
+      ],
+      "x": -65.5,
+      "y": 30.1,
+      "z": -18.5,
+      "oldText": "记忆里的西校门门楼方正厚重，门口是同学们拍毕业照的固定站位。",
+      "newText": "如今的西校门以红褐色双翼门架展开，校名卧石与旗阵迎向远道而来的校友。",
+      "photoId": "P0246"
+    },
+    {
+      "id": "ed_02",
+      "title": "图书馆：从借书排队到阅览新空间",
+      "buildingIds": [
+        "bld_lib"
+      ],
+      "x": 703.5,
+      "y": 54.9,
+      "z": -119.0,
+      "oldText": "当年占座要趁早，靠窗的阅览桌和过刊架是大家最熟悉的位置。",
+      "newText": "今天馆前柱廊与大台阶焕然一新，入馆旋转门与自助服务区更方便了。",
+      "photoId": "P0249"
+    },
+    {
+      "id": "ed_03",
+      "title": "核聚变博物馆：厂区记忆到国家级展馆",
+      "buildingIds": [
+        "bld_museum"
+      ],
+      "x": 656.0,
+      "y": 42.2,
+      "z": -377.0,
+      "oldText": "上学时路过这栋大厂房只觉得神秘，听说里面装着了不起的“人造太阳”。",
+      "newText": "2012 年博物馆正式开馆后，这里成了校友返校必到的科普地标。",
+      "photoId": "P0050"
+    },
+    {
+      "id": "ed_04",
+      "title": "文体馆：大跨度屋顶下的球赛与晚会",
+      "buildingIds": [
+        "bld_gym_blue"
+      ],
+      "x": 629.5,
+      "y": 39.9,
+      "z": 163.5,
+      "oldText": "当年的室内球馆灯光不算亮，班级联赛和迎新晚会却总挤满人。",
+      "newText": "现在场馆外立面和屋面做了翻新维护，蓝色金属屋面在绿树间依然醒目。",
+      "photoId": "P0166"
+    },
+    {
+      "id": "ed_05",
+      "title": "主运动场：煤渣跑道到红色塑胶",
+      "buildingIds": [
+        "bld_track_main",
+        "bld_track_stand",
+        "bld_track_south_svc"
+      ],
+      "x": 875.63,
+      "y": 49.9,
+      "z": 135.37,
+      "oldText": "记得体测跑八百米时，晴天一身灰、雨天一脚泥，看台上的呐喊声却一样响。",
+      "newText": "如今四百米标准塑胶跑道与绿茵场铺展开来，看台也换了清爽的座椅色。",
+      "photoId": "P0077"
+    },
+    {
+      "id": "ed_06",
+      "title": "蓝色轮滑场：这片场地的新模样",
+      "buildingIds": [
+        "bld_rink_s04"
+      ],
+      "x": 963.0,
+      "y": 37.1,
+      "z": -80.0,
+      "oldText": "2014 年毕业离开时，主操场北侧这片区域还是平整的校园场地。",
+      "newText": "2022 年省运会轮滑赛后，这里建成了高标准的蓝色速度轮滑场。",
+      "photoId": "P0077"
+    },
+    {
+      "id": "ed_07",
+      "title": "轮滑场看台与场地边界",
+      "buildingIds": [
+        "bld_rink_s04"
+      ],
+      "x": 951.0,
+      "y": 37.1,
+      "z": -74.0,
+      "oldText": "早年这里更多是土路和边角空地，晚饭后散步才会走到边上。",
+      "newText": "现在场边划出了清晰的缓冲区与护栏，蓝色场地在俯瞰视角下一眼就能认出。",
+      "photoId": "P0077"
+    },
+    {
+      "id": "ed_08",
+      "title": "宿舍园区：公共水房到上床下桌",
+      "buildingIds": [
+        "bld_bmy_em",
+        "bld_bmy_en",
+        "bld_bmy_es",
+        "bld_bmy_nw",
+        "bld_bmy_wm",
+        "bld_bmy_ws",
+        "bld_cxy_e",
+        "bld_cxy_m",
+        "bld_cxy_w",
+        "bld_fl_a",
+        "bld_fl_c",
+        "bld_fl_court",
+        "bld_fl_d",
+        "bld_fl_e",
+        "bld_fl_e_h3",
+        "bld_fl_e_n1",
+        "bld_fl_mid_s",
+        "bld_fl_nw",
+        "bld_fl_s",
+        "bld_fl_se1",
+        "bld_wj_51",
+        "bld_wj_c_north",
+        "bld_wj_c_south",
+        "bld_wj_e_slope",
+        "bld_wj_n_big",
+        "bld_wj_n_e_sq",
+        "bld_wj_n_mid_h",
+        "bld_wj_n_w1",
+        "bld_wj_nw_slope",
+        "bld_wj_pink",
+        "bld_wj_w_red"
+      ],
+      "x": 294.1,
+      "y": 58.6,
+      "z": -80.92,
+      "oldText": "那几年最怕冬天去走廊尽头洗漱，屋里还是上下铺铁架床和小书桌。",
+      "newText": "如今园区宿舍陆续改成上床下桌，独立卫浴和洗衣房成了标配。",
+      "photoId": "P0166"
+    },
+    {
+      "id": "ed_09",
+      "title": "食堂：搪瓷餐盘到新窗口",
+      "buildingIds": [
+        "bld_canteen2",
+        "bld_canteen_chenxi",
+        "bld_canteen_lake"
+      ],
+      "x": 630.93,
+      "y": 52.0,
+      "z": -129.27,
+      "oldText": "一到下课铃响就往食堂冲，最爱窗口那碗热腾腾的冒菜和小面。",
+      "newText": "现在食堂档口明亮整洁，灯箱菜单清楚标价，座位和动线都宽敞了许多。",
+      "photoId": "P0126"
+    },
+    {
+      "id": "ed_10",
+      "title": "沫若湖花廊：水边的一条花径",
+      "buildingIds": [
+        "bld_pavilion_lake"
+      ],
+      "x": 96.0,
+      "y": 25.1,
+      "z": -192.0,
+      "oldText": "春天沿着湖岸走，风里都是水汽和花香，湖边栏杆还是老旧的铁管。",
+      "newText": "如今湖畔花廊、亲水栈道和拱桥连成一线，傍晚散步的人比当年更多。",
+      "photoId": "P0115"
+    },
+    {
+      "id": "ed_14",
+      "title": "南坡下：山脚出租屋与烟火小街",
+      "buildingIds": [
+        "bld_np_p_01",
+        "bld_np_p_02",
+        "bld_np_p_03",
+        "bld_np_p_04",
+        "bld_np_p_05",
+        "bld_np_p_06",
+        "bld_np_p_07",
+        "bld_np_p_08",
+        "bld_np_p_09",
+        "bld_np_p_10",
+        "bld_np_p_11",
+        "bld_np_p_12",
+        "bld_np_p_13",
+        "bld_np_p_14",
+        "bld_np_p_15",
+        "bld_np_p_16",
+        "bld_np_p_17",
+        "bld_np_p_18",
+        "bld_np_p_19",
+        "bld_np_p_20",
+        "bld_np_p_21"
+      ],
+      "x": 478.24,
+      "y": 30.6,
+      "z": 307.42,
+      "oldText": "在校外租房备考的那两年，楼下永远是小吃摊、打印店和晾晒的衣服。",
+      "newText": "山脚街面修整后依然热闹，招牌更整齐了，晚高峰的烟火气一点没变。",
+      "photoId": "P0267"
+    },
+    {
+      "id": "ed_15",
+      "title": "肖坝旅游车站：候车厅里的离别与归来",
+      "buildingIds": [
+        "bld_station_main"
+      ],
+      "x": 947.0,
+      "y": 16.9,
+      "z": 462.0,
+      "oldText": "开学和放假时背着大包小包挤在这里买票，去市区和周边都指望班车。",
+      "newText": "今天车站雨棚更宽敞，站前广场停满了班车，想到家还是要先路过这里。",
+      "photoId": "P0273"
+    },
+    {
+      "id": "ed_16",
+      "title": "乐山外国语学校周边：周边街景的变化",
+      "buildingIds": [
+        "bld_lesw_01",
+        "bld_lesw_06",
+        "bld_lesw_2",
+        "bld_lesw_3",
+        "bld_lesw_4",
+        "bld_lesw_5",
+        "bld_lesw_stand"
+      ],
+      "x": 68.59,
+      "y": 35.1,
+      "z": 355.39,
+      "oldText": "上学时肖坝这一带还有不少矮房和空地，周末骑车去江边要从旁边绕。",
+      "newText": "这些年周边住宅和学校配套起来了，街面比当年规整了不少。",
+      "photoId": "P0265"
+    },
+    {
+      "id": "ed_17",
+      "title": "东家属区：树荫里的老楼",
+      "buildingIds": [
+        "bld_fam_east_01",
+        "bld_fam_east_02",
+        "bld_fam_east_03",
+        "bld_fam_east_04"
+      ],
+      "x": 1149.33,
+      "y": 67.2,
+      "z": -46.08,
+      "oldText": "教师家属区的楼不算高，傍晚常看到老师拎着菜往家走。",
+      "newText": "老楼外立面维护过，树长高了，夏天的蝉鸣和树荫还和从前一样浓。",
+      "photoId": "P0048"
+    },
+    {
+      "id": "ed_22",
+      "title": "校门门禁：从门卫登记到刷脸道闸",
+      "buildingIds": [
+        "bld_gate_west_main",
+        "bld_gate_south_main",
+        "bld_gate_east_main",
+        "bld_gatehouse_west_n",
+        "bld_gatehouse_west_s",
+        "bld_gatehouse_south",
+        "bld_gatehouse_east"
+      ],
+      "x": 411.0,
+      "y": 50.7,
+      "z": 104.0,
+      "oldText": "晚上晚归最怕门卫大叔的手电筒，登记本上要写下院系和姓名。",
+      "newText": "现在校门装上了道闸与人脸识别设备，通行快了很多。",
+      "photoId": "P0019"
+    },
+    {
+      "id": "ed_24",
+      "title": "体育与展馆：校园公共空间的升级",
+      "buildingIds": [
+        "bld_track_main",
+        "bld_track_stand",
+        "bld_museum"
+      ],
+      "x": 800.67,
+      "y": 49.2,
+      "z": -43.67,
+      "oldText": "那时候锻炼 主要靠靠操场和水泥球场，周末想打球得早点去占场。",
+      "newText": "现在轮滑场、文体馆与露天球场各有分工，运动的选择比十年前多了不少。",
+      "photoId": "P0077"
+    },
+    {
+      "id": "ed_27",
+      "title": "食堂与宿舍片区：山上生活圈成形",
+      "buildingIds": [
+        "bld_canteen2",
+        "bld_canteen_chenxi",
+        "bld_canteen_lake"
+      ],
+      "x": 624.93,
+      "y": 52.0,
+      "z": -129.27,
+      "oldText": "山上生活区的楼一栋挨一栋，去食堂、回寝室、打水都在这几百米内打转。",
+      "newText": "如今生活区道路铺装平整了，绿化与夜间照明也比以前舒服。",
+      "photoId": "P0126"
+    },
+    {
+      "id": "ed_28",
+      "title": "西校门广场：入校第一眼的校园",
+      "buildingIds": [
+        "bld_gate_west_main"
+      ],
+      "x": -58.0,
+      "y": 23.1,
+      "z": 0.0,
+      "oldText": "从肖坝路拐进西校门，第一眼看到的广场和行道树就是大学四年的起点。",
+      "newText": "广场铺装重新整理过，树也长高了一截，拍照的角度还和当年差不多。",
+      "photoId": "P0019"
+    },
+    {
+      "id": "ed_32",
+      "title": "主田径场：山顶台地上的大操场",
+      "buildingIds": [
+        "bld_track_main",
+        "bld_lesw_track"
+      ],
+      "x": 884.0,
+      "y": 39.6,
+      "z": 78.0,
+      "oldText": "操场在山顶台地上，跑完一圈回头看教学楼，才知道自己爬了多高。",
+      "newText": "红色跑道和四周绿树依旧开阔，晚风吹过看台时最能想起晚自习前的黄昏。",
+      "photoId": "P0077"
+    },
+    {
+      "id": "ed_33",
+      "title": "芳林园：山坡上的宿舍楼群",
+      "buildingIds": [
+        "bld_boiler_fl",
+        "bld_fl_a",
+        "bld_fl_c",
+        "bld_fl_court",
+        "bld_fl_d",
+        "bld_fl_e",
+        "bld_fl_e_h3",
+        "bld_fl_e_n1",
+        "bld_fl_mid_s",
+        "bld_fl_nw",
+        "bld_fl_s",
+        "bld_fl_se1"
+      ],
+      "x": 183.25,
+      "y": 54.9,
+      "z": 34.32,
+      "oldText": "芳林园的坡陡，每天上下楼再爬回寝室，腿肚子都是酸的。",
+      "newText": "楼群还是沿着山势错落排开，外墙洗刷一新，周围绿植更茂密了。",
+      "photoId": "P0166"
+    },
+    {
+      "id": "ed_34",
+      "title": "万景园：山间台地上的生活区",
+      "buildingIds": [
+        "bld_wj_51",
+        "bld_wj_c_north",
+        "bld_wj_c_south",
+        "bld_wj_e_slope",
+        "bld_wj_n_big",
+        "bld_wj_n_e_sq",
+        "bld_wj_n_mid_h",
+        "bld_wj_n_w1",
+        "bld_wj_nw_slope",
+        "bld_wj_pink",
+        "bld_wj_w_red"
+      ],
+      "x": 175.61,
+      "y": 55.1,
+      "z": -303.69,
+      "oldText": "万景园地势高，推开窗能看见远处的山影和城市灯火。",
+      "newText": "园区立面经过修缮，色调更温暖，楼间步道也重新铺过。",
+      "photoId": "P0166"
+    },
+    {
+      "id": "ed_35",
+      "title": "南坡沿街楼：筒子楼与街铺的日常",
+      "buildingIds": [
+        "bld_np_p_01",
+        "bld_np_p_02",
+        "bld_np_p_03",
+        "bld_np_p_04",
+        "bld_np_p_05",
+        "bld_np_p_06",
+        "bld_np_p_07",
+        "bld_np_p_08",
+        "bld_np_p_09",
+        "bld_np_p_10",
+        "bld_np_p_11",
+        "bld_np_p_12",
+        "bld_np_p_13",
+        "bld_np_p_14",
+        "bld_np_p_15",
+        "bld_np_p_16",
+        "bld_np_p_17",
+        "bld_np_p_18",
+        "bld_np_p_19",
+        "bld_np_p_20",
+        "bld_np_p_21"
+      ],
+      "x": 472.24,
+      "y": 30.6,
+      "z": 313.42,
+      "oldText": "沿街筒子楼的走廊里总有饭菜香，一楼小店的老板记得熟客的口味。",
+      "newText": "如今一楼店招统一规整了，外廊栏杆修缮过，居民和学生往来依然亲切。",
+      "photoId": "P0267"
+    },
+    {
+      "id": "ed_36",
+      "title": "三个年份：585 所、HL-1 与博物馆",
+      "buildingIds": [
+        "bld_museum"
+      ],
+      "x": 650.0,
+      "y": 42.2,
+      "z": -371.0,
+      "oldText": "老师讲课时常提起：六五年选址肖坝，八四年装置建成放电，那是属于这片土地的高光时刻。",
+      "newText": "2012 年核聚变博物馆落成开放，把半个世纪的科研记忆留在了我们每个人都能走进的展厅里。",
+      "photoId": "P0051"
+    },
+    {
+      "id": "ed_37",
+      "title": "肖坝周边学校片区：山脚下的读书声",
+      "buildingIds": [
+        "bld_lesw_01",
+        "bld_lesw_06",
+        "bld_lesw_2",
+        "bld_lesw_3",
+        "bld_lesw_4",
+        "bld_lesw_5",
+        "bld_lesw_stand",
+        "bld_wgy_01",
+        "bld_wgy_02",
+        "bld_wgy_03",
+        "bld_wgy_04",
+        "bld_wgy_05"
+      ],
+      "x": 126.25,
+      "y": 35.1,
+      "z": 355.57,
+      "oldText": "周边学校和我们隔路相望，下课铃响的时间都差不多。",
+      "newText": "片区道路与绿化慢慢完善，山脚下的书香和市井气交织在一起。",
+      "photoId": "P0265"
+    }
+  ]
+}

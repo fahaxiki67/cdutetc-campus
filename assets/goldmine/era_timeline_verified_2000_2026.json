@@ -1,0 +1,439 @@
+{
+ "generated": "2026-12-27",
+ "note": "事件均来自官微已抓取正文/标题/图片；老照片年代为原文图注或照片时间戳，未标注者只写“约”。发布日≠事件发生日，老照片事件年代见 event 文本。",
+ "count": 48,
+ "events": [
+  {
+   "date": "2018-08-12",
+   "event": "《学生公寓之芳林园》介绍女生公寓（2018年状态，配图640px）",
+   "category": "宿舍",
+   "confidence": "已确认（官微标题）",
+   "source_row": 4926,
+   "source_title": "学生公寓之芳林园",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247494375&idx=2&sn=786af52c81d954c2124bdcc8e29b46c3&chksm=fb227a0ccc55f31adc9f4e7e826bb238029b0e1567bff52fa409a10c50bdb2b442aa08166e8c&scene=126&sessionid=1798343242"
+  },
+  {
+   "date": "2018-11-07",
+   "event": "《恋上银杏》（18/19/20/21文）",
+   "category": "银杏",
+   "confidence": "已确认（官微标题）",
+   "source_row": 4669,
+   "source_title": "十一月 | 恋上银杏",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247496427&idx=3&sn=574e02a05360b17817424ed56d8681d0&chksm=fb226200cc55eb16ea845985c2bbc4c78999e374fa3700e963a9c0a03bb9ec6d2475e5c65156&scene=126&sessionid=1798343222"
+  },
+  {
+   "date": "2018-11-17",
+   "event": "“军工好声音”在礼堂举行（配图礼堂舞台与观众席）",
+   "category": "礼堂",
+   "confidence": "已确认（官微标题）",
+   "source_row": 4632,
+   "source_title": "“军工好声音”在礼堂举行",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247496663&idx=1&sn=14c0cdb27e4447337b7a3a2c0b5f4964&chksm=fb22633ccc55ea2aaf57697d3ca0ce541d835e622f8b421208635f2e81ba6187bdd03f191ef1&scene=126&sessionid=1798343219"
+  },
+  {
+   "date": "2018-12-14",
+   "event": "“夹江县五大产业”调研项目评审会在会议中心举行",
+   "category": "会议中心",
+   "confidence": "已确认（官微标题）",
+   "source_row": 4540,
+   "source_title": "“夹江县五大产业”调研项目评审会在会议中心举行",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247497419&idx=2&sn=190054aa5e826f4888a18569be335bd3&chksm=fb226620cc55ef36301a6c291022e2fa82a38a81d77608ba1ab4378845486e8d73f39d88f196&scene=126&sessionid=1798343212"
+  },
+  {
+   "date": "2019-03-21",
+   "event": "“理工青年影院上线了”：在礼堂举行开幕仪式",
+   "category": "礼堂/青年影院",
+   "confidence": "已确认（官微标题+正文）",
+   "source_row": 4395,
+   "source_title": "理工青年影院上线了",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247498609&idx=2&sn=3c53db5d771a89fc15dd31a0258763af&chksm=fb226b9acc55e28cc88c89b885a9d8e903e4820ed4c8cb4bb861f7a80c197ea2f430a7a72878&scene=126&sessionid=1798343189"
+  },
+  {
+   "date": "2019-04-18",
+   "event": "《沫若湖“风景区”人气高，学校开启网红打卡模式》",
+   "category": "沫若湖",
+   "confidence": "已确认（官微标题）",
+   "source_row": 4343,
+   "source_title": "沫若湖“风景区”人气高，学校开启网红打卡模式",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247499054&idx=1&sn=85363de85b59c06f9582c2c2a7bc3f96&chksm=fb226dc5cc55e4d3816d375a53dbba549c7967efe6d51938e629af174d9fb33b8f52b1954b5c&scene=126&sessionid=1798343181"
+  },
+  {
+   "date": "2019-05-17",
+   "event": "《今天，我们把电影院搬到了学校》",
+   "category": "影院/活动",
+   "confidence": "已确认（官微标题）",
+   "source_row": 4275,
+   "source_title": "今天，我们把电影院搬到了学校",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247499874&idx=1&sn=27ec8e360c1548feaae219ad00d0705f&chksm=fb225089cc55d99f7cac19e5a2b40425f0707d76c988f8ffe7b3624ed646ba00c9d552d836b2&scene=126&sessionid=1798343174"
+  },
+  {
+   "date": "2019-08-16",
+   "event": "校园全景/VR 推文（指向720yun全景链接）",
+   "category": "全景",
+   "confidence": "已确认（正文链接）；链接可达性见限制项",
+   "source_row": 4053,
+   "source_title": "校园全景隆重上线",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247502262&idx=1&sn=42c6566db0b268da99fc35d1dd29792f&chksm=fb22595dcc55d04b985bcd219352653d6df555a89b62bad587a9e592c21400b3ec038be013e6&scene=126&sessionid=1798343151"
+  },
+  {
+   "date": "2019-08-31",
+   "event": "《校园食堂新变化》：一、二、五食堂翻新实景",
+   "category": "食堂",
+   "confidence": "已确认（官微标题）",
+   "source_row": 4019,
+   "source_title": "校园食堂新变化",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247502502&idx=2&sn=da060148a15c02c61ca11fc8984d78dc&chksm=fb225a4dcc55d35b05dd980bc8864b0f2f83c1a6b1eea7e259db087dc50a2a25fb23f090e203&scene=126&sessionid=1798343148"
+  },
+  {
+   "date": "2019-09-04",
+   "event": "《新生问答——校园周边》发布学校平面示意图（含万景园/晨曦园/半亩园/芳林园、1/2/3/4/6/7/8教、实验中心9教、5号楼、礼堂、会议服务中心等）",
+   "category": "官方地图",
+   "confidence": "已确认（图片）",
+   "source_row": 4008,
+   "source_title": "新生问答——校园周边",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247502659&idx=1&sn=4c7318ff677050a36247b879c772e830&chksm=fb225ba8cc55d2bec947c02f8c24535b259769e232c462709f1cc7ff133b672e80755bba20df&scene=126&sessionid=1798343146"
+  },
+  {
+   "date": "2019-09-08",
+   "event": "《2019，学校上新啦！》展示迎新、食堂、宿舍等新变化",
+   "category": "校园变化",
+   "confidence": "已确认（官微标题）",
+   "source_row": 3993,
+   "source_title": "2019，学校上新啦！",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247502825&idx=1&sn=f5b5eef9b646f826e651b0e97df00f6d&chksm=fb225b02cc55d214fd4af84b5749b0b3caa8c9fd65b414efd4bb66ca31d9df0963110bb7394e&scene=126&sessionid=1798343146"
+  },
+  {
+   "date": "2019-10-29",
+   "event": "管理系2005级毕业十周年同学会（会议中心会议室）",
+   "category": "会议中心",
+   "confidence": "已确认（官微标题）",
+   "source_row": 3848,
+   "source_title": "青春不散场——管理系2005级毕业十周年同学会",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247504118&idx=1&sn=36048edc998b6b8d3b1f8428f8439efb&chksm=fb22401dcc55c90b0a628b1e26f754f4a5520f8a039c876abf475063e5fb2029514313fcd80c&scene=126&sessionid=1798343133"
+  },
+  {
+   "date": "2019-12-19",
+   "event": "工信部第三批国家工业遗产名单公布，我校位列其中",
+   "category": "工业遗产/博物馆",
+   "confidence": "已确认（官微标题）",
+   "source_row": 3710,
+   "source_title": "工信部第三批国家工业遗产名单公布，我校位列其中！",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247506103&idx=1&sn=8979b4f5027c346618fcd99de55ab6d9&chksm=fb22485ccc55c14a1bf65f29bd97435d84f1c2ab294124b25f0ecbafb6f094906a0db90b5bd7&scene=126&sessionid=1798343120"
+  },
+  {
+   "date": "2020-05-16",
+   "event": "《VR全景漫游，带你“云游”校园》",
+   "category": "全景",
+   "confidence": "已确认（官微标题）",
+   "source_row": 3361,
+   "source_title": "VR全景漫游，带你“云游”校园",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247510619&idx=1&sn=aa113c787819a4606c690d88db86f1ca&chksm=fb223ab0cc55b3a63dd1d922205bb0aed7c8fc975997963d715a7a760905c125cb2b1fa4acec&scene=126&sessionid=1798343070"
+  },
+  {
+   "date": "2020-06-29",
+   "event": "20周年校庆老照片征集：成功广场、教学区、图书馆、南坡、旧一号教学楼、第五教学楼、女生公寓紫藤萝、游泳池、食堂、南坡美食、二路车等；配文称游泳池已无",
+   "category": "老照片/校庆征集",
+   "confidence": "已确认（原文图注）／照片年代为较高概率（部分带时间戳）",
+   "source_row": 3273,
+   "source_title": "“云”校庆征集 | 相伴20年，你我的“理工”记忆",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247516642&idx=1&sn=16efc04769259ea07edd4626ad8c24a3&chksm=fb221109cc55981ff6fed5222ce87d8845b445b146586c875f9ed5f3fccdc6a716c1dce6c797&scene=126&sessionid=1798343050"
+  },
+  {
+   "date": "2020-06-29",
+   "event": "“云”校庆征集（老照片来源）",
+   "category": "校庆",
+   "confidence": "已确认",
+   "source_row": 3273,
+   "source_title": "“云”校庆征集 | 相伴20年，你我的“理工”记忆",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247516642&idx=1&sn=16efc04769259ea07edd4626ad8c24a3&chksm=fb221109cc55981ff6fed5222ce87d8845b445b146586c875f9ed5f3fccdc6a716c1dce6c797&scene=126&sessionid=1798343050"
+  },
+  {
+   "date": "2020-07-22",
+   "event": "学校20周年“云校庆”网站正式上线",
+   "category": "校史/校庆",
+   "confidence": "已确认（官微标题）",
+   "source_row": 3246,
+   "source_title": "学校20周年“云校庆”网站正式上线，深情召唤校友“回家”",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247520267&idx=1&sn=799e3d2e6b74b5d930eceb26ea77f52a&chksm=fb2200e0cc5589f65613fcb85fb76625a126322d68a3475087cc605a55d2d878e6d8d710a616&scene=126&sessionid=1798343035"
+  },
+  {
+   "date": "2020-07-22",
+   "event": "20周年云校庆网站上线（配校园航拍图）",
+   "category": "校庆",
+   "confidence": "已确认（官微标题）",
+   "source_row": 3246,
+   "source_title": "学校20周年“云校庆”网站正式上线，深情召唤校友“回家”",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247520267&idx=1&sn=799e3d2e6b74b5d930eceb26ea77f52a&chksm=fb2200e0cc5589f65613fcb85fb76625a126322d68a3475087cc605a55d2d878e6d8d710a616&scene=126&sessionid=1798343035"
+  },
+  {
+   "date": "2020-09-02",
+   "event": "《新学期图书馆入馆方式变了，约起来！》",
+   "category": "图书馆",
+   "confidence": "已确认（官微标题）",
+   "source_row": 3183,
+   "source_title": "新学期图书馆入馆方式变了，约起来！",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247527005&idx=2&sn=66c8b5c02b116f3d46740a9a710d0e98&chksm=fb22fab6cc5573a09873a2acce212e5799622d92faf7d140d9a936014557d25dd79a1901aefc&scene=126&sessionid=1798343012"
+  },
+  {
+   "date": "2020-09-02",
+   "event": "《久违了，熟悉的课堂、亲切的老师、一起奋斗的同学！》（含金工实习车间、机房）",
+   "category": "教学",
+   "confidence": "已确认（官微标题+图片）",
+   "source_row": 3184,
+   "source_title": "久违了，熟悉的课堂、亲切的老师、一起奋斗的同学！",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247527005&idx=1&sn=adbb0af59eb34db634fc62c60090722e&chksm=fb22fab6cc5573a071d40de1630387eb13733b9dd80eb77238874689b47064221f48ba3fa49e&scene=126&sessionid=1798343012"
+  },
+  {
+   "date": "2020-10-05",
+   "event": "官微首发《学校2020最新校园地图》（标注青年影院、585广场、运动馆、第四/二食堂、第五食堂、会议中心、西校门广场工字型校门等）",
+   "category": "官方地图",
+   "confidence": "已确认（图片）",
+   "source_row": 3111,
+   "source_title": "首发！学校2020最新校园地图来了",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247532121&idx=1&sn=a8a99f69294132b4974de175229a057b&chksm=fb22eeb2cc5567a4e7305ca12f6275299edb9612826bcfd9cb452cccec2abc1b5171a99e0c4c&scene=126&sessionid=1798343002"
+  },
+  {
+   "date": "2020-10-06",
+   "event": "《新生入学指南之校园生活篇》：一食堂（晨曦美食城）、二食堂（顺心美食城）、四食堂（工程训练中心旁）、五食堂（芳林美食城），共四个学生食堂、无三食堂；宿舍区“三男（晨曦园、半亩园、万景园）一女（芳林园）”、地址肖坝路222号",
+   "category": "食堂/宿舍口径",
+   "confidence": "已确认（官宣文本）",
+   "source_row": 3110,
+   "source_title": "@20萌新，新生入学指南之校园生活篇，点击收藏！",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247532268&idx=1&sn=b0123db1823ef705177ae00777767d58&chksm=fb22ee07cc556711ad2304e54fe9372832e0d1462472969cb0fb10fa685a20c3b88aa012ad5c&scene=126&sessionid=1798342995"
+  },
+  {
+   "date": "2020-10-10",
+   "event": "当2020迎新遇上20周年校庆",
+   "category": "校庆",
+   "confidence": "已确认（官微标题）",
+   "source_row": 3104,
+   "source_title": "当2020迎新遇上20周年校庆，2020与子偕行！",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247533163&idx=1&sn=27eec224266009cd52d430b64ac7f641&chksm=fb22d280cc555b96a047f4e4594c4a39738dba86af03ef1ebb6cca318d69de5c93bbb509a5a9&scene=126&sessionid=1798342995"
+  },
+  {
+   "date": "2021-06-19",
+   "event": "《让我再看你一眼，从西门到南坡》：记录西校门至南坡商铺（干锅店、早餐店等）",
+   "category": "南坡/商铺",
+   "confidence": "已确认（官微标题+图片）",
+   "source_row": 2744,
+   "source_title": "让我再看你一眼，从西门到南坡",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247577326&idx=2&sn=5edf4e9f85e2fb7d75267704b8d57ed6&chksm=fb233e05cc54b713f723b25720575a3b195fb0863770eb449a909871d012c9c2bb09680e6688&scene=126&sessionid=1798342926"
+  },
+  {
+   "date": "2021-11-28",
+   "event": "《我见过最美的银杏，是在成理工程》",
+   "category": "银杏",
+   "confidence": "已确认（官微标题）",
+   "source_row": 2500,
+   "source_title": "我见过最美的银杏，是在成理工程......",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247606533&idx=1&sn=433d2958447e45e2cdaef97349a33498&chksm=fb23b1eecc5438f8da0b1a134cf5ae457a032b564ddf6c76ba7fcb15c5c18143749a60e9b27f&scene=126&sessionid=1798342883"
+  },
+  {
+   "date": "2022-07-13",
+   "event": "第十四届省运会轮滑场正式启用（200米环形，乐山市首个）",
+   "category": "轮滑场",
+   "confidence": "已确认（官宣正文）",
+   "source_row": 2211,
+   "source_title": "我校第十四届省运会轮滑场正式启用",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247660150&idx=1&sn=d210921d2fda4a502bb382244aee8c0b&chksm=fb2ce29dcc5b6b8b7fb77753b94e3d686d7e6a32a8ef77ab924f6616be15017aea76cc69b9e4&scene=126&sessionid=1798342797"
+  },
+  {
+   "date": "2022-08-10",
+   "event": "顺利完成第十四届省运会速度轮滑比赛（2022-07-24至27）",
+   "category": "轮滑场",
+   "confidence": "已确认（官宣正文）",
+   "source_row": 2164,
+   "source_title": "我校顺利完成第十四届省运会速度轮滑比赛",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247668423&idx=1&sn=cf84af8b20b036d0fdbd3c099cc7c6ed&chksm=fb2cc22ccc5b4b3ab1ba4276de1833c19878bbe23c3a99ef7ca1b1cc1dc26f74f77e1b8c8800&scene=126&sessionid=1798342787"
+  },
+  {
+   "date": "2022-09-07",
+   "event": "《惊喜！校园新变化》：智慧教室、200米标准环形轮滑场（学校东侧、乐山市首个）、585广场改造、绿化提升",
+   "category": "校园变化/轮滑场",
+   "confidence": "已确认（官宣正文）",
+   "source_row": 2121,
+   "source_title": "惊喜！校园新变化，等你来发现",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247675123&idx=1&sn=2504a4d696c07fb8537761995565038c&chksm=fb2cbc18cc5b350efa6c011ba9bee9b64b7f23b5745ca94de1bab265d99d06c21ce4ef9bafc8&scene=126&sessionid=1798342782"
+  },
+  {
+   "date": "2022-11-12",
+   "event": "《最强图书馆攻略》",
+   "category": "图书馆",
+   "confidence": "已确认（官微标题）",
+   "source_row": 2033,
+   "source_title": "最强图书馆攻略，建议转发收藏！",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247693299&idx=1&sn=568f71658d8bd184a96fea77eddf24f1&chksm=fb2d6318cc5aea0e24b868a07b4df315502f588f84a99a61ab563b6cea1f964741729423430e&scene=126&sessionid=1798342757"
+  },
+  {
+   "date": "2023-02-15",
+   "event": "四川省科技厅点名表扬中国核聚变博物馆",
+   "category": "博物馆",
+   "confidence": "已确认（官微标题）",
+   "source_row": 1914,
+   "source_title": "四川省科技厅点名表扬我校中国核聚变博物馆！",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247728766&idx=1&sn=46aef7c3f2f385268a0daab99b0d32cb&chksm=fb2dee95cc5a67839ffe2585b49cc35a0a276b10786a3537afa0df004eb58cc94164302c4e8e&scene=126&sessionid=1798342729"
+  },
+  {
+   "date": "2023-07-03",
+   "event": "《“核”你向未来｜中国核聚变博物馆，让历史诉说成理工程》",
+   "category": "博物馆",
+   "confidence": "已确认（官微标题）",
+   "source_row": 1720,
+   "source_title": "“核”你向未来 | 中国核聚变博物馆，让历史诉说成理工程",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247781178&idx=1&sn=ec37f1b4380e1c3899958dac263c3fec&chksm=fa54b78b6358d2266744f8be87dfeed1cda397b88c7e5ff6f31e32df523541cea593fc51adb1&scene=126&sessionid=1798342686"
+  },
+  {
+   "date": "2023-10-05",
+   "event": "《2023级新生图书馆入馆攻略》",
+   "category": "图书馆",
+   "confidence": "已确认（官微标题）",
+   "source_row": 1597,
+   "source_title": "快来！2023级新生图书馆入馆攻略",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247804932&idx=2&sn=e5feb82e72c9b767fb61b918fc577a1a&chksm=fab0a331bb6a54f5192948fef83e714659f1fedd4eab17dcd12aca1fa1c454bd78d74490fe6d&scene=126&sessionid=1798342663"
+  },
+  {
+   "date": "2024-03-03",
+   "event": "《图书馆，约吗？》",
+   "category": "图书馆",
+   "confidence": "已确认（官微标题）",
+   "source_row": 1406,
+   "source_title": "图书馆，约吗？",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247850080&idx=1&sn=0531cd37a2bc6e13ef6f28d9efd0f6d0&chksm=fad816990c10825c8cec3962b7e6ffa507c08148fb8811f4506366e44bc7e4e801c679aba975&scene=126&sessionid=1798342627"
+  },
+  {
+   "date": "2024-10-07",
+   "event": "《叮！听说有人羡慕成理工程的图书馆～》",
+   "category": "图书馆",
+   "confidence": "已确认（官微标题）",
+   "source_row": 1102,
+   "source_title": "叮！听说有人羡慕成理工程的图书馆～",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247916259&idx=1&sn=0598248e2651cf666052f6424f48c395&chksm=fa9f9e1b6aa4dd416ed5c307da1e794b46c08176bfc8eef0108580ec8d8ec837c0409c459fce&scene=126&sessionid=1798342555"
+  },
+  {
+   "date": "2024-12-19",
+   "event": "图书馆空调安装：2024-12-25起闭馆施工（通知落款2024-12-18）",
+   "category": "图书馆",
+   "confidence": "已确认（官宣通知）",
+   "source_row": 1008,
+   "source_title": "图书馆空调安装工作即将启动，请各位师生......",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247935286&idx=1&sn=a6d3b29f36450843a58340458b2118f7&chksm=fa7d2707beed7706255c60aeab163a529e3c9b157cccf6bd3b1885d69b6cbf9c1f2db1679409&scene=126&sessionid=1798342534"
+  },
+  {
+   "date": "2025-03-07",
+   "event": "图书馆空调安装完毕，2025-03-08 8:00 正式开馆（开放8:00—22:00）",
+   "category": "图书馆",
+   "confidence": "已确认（官宣通知）",
+   "source_row": 919,
+   "source_title": "就在明天！图书馆正式开馆！",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247951722&idx=1&sn=89e77aa3b04114b1975f3d8abf2b9375&chksm=fa783ca2fd0bc4bcb184176110557d873b2c58eebf6a01f02f2629b1739dce475728c593006d&scene=126&sessionid=1798342502"
+  },
+  {
+   "date": "2025-09-16",
+   "event": "建校25周年校庆日升旗仪式在广场举行（建校于2000年，25周年对应2025）",
+   "category": "校史/校庆",
+   "confidence": "已确认（官微标题+正文）",
+   "source_row": 649,
+   "source_title": "学校举行建校25周年校庆日升旗仪式",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247968766&idx=1&sn=262ba1ee23c90c0e8f37c76c30ee136f&chksm=fa7942d1f1b083a5fdf1a4b84754f3fb0fcf9a74ba4f88e79b92181a85359117b867343435fb&scene=126&sessionid=1798342446"
+  },
+  {
+   "date": "2025-09-16",
+   "event": "建校25周年校庆日升旗仪式",
+   "category": "校庆",
+   "confidence": "已确认（官微标题）",
+   "source_row": 649,
+   "source_title": "学校举行建校25周年校庆日升旗仪式",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247968766&idx=1&sn=262ba1ee23c90c0e8f37c76c30ee136f&chksm=fa7942d1f1b083a5fdf1a4b84754f3fb0fcf9a74ba4f88e79b92181a85359117b867343435fb&scene=126&sessionid=1798342446"
+  },
+  {
+   "date": "2025-09-18",
+   "event": "国家京剧院京剧表演进校园活动（在青年影院举行）",
+   "category": "青年影院",
+   "confidence": "已确认（官微标题）",
+   "source_row": 644,
+   "source_title": "25周年校庆 | “海棠嘉音·秋之韵——国家京剧院京剧表演进校园”活动在我校举行",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247969042&idx=1&sn=6c07376a9857aa0aaf711d11ae8d0418&chksm=faff5e4a454a6f08c0c98aa99803ba04e3ae615a77adcf95ea2b013b63b505b641e5ed2f432d&scene=126&sessionid=1798342446"
+  },
+  {
+   "date": "2025-09-24",
+   "event": "25周年校庆“祖国需要我——核工业精神与国家记忆艺术展”",
+   "category": "校庆/展览",
+   "confidence": "已确认（官微标题）",
+   "source_row": 637,
+   "source_title": "25周年校庆 | “祖国需要我”——核工业精神与国家记忆艺术展即将开展",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247970133&idx=1&sn=fee18bd680269fccce93443d287503c0&chksm=faf6348355c6b151799984fc8e2404e15c11b7c8470293d6bac364e4a4f32850713afd8f38e1&scene=126&sessionid=1798342443"
+  },
+  {
+   "date": "2025-10-04",
+   "event": "体育系25周年校庆推文配图含2006年田径运动会、2007年驾校、2008年形体中心、2009年田径运动会等老照片",
+   "category": "老照片/体育",
+   "confidence": "已确认（原文图注）",
+   "source_row": 624,
+   "source_title": "25周年校庆 | 体育系：长风破浪会有时",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247970749&idx=1&sn=6f6b76a79949c7aea07bf108d67ea4fe&chksm=fa77da77f706e782fd8127acf4764387b65acd41f610479a3e4a457e45e2f010e6ba8478e929&scene=126&sessionid=1798342433"
+  },
+  {
+   "date": "2025-10-14",
+   "event": "基础教学部保留2004年教学、2005年秋团建影像；配图含2004年游泳课教学现场",
+   "category": "老照片/教学",
+   "confidence": "已确认（原文图注）",
+   "source_row": 615,
+   "source_title": "25周年校庆 | 基础教学部/马克思主义学院：基石永固，薪火相传",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247971922&idx=1&sn=e04aa5fda08e585f588bcb43f966066c&chksm=fa3c45ff8e7b9bc6744fbe7966668b69a692cf1859cbd47d999b0ba879363bb6c10af5cfc55f&scene=126&sessionid=1798342433"
+  },
+  {
+   "date": "2026-04-10",
+   "event": "《走进学校的“邻居”——绿心公园》",
+   "category": "绿心公园",
+   "confidence": "已确认（官微标题）",
+   "source_row": 395,
+   "source_title": "走进学校的“邻居”——绿心公园",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247996242&idx=1&sn=143973c536d05c275da3a8adc0b3416e&chksm=fabf560311f4ca55fdccddaf1278ba4e6e50e8dac2fdd33a88fd61deb50063be4baa53729dbe&scene=126&sessionid=1798342375"
+  },
+  {
+   "date": "2026-04-23",
+   "event": "《别等了！快来拍蔷薇花海！》",
+   "category": "春花",
+   "confidence": "已确认（官微标题）",
+   "source_row": 380,
+   "source_title": "别等了！快来拍蔷薇花海！",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2247997747&idx=1&sn=f102ca74cc85a65c2d44aa0c4ba2e247&chksm=fa5a8c005c13b5911c88a98d19ac0803b0f44f21862a64e8eca1a6449ce2fe002676aab97390&scene=126&sessionid=1798342373"
+  },
+  {
+   "date": "2026-07-15",
+   "event": "乐山市轮滑协会成立大会在校召开",
+   "category": "轮滑",
+   "confidence": "已确认（官微标题）",
+   "source_row": 253,
+   "source_title": "乐山市轮滑协会成立大会在我校召开",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2248004288&idx=1&sn=08476ec01b3d170dc34450692adb9959&chksm=fa10f7d388a0ee046b169ffa478c6eebaaeaf0e649546451d3d3d658fb94901bdf89414be573&scene=126&sessionid=1798342345"
+  },
+  {
+   "date": "2026-08-29",
+   "event": "《外卖柜、空调、食堂、一站式社区……新学期，校园新变化！》",
+   "category": "校园变化",
+   "confidence": "已确认（官微标题）",
+   "source_row": 189,
+   "source_title": "外卖柜、空调、食堂、一站式社区......新学期，校园新变化！",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2248008455&idx=1&sn=fe08db0c7b6ff92fd5e8aab0be5d3d56&chksm=fa9f22f1cc61826cce984a9610c759bdff6bc999519732b918517c7bfd775baf283b050861cd&scene=126&sessionid=1798342335"
+  },
+  {
+   "date": "2026-09-07",
+   "event": "《时隔二十六年，我和父亲成为校友》（配2000级老合影、老校训照）",
+   "category": "校友/校史",
+   "confidence": "已确认（官微标题+图片）",
+   "source_row": 176,
+   "source_title": "时隔二十六年，我和父亲成为校友",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2248009300&idx=1&sn=8aa1bea0a7b4ee004b71192b9a782e3f&chksm=fad2a66ba6f850a37262e251ed7be5a9990f6e5256f987ffac8abb185ef14b5112c1ce93ab3d&scene=126&sessionid=1798342330"
+  },
+  {
+   "date": "2026-12-20",
+   "event": "《成理工程的浪漫，藏在银杏里……》",
+   "category": "银杏",
+   "confidence": "已确认（官微标题）",
+   "source_row": 9,
+   "source_title": "成理工程的浪漫，藏在银杏里……",
+   "source_url": "https://mp.weixin.qq.com/s?__biz=MzU0MjAzNDMwOA==&mid=2248021088&idx=1&sn=f59b4cb770050c91fc7863087bbf004a&chksm=fa6a1ef190ff13ab45f914cb20ff9bc9b3a8faf2430862a748d9a787097e864459db61007c27&scene=126&sessionid=1798342063"
+  }
+ ]
+}

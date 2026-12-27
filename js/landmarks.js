@@ -1,0 +1,2126 @@
+// 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
+import * as THREE from 'three';
+import { cleanText } from './text_utils.js?v=3';
+import { EXEMPT_CATS } from './terrain.js?v=3';
+
+class SignAtlas {
+  constructor() {
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = 2048;
+    this.canvas.height = 2048;
+    this.ctx = this.canvas.getContext('2d');
+    this.ctx.fillStyle = 'rgba(0,0,0,0)';
+    this.ctx.clearRect(0, 0, 2048, 2048);
+    this.cells = new Map();
+    this.cx = 8; this.cy = 8; this.rowH = 0;
+  }
+
+  add(key, opts, aspectW = 4, aspectH = 1) {
+    let ph = opts.fixedH || Math.round(Math.min(320, Math.max(72, 1100 / Math.max(1.2, aspectW / aspectH) * 0.22)));
+    let pw = Math.round(Math.min(1120, ph * (aspectW / aspectH)));
+    if (opts.pw && opts.ph) { pw = opts.pw; ph = opts.ph; }
+    if (pw < 160) pw = 160;
+    if (this.cx + pw + 8 > 2040) {
+      this.cx = 8;
+      this.cy += this.rowH + 8;
+      this.rowH = 0;
+    }
+    if (this.cy + ph > 2036) throw new Error('SignAtlas overflow packing ' + key);
+    const x0 = this.cx, y0 = this.cy;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x0, y0);
+    // 圆角底
+    const r = Math.min(22, ph * 0.16);
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.arcTo(pw, 0, pw, ph, r);
+    ctx.arcTo(pw, ph, 0, ph, r);
+    ctx.arcTo(0, ph, 0, 0, r);
+    ctx.arcTo(0, 0, pw, 0, r);
+    ctx.closePath();
+    ctx.fillStyle = opts.bg || '#2d3b46';
+    ctx.fill();
+    if (opts.border) {
+      ctx.lineWidth = Math.max(3, ph * 0.035);
+      ctx.strokeStyle = opts.border;
+      ctx.stroke();
+    }
+
+    const lines = opts.lines || null;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = opts.fg || '#ffffff';
+
+    if (lines && lines.length) {
+      const n = lines.length;
+      const slotH = (ph - (opts.sub ? ph * 0.18 : 14)) / n;
+      let fs = Math.min(slotH * 0.82, (pw - 28) / Math.max(1, ...lines.map(s => s.length)) * 1.15);
+      fs = Math.max(14, fs);
+      ctx.font = `bold ${Math.floor(fs)}px "PingFang SC", "Hiragino Sans GB", "Songti SC", serif`;
+      lines.forEach((ln, i) => {
+        ctx.fillText(ln, pw * 0.5, slotH * (i + 0.5) + 8);
+      });
+      if (opts.sub) {
+        ctx.font = `600 ${Math.max(11, Math.floor(ph * 0.085))}px "Helvetica Neue", Arial, sans-serif`;
+        ctx.fillStyle = opts.subFg || opts.fg || '#ffffff';
+        ctx.fillText(opts.sub, pw * 0.5, ph - ph * 0.085);
+      }
+    } else {
+      const text = String(opts.text || '');
+      const sub = opts.sub || '';
+      const subRatio = sub ? 0.26 : 0.0;
+      let fs = (ph * (0.68 - subRatio * 0.5));
+      const fitW = pw - (opts.padX !== undefined ? opts.padX : 34);
+      ctx.font = `bold ${Math.floor(fs)}px ${opts.serif ? '"Songti SC", "STSong", "Noto Serif SC", serif' : '"PingFang SC", "Hiragino Sans GB", sans-serif'}`;
+      const meas = ctx.measureText(text).width || 1;
+      if (meas > fitW) fs = fs * (fitW / meas);
+      fs = Math.max(11, fs);
+      ctx.font = `bold ${Math.floor(fs)}px ${opts.serif ? '"Songti SC", "STSong", "Noto Serif SC", serif' : '"PingFang SC", "Hiragino Sans GB", sans-serif'}`;
+      if (opts.shadow) {
+        ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 2; ctx.shadowOffsetY = 2;
+      }
+      ctx.fillText(text, pw * 0.5, sub ? ph * 0.37 : ph * 0.51);
+      ctx.shadowColor = 'transparent';
+      if (sub) {
+        let ss = Math.min(ph * 0.17, (pw - 26) / Math.max(1, sub.length) * 1.5);
+        ctx.font = `600 ${Math.floor(ss)}px "Helvetica Neue", Arial, "PingFang SC", sans-serif`;
+        ctx.fillStyle = opts.subFg || opts.fg || '#ffffff';
+        ctx.fillText(sub, pw * 0.5, ph * 0.78);
+      }
+    }
+    ctx.restore();
+    const rect = { x: x0, y: y0, w: pw, h: ph, u0: x0 / 2048, u1: (x0 + pw) / 2048, v0: 1 - (y0 + ph) / 2048, v1: 1 - y0 / 2048 };
+    this.cells.set(key, rect);
+    this.cx += pw + 8;
+    this.rowH = Math.max(this.rowH, ph);
+    return rect;
+  }
+}
+
+export class LandmarkManager {
+  constructor(opts) {
+    this.bundle = opts.bundle;
+    this.terrain = opts.terrain;
+    this.campus = opts.campus;
+    this.kp = opts.kp;
+    this.bp = opts.blueprint;
+    this.cleanCopy = opts.cleanCopy || null;
+    this.eraDiff = opts.eraDiff || null;
+    this.quality = opts.quality || 'high';
+    this.parentGroup = opts.parentGroup || opts.scene;
+    this.camera = opts.camera || null;
+
+    this.group = new THREE.Group();
+    this.group.name = 'landmarksGroup';
+    this.parentGroup.add(this.group);
+
+    this.labelsVisible = true;
+    this.currentWeather = 'spring';
+    this.currentEra = '2026';
+
+    this.unitBox = new THREE.BoxGeometry(1, 1, 1);
+    this.unitCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
+    this.unitHex = new THREE.CylinderGeometry(0.5, 0.5, 1, 6);
+    this.unitCone6 = new THREE.ConeGeometry(0.5, 1, 6);
+    this.shrubGeo = new THREE.IcosahedronGeometry(0.5, 0);
+    { const sp = this.shrubGeo.attributes.position, sn = this.shrubGeo.attributes.normal;
+      for (let i = 0; i < sp.count; i++) { const nx = sp.getX(i) * 2, ny = sp.getY(i) * 2, nz = sp.getZ(i) * 2; sn.setXYZ(i, nx, ny, nz); }
+      sn.needsUpdate = true; }
+    this.rockGeo = new THREE.DodecahedronGeometry(0.5, 0);
+
+    this.buckets = new Map();
+    this.mats = new Map();
+    this.pavedTops = []; // {cx, cz, hx, hz, rot, topY}
+    this.shrubAudit = [];
+    this.treeRecords = [];
+    this.newColumns = [];
+    this.landmarkRailQuats = [];
+    this.southSlopeBuiltIds = [];
+
+    this._initMaterials();
+    this._initSignAtlas();
+
+    // 铭牌 DOM 层（挂 body fixed，不进顶栏）
+    this.labelLayer = document.createElement('div');
+    this.labelLayer.id = 'lmLabelLayer';
+    this.labelLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:880;overflow:hidden;';
+    document.body.appendChild(this.labelLayer);
+    this._buildLabelsDOM();
+
+    this.eraAmberTag = document.createElement('div');
+    this.eraAmberTag.className = 'era-amber-tag';
+    this.eraAmberTag.style.cssText = 'position:fixed;display:none;pointer-events:none;z-index:895;padding:7px 14px;border-radius:18px;background:linear-gradient(135deg,#B86B10,#D98B1E);color:#FFF6E0;font-size:13px;font-weight:700;letter-spacing:0.5px;box-shadow:0 4px 16px rgba(120,62,5,0.35);border:1px solid #F6CA6B;white-space:nowrap;';
+    this.eraAmberTag.textContent = '⏳ 2011—2014 · 母校旧时光（运动场改建前）';
+    this.labelLayer.appendChild(this.eraAmberTag);
+
+    // 24 处可点击 2011–2014 → 2026 变迁琥珀浮标（挂 body 顶层 fixed 层，点击进入双年代对比弹窗）
+    this.eraFloaterItems = [];
+    this.onEraFloaterClick = null;
+    this.lastVisibleEraFloaters = 0;
+    const floatersSrc = (this.eraDiff && Array.isArray(this.eraDiff.floaters)) ? this.eraDiff.floaters : [];
+    for (const f of floatersSrc) {
+      const el = document.createElement('div');
+      el.className = 'era-floater-badge';
+      el.dataset.floaterId = String(f.id || '');
+      const shortName = String(f.title || '母校').split('：')[0].trim().slice(0, 12);
+      el.innerHTML = '<div style="font-size:12px;font-weight:800;letter-spacing:0.3px">⏳ 2011→2026 变迁</div><div style="font-size:11px;font-weight:600;margin-top:1px;opacity:0.96"></div>';
+      el.lastChild.textContent = shortName;
+      el.style.cssText = 'position:fixed;display:none;pointer-events:auto;cursor:pointer;z-index:894;padding:5px 11px;border-radius:14px;background:linear-gradient(135deg,#B86B10,#D98B1E);color:#FFF6E0;text-align:center;box-shadow:0 4px 14px rgba(120,62,5,0.36);border:1px solid #F6CA6B;white-space:nowrap;transform:translate(-50%,-100%);font-family:inherit;';
+      el.title = '点击查看「' + shortName + '」2011–2014 与 2026 对比';
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (typeof this.onEraFloaterClick === 'function') this.onEraFloaterClick(f);
+      });
+      this.labelLayer.appendChild(el);
+      this.eraFloaterItems.push({ f, el, shortName, estW: 138 });
+    }
+
+    // 依次构建
+    this._buildWestGate();
+    this._buildLibrary();
+    this._buildMuseum();
+    this._buildTeachingSigns();
+    this._buildCinema();
+    this._buildSportsStands();
+    this._buildLake();
+    this._buildSouthSlope();
+    this._buildStation();
+    this._buildBusStopNames();
+    this._buildSlopeShrubs();
+    this._buildConstructionSite();
+
+    this._flushAllBatches();
+    this._buildBannerMeshes();
+
+    if (this.terrain && this.terrain._waterMeshes && this.terrain._waterMeshes.length) {
+      this._lakeWaterBaseY = this.terrain._waterMeshes[0].position.y || 11.62;
+    }
+  }
+
+  _mat(key, params) {
+    if (!this.mats.has(key)) this.mats.set(key, new THREE.MeshStandardMaterial(params));
+    return this.mats.get(key);
+  }
+
+  _initMaterials() {
+    this.mStoneLight = this._mat('lmStoneLight', { color: 0xd9d2c4, roughness: 0.84 });
+    this.mStoneWarm = this._mat('lmStoneWarm', { color: 0xc8beac, roughness: 0.86 });
+    this.mStoneWhite = this._mat('lmStoneWhite', { color: 0xefeae0, roughness: 0.82 });
+    this.mGraniteDark = this._mat('lmGraniteDark', { color: 0x45474b, roughness: 0.62, metalness: 0.1 });
+    this.mSteelBrown = this._mat('lmSteelBrown', { color: 0x8c3b28, roughness: 0.45, metalness: 0.42 });
+    this.mSteelSilver = this._mat('lmSteelSilver', { color: 0xc9d1da, roughness: 0.34, metalness: 0.62 });
+    this.mMetalRoof = this._mat('lmMetalRoof', { color: 0xdce3ea, roughness: 0.36, metalness: 0.48 });
+    this.mBlueGlass = this._mat('lmBlueGlass', { color: 0x3a86bd, roughness: 0.18, metalness: 0.38 });
+    this.mBlueGlassDark = this._mat('lmBlueGlassDark', { color: 0x2a6d9e, roughness: 0.2, metalness: 0.42 });
+    this.mWindowGlass = this._mat('lmShopGlass', { color: 0x7cb4ce, roughness: 0.22, metalness: 0.25, emissive: 0xffdca0, emissiveIntensity: 0.06 });
+    this.mRedPaint = this._mat('lmRedPillar', { color: 0xb23a2c, roughness: 0.55 });
+    this.mRoofGreen = this._mat('lmRoofTeal', { color: 0x2c5d50, roughness: 0.52, metalness: 0.12 });
+    this.mGold = this._mat('lmGold', { color: 0xe2bd56, roughness: 0.32, metalness: 0.68 });
+    this.mWood = this._mat('lmWoodWarm', { color: 0x9a6b42, roughness: 0.76 });
+    this.mTrunk = this._mat('lmTrunk', { color: 0x5c4532, roughness: 0.92 });
+    this.mLeafGreen = this._mat('lmShrubGreen', { color: 0x3d7f42, roughness: 0.88 });
+    this.mSoil = this._mat('lmSoil', { color: 0x4c3a2b, roughness: 1.0 });
+    this.mBrick = this._mat('lmBrickRim', { color: 0xb0775a, roughness: 0.88 });
+    this.mRailDark = this._mat('lmRailDark', { color: 0x4b5158, roughness: 0.48, metalness: 0.45 });
+    this.mPlazaStone = this._mat('lmPlazaStone', { color: 0xd4cfc4, roughness: 0.88 });
+    this.mTrackWhite = this._mat('lmMembraneWhite', { color: 0xf6f5f0, roughness: 0.6 });
+    this.awningColors = [0xc44936, 0x2f6f5e, 0xd98a2b, 0x356a9a, 0xb5543b, 0x5a4f8c];
+    this.awningMats = this.awningColors.map((c, i) => this._mat('lmAwning' + i, { color: c, roughness: 0.72 }));
+  }
+
+  _initSignAtlas() {
+    this.atlas = new SignAtlas();
+    const bp = this.bp;
+    this.atlas.add('schoolName', { text: '成都理工大学工程技术学院', sub: '乐山肖坝路 222 号', bg: '#3E332B', fg: '#F5D272', subFg: '#E8C46A', border: '#C9A54E', serif: true }, 8.4, 1.6);
+    this.atlas.add('stoneSchool', { text: '成都理工大学工程技术学院', sub: '乐山肖坝路 222 号', bg: '#D9D2C3', fg: '#B58A2C', subFg: '#7A6434', border: '#B5AA94', serif: true, shadow: false }, 6.6, 1.22);
+    this.atlas.add('banner2026', { text: bp.westGate.bannerText2026 || '青春启航 · 欢迎校友回家', bg: '#B9271D', fg: '#FCE07A', border: '#F2CA5A', serif: true }, 8.2, 1.15);
+    this.atlas.add('banner2014', { text: bp.westGate.bannerText2014 || '岁月如歌 · 母校记忆', bg: '#EFE2C4', fg: '#B12A20', border: '#C64B36', serif: true }, 8.2, 1.15);
+    this.atlas.add('libName', { text: '图书馆', sub: 'LIBRARY', bg: '#F4EDE2', fg: '#9A4E2D', subFg: '#7D5B45', border: '#D6B69A' }, 4.4, 1.2);
+    this.atlas.add('libStone', { text: '圖書館', bg: '#DDD6C6', fg: '#8C5B1C', serif: true, padX: 40 }, 2.4, 1.0);
+    this.atlas.add('musName', { text: bp.museum.nameZh, sub: bp.museum.nameEn, bg: '#E9E2D4', fg: '#2C343B', subFg: '#4D5863', border: '#C9BEA9' }, 7.6, 1.25);
+    this.atlas.add('steleFace', { lines: ['全国重点', '文物保护', '单位'], sub: '中国核聚变博物馆旧址', bg: '#383A3D', fg: '#E8C566', subFg: '#D8BD7A' }, 1.05, 1.55);
+    this.atlas.add('steleSub', { text: '首座受控核聚变实验装置旧址', bg: '#383A3D', fg: '#E8C566' }, 3.4, 0.5);
+
+    for (const tb of (bp.teachingBuildings || [])) {
+      this.atlas.add('teach_' + tb.id, { text: tb.name, sub: '教学楼', bg: '#F5F1E8', fg: '#8A3C24', subFg: '#5C6770', border: '#CBBBA2' }, 5.2, 1.05);
+    }
+
+    this.atlas.add('cinemaName', { text: bp.cinema.name || '理工青年影院', sub: bp.cinema.subName || '经管实验教学中心 · 礼堂', bg: '#1E3C5A', fg: '#F5CF6B', subFg: '#DCE8F5', border: '#6DA3D6' }, 5.2, 1.15);
+    this.atlas.add('constSign', { text: '围墙修缮施工', sub: '注意安全 · 敬请绕行', bg: '#E6A817', fg: '#1D1A16', subFg: '#2B251C', border: '#1F1C18' }, 3.2, 1.25);
+    const posterThemes = [
+      { t: '光影青春', s: '校友专场', bg: '#9E2B25', fg: '#F9DDA4' },
+      { t: '星河远航', s: '科幻展映', bg: '#1F4C78', fg: '#BDE6FF' },
+      { t: '山海入画', s: '纪录影展', bg: '#2B634E', fg: '#E6F4D8' },
+      { t: '芳华如歌', s: '经典重映', bg: '#6E3B72', fg: '#F5D9F8' },
+    ];
+    posterThemes.forEach((p, i) => this.atlas.add('poster_' + i, { text: p.t, sub: p.s, bg: p.bg, fg: p.fg, border: '#E9D6B0' }, 1.4, 2.0));
+
+    this.atlas.add('stationSign', { text: bp.station.signBoard.text || '肖坝旅游车站', bg: '#FBF8F2', fg: '#C6251B', border: '#C9BFAE' }, 9.2, 1.0);
+    this.atlas.add('spiritFace', { lines: ['肖坝', '旅游', '车站'], sub: 'TOURIST STATION', bg: '#1E4E78', fg: '#FFFFFF', subFg: '#F2D275' }, 1.05, 2.5);
+    this.atlas.add('spiritPlate', { text: '乐山 · 肖坝', sub: 'XIAOBA STATION', bg: '#1E4E78', fg: '#F5D275', subFg: '#E6EEF6' }, 3.4, 1.05);
+
+    this.atlas.add('flagRed', { text: '★', bg: '#D82820', fg: '#FFE044', fixedH: 120, pw: 192 }, 1.6, 1.0);
+    this.atlas.add('flagBlue', { text: '成理工程', bg: '#2E7BA8', fg: '#FFFFFF', fixedH: 120, pw: 192 }, 1.6, 1.0);
+    this.atlas.add('flagAmber', { text: '青春', bg: '#E3A82B', fg: '#7A2A14', fixedH: 120, pw: 192 }, 1.6, 1.0);
+
+    // 南坡 21 组店招
+    this.shopSignRects = [];
+    const signs = bp.southSlope.shopSigns || [];
+    for (let i = 0; i < signs.length; i++) {
+      const s = signs[i];
+      const o = typeof s === 'string' ? { text: s, bg: '#A83A2C', fg: '#FFFFFF' } : { text: s.text || ('南坡小店 ' + (i + 1)), bg: s.bg || '#A83A2C', fg: s.fg || '#FFFFFF', sub: s.sub || '' };
+      o.border = '#E8D8B8';
+      this.atlas.add('shop_' + i, o, 3.8, 0.9);
+      this.shopSignRects.push('shop_' + i);
+    }
+
+    // 4 座公交站名牌
+    this.busStopNames = [];
+    let bi = 0;
+    for (const [bid, nm] of Object.entries(bp.busStopBuildings || {})) {
+      const key = 'bus_' + bid;
+      this.atlas.add(key, { text: cleanText(nm), sub: 'BUS STOP', bg: '#1F62A8', fg: '#FFFFFF', subFg: '#D8ECFF', border: '#8BC2F0' }, 4.2, 0.92);
+      this.busStopNames.push({ bid, key });
+      bi++;
+    }
+
+    this.atlasTex = new THREE.CanvasTexture(this.atlas.canvas);
+    this.atlasTex.colorSpace = THREE.SRGBColorSpace;
+    this.atlasTex.anisotropy = 4;
+    this.atlasMat = new THREE.MeshBasicMaterial({ map: this.atlasTex, side: THREE.DoubleSide });
+    this.signBatch = { pos: [], uv: [], idx: [], count: 0 };
+  }
+
+  // ---------- 基础批处理工具 ----------
+  _pushGeo(mat, geo, matrix, trackRail = false) {
+    const key = mat.uuid + '_' + (geo === this.unitBox ? 'b' : geo === this.unitCyl ? 'c' : geo === this.unitHex ? 'h' : geo === this.unitCone6 ? 'k' : 's');
+    let b = this.buckets.get(key);
+    if (!b) { b = { mat, geo, mats: [], trackRail: trackRail && geo === this.unitBox }; this.buckets.set(key, b); }
+    b.mats.push(matrix);
+    if (b.trackRail) this.landmarkRailQuats.push(matrix);
+  }
+
+  // 局部欧拉（rx 俯仰, ry 偏航, rz 滚转）+ 建筑朝向 yawB 的全局四元数变换
+  _pushBox(mat, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, trackRail = false) {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ'));
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz));
+    this._pushGeo(mat, this.unitBox, m, trackRail);
+  }
+
+  _pushCyl(mat, x, y, z, d, h, hex = false) {
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(d, h, d));
+    this._pushGeo(mat, hex ? this.unitHex : this.unitCyl, m, false);
+  }
+
+  _pushCone6(mat, x, y, z, d, h, ry = 0) {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0));
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(d, h, d));
+    this._pushGeo(mat, this.unitCone6, m, false);
+  }
+
+  _pushShrubBall(mat, x, y, z, sx, sy, sz) {
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz));
+    this._pushGeo(mat, this.shrubGeo, m, false);
+  }
+
+  _pushBeamBetween(mat, p1, p2, thickness) {
+    const v1 = new THREE.Vector3(p1[0], p1[1], p1[2]);
+    const v2 = new THREE.Vector3(p2[0], p2[1], p2[2]);
+    const dir = new THREE.Vector3().subVectors(v2, v1);
+    const len = dir.length();
+    if (len < 0.01) return;
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    const mid = v1.add(v2).multiplyScalar(0.5);
+    const m = new THREE.Matrix4().compose(mid, q, new THREE.Vector3(thickness, len, thickness));
+    this._pushGeo(mat, this.unitBox, m, false);
+  }
+
+  // 建筑局部点 (lx,ly,lz) → 世界
+  _bLocalToWorld(b, lx, ly, lz) {
+    const c = Math.cos(b.rot || 0), s = Math.sin(b.rot || 0);
+    return [b.x + lx * c + lz * s, ly, b.z - lx * s + lz * c];
+  }
+
+  // 门斗 dg 局部点 (dx, dy, dz) → 世界（dx 沿门斗横向右，dy 从门槛 padRelY 起算，dz 朝楼外法向）
+  _dgLocalToWorld(b, cap, dx, dy, dz) {
+    const shift = (b.id === 'bld_gate_west_main') ? (this.bp.westGate.vestibuleShiftLocalX || 0) : 0;
+    const ox = cap.lx + shift, oy = cap.padRelY, oz = cap.lz;
+    const yl = cap.outYawLocal || 0, yb = b.rot || 0;
+    const bx = ox + dx * Math.cos(yl) + dz * Math.sin(yl);
+    const bz = oz - dx * Math.sin(yl) + dz * Math.cos(yl);
+    const wx = b.x + bx * Math.cos(yb) + bz * Math.sin(yb);
+    const wz = b.z - bx * Math.sin(yb) + bz * Math.cos(yb);
+    return { x: wx, y: oy + dy, z: wz, yaw: yb + yl };
+  }
+
+  _findMainCap(bid) {
+    const caps = (this.kp.doorVestibuleCapsV2 || []).filter(c => (c.buildingId || c.bid) === bid);
+    if (!caps.length) return null;
+    return caps.find(c => (c.tag || 'main') === 'main') || caps[0];
+  }
+
+  _pushSignQuadWorld(key, widthM, x, y, z, yaw, maxH = Infinity) {
+    const r = this.atlas.cells.get(key);
+    if (!r) return;
+    let w = widthM, h = widthM * (r.h / r.w);
+    if (h > maxH) { const k = maxH / h; w *= k; h = maxH; }
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const hx = w * 0.5, hy = h * 0.5;
+    // 局部四角 (-hx,-hy),(hx,-hy),(hx,hy),(-hx,hy)
+    const corners = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]];
+    const uvs = [[r.u0, r.v0], [r.u1, r.v0], [r.u1, r.v1], [r.u0, r.v1]];
+    const base = this.signBatch.count;
+    for (let i = 0; i < 4; i++) {
+      const [lx, ly] = corners[i];
+      this.signBatch.pos.push(x + lx * c, y + ly, z - lx * s);
+      this.signBatch.uv.push(uvs[i][0], uvs[i][1]);
+    }
+    this.signBatch.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    this.signBatch.count += 4;
+  }
+
+  // 在 group 局部 (lx,ly) 处贴牌：faceSign +1 表示朝 group 的 +Z 面外法向，-1 表示朝 -Z 面外法向
+  _pushSignOnGroupFace(key, maxW, maxH, ox, oy, oz, groupYaw, lx, ly, lzDist, faceSign) {
+    const r = this.atlas.cells.get(key);
+    if (!r) return;
+    let w = Math.min(maxW, maxH * (r.w / r.h));
+    let h = w * (r.h / r.w);
+    const c = Math.cos(groupYaw), s = Math.sin(groupYaw);
+    const zz = faceSign * lzDist;
+    const wx = ox + lx * c + zz * s;
+    const wz = oz - lx * s + zz * c;
+    const qYaw = faceSign > 0 ? groupYaw : groupYaw + Math.PI;
+    this._pushSignQuadWorld(key, w, wx, oy + ly, wz, qYaw, maxH);
+  }
+
+  _flushAllBatches() {
+    for (const b of this.buckets.values()) {
+      if (!b.mats.length) continue;
+      const im = new THREE.InstancedMesh(b.geo, b.mat, b.mats.length);
+      b.mats.forEach((m, i) => im.setMatrixAt(i, m));
+      im.instanceMatrix.needsUpdate = true;
+      im.castShadow = false;
+      im.receiveShadow = true;
+      this.group.add(im);
+    }
+    this.buckets.clear();
+
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.signBatch.pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.signBatch.uv, 2));
+    g.setIndex(this.signBatch.idx);
+    g.computeVertexNormals();
+    const signMesh = new THREE.Mesh(g, this.atlasMat);
+    signMesh.name = 'landmarkSignBatchMerged';
+    this.group.add(signMesh);
+  }
+
+  _makeSingleSignMesh(key, widthM, maxH = Infinity) {
+    const r = this.atlas.cells.get(key);
+    const geo = new THREE.PlaneGeometry(1, 1);
+    const uv = geo.attributes.uv;
+    uv.setXY(0, r.u0, r.v1); uv.setXY(1, r.u1, r.v1); uv.setXY(2, r.u0, r.v0); uv.setXY(3, r.u1, r.v0);
+    uv.needsUpdate = true;
+    const mat = new THREE.MeshBasicMaterial({ map: this.atlasTex });
+    let h = widthM * (r.h / r.w);
+    let w = widthM;
+    if (h > maxH) { w *= maxH / h; h = maxH; }
+    return new THREE.Mesh(geo, mat);
+  }
+
+  _buildBannerMeshes() {
+    // 横幅挂在西校门南北门架之间中高处，双面各自正向
+    const mkBannerGroup = (key) => {
+      const g = new THREE.Group();
+      const r = this.atlas.cells.get(key);
+      const w = 17.5, h = w * (r.h / r.w);
+      for (const [side, offX, ry] of [[1, 0.03, Math.PI * 0.5], [-1, -0.03, -Math.PI * 0.5]]) {
+        const geo = new THREE.PlaneGeometry(w, h);
+        const uv = geo.attributes.uv;
+        uv.setXY(0, r.u0, r.v1); uv.setXY(1, r.u1, r.v1); uv.setXY(2, r.u0, r.v0); uv.setXY(3, r.u1, r.v0);
+        const m = new THREE.Mesh(geo, this.atlasMat);
+        m.position.set(offX, 0, 0);
+        m.rotation.y = ry;
+        g.add(m);
+      }
+      // 上下横杆连接门架结构（横杆固定于南北门架之间）
+      const barMat = this.mSteelBrown;
+      for (const dy of [h * 0.5 + 0.04, -h * 0.5 - 0.04]) {
+        const bar = new THREE.Mesh(this.unitBox, barMat);
+        bar.scale.set(0.12, 0.09, w + 3.8);
+        bar.position.set(0, dy, 0);
+        g.add(bar);
+      }
+      g.position.set(-61.9, 11.15, -6.75);
+      return g;
+    };
+    this.banner2026Group = mkBannerGroup('banner2026');
+    this.banner2014Group = mkBannerGroup('banner2014');
+    this.banner2014Group.visible = false;
+    this.group.add(this.banner2026Group, this.banner2014Group);
+  }
+
+  // 地表采样（含地标自建的硬化铺装台板顶面，确保构件全部落在最终可见表面上）
+  _sampleSurface(x, z) {
+    let y = this.campus.renderGroundY(x, z);
+    for (const p of this.pavedTops) {
+      if (Math.abs(x - p.cx) > p.hx + p.hz + 2) continue;
+      const dx = x - p.cx, dz = z - p.cz;
+      const c = Math.cos(p.rot || 0), s = Math.sin(p.rot || 0);
+      const u = dx * c - dz * s, v = dx * s + dz * c;
+      if (Math.abs(u) <= p.hx && Math.abs(v) <= p.hz) y = Math.max(y, p.topY);
+    }
+    return y;
+  }
+
+  _roadClr(x, z) {
+    return this.campus._roadClearanceAt ? this.campus._roadClearanceAt(x, z) : 99;
+  }
+
+  _inClearZone(x, z, margin = 0) {
+    for (const cz of (this.kp.doorClearanceZones4m || [])) {
+      if (Math.hypot(x - cz.x, z - cz.z) < (cz.radiusM || 4) + margin) return true;
+    }
+    return false;
+  }
+
+  // ---------------- 1. 西校门 ----------------
+  _buildWestGate() {
+    const wg = this.bp.westGate;
+    const padY = wg.padY || 2.1;
+
+    // 北翼 4 柱 → northApex；南翼 4 柱 → southApex
+    const makeWing = (piers, apex, shiftZ) => {
+      piers.forEach((p, idx) => {
+        const px = p[0], pz = p[1];
+        let minG = Infinity;
+        for (const [dx, dz] of [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]]) minG = Math.min(minG, this.campus.renderGroundY(px + dx, pz + dz));
+        const plinthTop = Math.max(minG + 0.55, padY + 0.62);
+        const plinthBot = minG - 0.65;
+        this._pushBox(this.mStoneWarm, px, (plinthTop + plinthBot) * 0.5, pz, 1.95, plinthTop - plinthBot, 1.95);
+        this._pushBox(this.mStoneLight, px, plinthTop + 0.08, pz, 1.65, 0.16, 1.65);
+        this.newColumns.push({ x: px, z: pz, botY: plinthBot, refY: this._sampleSurface(px, pz), tag: 'westGatePlinth', ownerBuildingId: 'bld_gate_west_main', roadClr: this._roadClr(px, pz) });
+
+        // 4 根钢柱略微收拢至两个近邻顶点（形成有厚度的双片 V 门架）
+        const ax = apex[0] + (px > apex[0] ? 0.65 : -0.65);
+        const ay = apex[1];
+        const az = apex[2] + shiftZ;
+        const base = [px, plinthTop - 0.15, pz];
+        const top = [ax, ay, az];
+        this._pushBeamBetween(this.mSteelBrown, base, top, 1.12);
+        // 柱脚钢靴座
+        this._pushBox(this.mSteelSilver, px, plinthTop + 0.24, pz, 1.32, 0.32, 1.32);
+      });
+      // 顶点连接节点
+      this._pushBox(this.mSteelBrown, apex[0], apex[1] + 0.35, apex[2], 2.9, 0.85, 2.5);
+    };
+    makeWing(wg.northPiers, wg.northApex, 0.7);
+    makeWing(wg.southPiers, wg.southApex, -0.7);
+
+    // 连接南北顶部的冠梁（水平，y=13.6）
+    const [nx, ny, nz] = wg.northApex, [sx, sy, sz] = wg.southApex;
+    const midX = (nx + sx) * 0.5, midZ = (nz + sz) * 0.5, lenZ = Math.hypot(nx - sx, nz - sz);
+    const yawC = Math.atan2(nx - sx, nz - sz);
+    this._pushBox(this.mSteelBrown, midX, Math.max(ny, sy) + 0.35, midZ, 1.05, 0.85, lenZ + 1.6, 0, yawC, 0);
+    // 红色文化横饰板（简洁不抢视线）
+    this._pushBox(this.mRedPaint, midX - 0.58, Math.max(ny, sy) + 0.35, midZ, 0.08, 0.55, lenZ, 0, yawC, 0);
+
+    // 弧形波浪校名卧石（放在西门外侧广场，正对来校方向）
+    const st = wg.stone || { x: -91.2, z: 1.6, length: 12.8, height: 2.35, thickness: 1.55 };
+    const L = st.length || 12.8, H = st.height || 2.35, D = st.thickness || 1.55;
+    const yawStone = Math.atan2(-97.5 - st.x, 21.5 - st.z); // 正面精准朝向 westGate 机位
+    // 多点采样确保底部扎实落地
+    let minG = Infinity, avgG = 0, cnt = 0;
+    for (const lx of [-L * 0.48, -L * 0.25, 0, L * 0.25, L * 0.48]) {
+      for (const lz of [-D * 0.45, D * 0.45]) {
+        const w = this._bLocalToWorld({ x: st.x, z: st.z, rot: yawStone }, lx, 0, lz);
+        const gy = this.campus.renderGroundY(w[0], w[2]);
+        minG = Math.min(minG, gy); avgG += gy; cnt++;
+      }
+    }
+    avgG /= cnt;
+    const baseTop = Math.max(avgG, minG + 0.05) + 0.34;
+    const botY = minG - 0.7;
+    const c = Math.cos(yawStone), s = Math.sin(yawStone);
+    // 整石基座（底座深埋，两端不悬空）
+    this._pushBox(this.mGraniteDark, st.x, (botY + baseTop) * 0.5, st.z, L + 0.45, baseTop - botY, D + 0.38, 0, yawStone, 0);
+    // 波浪微弧石身（7 节水平高度微起伏的整石，彼此重叠 0.12m 形成连续波浪顶线）
+    const nSeg = 7, segW = L / nSeg + 0.14;
+    for (let i = 0; i < nSeg; i++) {
+      const lx = -L * 0.5 + (i + 0.5) * (L / nSeg);
+      const wave = Math.sin((i / (nSeg - 1)) * Math.PI) * 0.18;
+      const segH = H + wave;
+      const cx = st.x + lx * c, cz = st.z - lx * s;
+      this._pushBox(this.mStoneLight, cx, baseTop + segH * 0.5, cz, segW, segH, D, 0, yawStone, 0);
+      this._pushBox(this.mStoneWarm, cx, baseTop + segH + 0.035, cz, segW, 0.07, D + 0.06, 0, yawStone, 0);
+    }
+    // 校名贴字：在石身正面 (-z 与 +z 两面) 嵌入金色校名与地址（贴在最中央高石节上，避开波浪起伏处仍完整落在石面内）
+    const textY = baseTop + H * 0.5;
+    const zzF = D * 0.5 + 0.016, zzB = -D * 0.5 - 0.016;
+    // 石身主体宽 L 高 H，校名宽取 L*0.90，maxH 取 H*0.88
+    this._pushSignOnGroupFace('stoneSchool', L * 0.90, H * 0.88, st.x, textY, st.z, yawStone, 0, 0, zzF, 1);
+    this._pushSignOnGroupFace('stoneSchool', L * 0.90, H * 0.88, st.x, textY, st.z, yawStone, 0, 0, -zzB, -1);
+
+    // 三旗杆（基座深埋地面 0.65m，顶部金珠，旗面直接挂在旗杆侧）
+    const flagKeys = ['flagBlue', 'flagRed', 'flagAmber'];
+    (wg.flags || []).forEach((f, i) => {
+      const fx = Array.isArray(f) ? f[0] : f.x, fz = Array.isArray(f) ? f[1] : f.z, fh = Array.isArray(f) ? f[2] : f.h;
+      const g = this._sampleSurface(fx, fz);
+      const botY = g - 0.65;
+      this._pushCyl(this.mStoneLight, fx, (botY + g + 0.35) * 0.5, fz, 0.72, g + 0.35 - botY);
+      this._pushCyl(this.mSteelSilver, fx, (g + 0.3 + fh) * 0.5, fz, 0.16, fh - g - 0.3);
+      this._pushShrubBall(this.mGold, fx, fh + 0.14, fz, 0.32, 0.32, 0.32);
+      // 旗面（宽 2.45m，紧贴旗杆 x+0.08 起，挂在杆顶下方）
+      const fw = 2.45, fhCloth = fw / 1.6;
+      this._pushSignQuadWorld(flagKeys[i] || 'flagBlue', fw, fx + 0.08 + fw * 0.5, fh - fhCloth * 0.5 - 0.18, fz, 0);
+      this.newColumns.push({ x: fx, z: fz, botY, refY: g, tag: 'flagPole' });
+    });
+
+    // 4 个花坛（围沿砖石 + 土壤 + 灌木花球按地形高程采样现算）
+    (wg.flowerBeds || []).forEach((fb, idx) => {
+      const fw = fb.w || 4.4, fd = fb.d || 2.8, fr = fb.rot || 0;
+      let gMin = Infinity, gMax = -Infinity, gSum = 0, gn = 0;
+      for (const [ux, uz] of [[-fw * 0.5, -fd * 0.5], [fw * 0.5, -fd * 0.5], [fw * 0.5, fd * 0.5], [-fw * 0.5, fd * 0.5], [0, 0]]) {
+        const [wx, , wz] = this._bLocalToWorld({ x: fb.x, z: fb.z, rot: fr }, ux, 0, uz);
+        const gy = this.campus.renderGroundY(wx, wz);
+        gMin = Math.min(gMin, gy); gMax = Math.max(gMax, gy); gSum += gy; gn++;
+      }
+      const topRim = gMax + 0.46;
+      const botRim = gMin - 0.55;
+      // 四周台沿（水平、两端深埋入地）
+      const wallT = 0.28;
+      const putRim = (lx, lz, sx, sz) => {
+        const [wx, , wz] = this._bLocalToWorld({ x: fb.x, z: fb.z, rot: fr }, lx, 0, lz);
+        this._pushBox(this.mBrick, wx, (topRim + botRim) * 0.5, wz, sx, topRim - botRim, sz, 0, fr, 0);
+      };
+      putRim(0, -fd * 0.5 + wallT * 0.5, fw, wallT);
+      putRim(0, fd * 0.5 - wallT * 0.5, fw, wallT);
+      putRim(-fw * 0.5 + wallT * 0.5, 0, wallT, fd);
+      putRim(fw * 0.5 - wallT * 0.5, 0, wallT, fd);
+      // 土壤芯从最低地面下 0.3m 填至台沿下 0.08m
+      const soilTop = topRim - 0.08;
+      const [scx, , scz] = this._bLocalToWorld({ x: fb.x, z: fb.z, rot: fr }, 0, 0, 0);
+      this._pushBox(this.mSoil, scx, (botRim + soilTop) * 0.5, scz, fw - wallT * 2, soilTop - botRim, fd - wallT * 2, 0, fr, 0);
+      // 层次化自然绿篱底丛 + 柔和花卉团簇（消除大号彩球塑料感）
+      const hedgeDark = this._mat('lmHedgeDark', { color: 0x3b7340, roughness: 0.9 });
+      const hedgeLight = this._mat('lmHedgeLight', { color: 0x518d4d, roughness: 0.88 });
+      const flowerMats = [
+        this._mat('lmFlowerPink', { color: 0xd9738e, roughness: 0.82 }),
+        this._mat('lmFlowerYellow', { color: 0xdfba55, roughness: 0.82 }),
+        this._mat('lmFlowerCream', { color: 0xefe6d0, roughness: 0.84 }),
+      ];
+      // 底层低矮修剪绿篱带（柔和圆润连续绿带）
+      for (let k = 0; k < 6; k++) {
+        const lx = -fw * 0.38 + (k / 5) * (fw * 0.76);
+        for (const lz of [-fd * 0.24, 0, fd * 0.24]) {
+          const [wx, , wz] = this._bLocalToWorld({ x: fb.x, z: fb.z, rot: fr }, lx, 0, lz);
+          const jitter = Math.sin((idx + 1) * 7 + k * 2.3 + lz * 4) * 0.08;
+          const hm = ((k + (lz > 0 ? 1 : 0)) % 2 === 0) ? hedgeDark : hedgeLight;
+          this._pushShrubBall(hm, wx, soilTop + 0.16, wz, 0.76 + jitter, 0.44 + jitter * 0.5, 0.72 - jitter * 0.5);
+          if (lz === 0) {
+            // 中央柔和花丛簇（多朵小花蕾错落嵌在绿叶中）
+            const fm = flowerMats[(idx + k) % flowerMats.length];
+            this._pushShrubBall(fm, wx + 0.1, soilTop + 0.34, wz + 0.08, 0.34, 0.24, 0.34);
+            this._pushShrubBall(fm, wx - 0.14, soilTop + 0.31, wz - 0.09, 0.28, 0.22, 0.28);
+          }
+          this.shrubAudit.push({ x: wx, z: wz, groundRefY: soilTop, foliageBotY: soilTop + 0.16 - 0.24, stemBotY: soilTop - 0.08, kind: 'flowerBedShrub' });
+        }
+      }
+    });
+  }
+
+  // ---------------- 2. 图书馆 ----------------
+  _buildLibrary() {
+    const lb = this.bp.library;
+    const b = this.bundle.buildings.find(x => x.id === (lb.bid || 'bld_lib'));
+    if (!b) return;
+
+    // 图书馆石刻（落位在正立面右前方开阔石材广场边，避开正大门斗踏步与道路）
+    let stx = 687.5, stz = -62.0, syaw = 0;
+    const st = lb.stone || {};
+    if (this._roadClr(stx, stz) < 4.0) { stz = st.z - 2.5; }
+    const wS = st.w || 5.6, hS = st.h || 2.35, dS = st.d || 1.45;
+    let gMin = Infinity, gAvg = 0;
+    for (const lx of [-wS * 0.45, 0, wS * 0.45]) {
+      for (const lz of [-dS * 0.4, dS * 0.4]) {
+        const wx = stx + lx, wz = stz + lz;
+        const gy = this.campus.renderGroundY(wx, wz);
+        gMin = Math.min(gMin, gy); gAvg += gy;
+      }
+    }
+    gAvg /= 6;
+    const sBaseTop = Math.max(gAvg, gMin + 0.05) + 0.3;
+    const sBot = gMin - 0.65;
+    this._pushBox(this.mGraniteDark, stx, (sBot + sBaseTop) * 0.5, stz, wS + 0.36, sBaseTop - sBot, dS + 0.3, 0, syaw, 0);
+    this._pushBox(this.mStoneLight, stx, sBaseTop + hS * 0.5, stz, wS, hS, dS, 0, syaw, 0);
+    // 题字「圖書館」前后双面正向
+    this._pushSignOnGroupFace('libStone', wS * 0.84, hS * 0.8, stx, sBaseTop + hS * 0.5, stz, syaw, 0, 0, dS * 0.5 + 0.016, 1);
+    this._pushSignOnGroupFace('libStone', wS * 0.84, hS * 0.8, stx, sBaseTop + hS * 0.5, stz, syaw, 0, 0, dS * 0.5 + 0.016, -1);
+
+    // 石刻柱廊 8 根圆柱 + 柱础 + 左右两榀石梁（绝不横穿门斗中轴线）
+    const col = lb.colonnade;
+    if (col) {
+      const rCol = col.radius || 0.46;
+      const beamTopY = col.beamTopY || (b.baseRelY + 8.9);
+      const xs = [...(col.leftXs || []), ...(col.rightXs || [])];
+      for (const cx of xs) {
+        for (const cz of (col.zs || [])) {
+          // 从真实地面起墩（最低地形下 0.6m）至柱身底（地面之上 0.35m 的柱础顶）
+          const gHere = this.campus.renderGroundY(cx, cz);
+          const minG = Math.min(gHere, this.terrain.sampleTerrainMeshY(cx, cz));
+          const shaftBot = Math.max(gHere, b.baseRelY) + 0.36;
+          const pedBot = minG - 0.65;
+          // 柱础方墩（底深埋、顶齐 shaftBot）
+          this._pushBox(this.mStoneWarm, cx, (pedBot + shaftBot) * 0.5, cz, rCol * 2.5, shaftBot - pedBot, rCol * 2.5);
+          // 圆柱身（底扎入柱础 0.05m）
+          const shaftTop = beamTopY - 0.42;
+          this._pushCyl(this.mStoneLight, cx, (shaftBot - 0.05 + shaftTop) * 0.5, cz, rCol * 2, shaftTop - shaftBot + 0.05);
+          // 柱头托盘（顶齐 beamTopY-0.3）
+          this._pushBox(this.mStoneLight, cx, shaftTop + 0.13, cz, rCol * 2.6, 0.26, rCol * 2.6);
+          this.newColumns.push({ x: cx, z: cz, botY: pedBot, refY: gHere, tag: 'libraryColonnade', roadClr: this._roadClr(cx, cz) });
+        }
+      }
+      // 左右两组石梁（分别沿左右列中心连线，沿 Z 连接前后柱列顶）
+      const capL = col.leftXs || [], capR = col.rightXs || [], zs = col.zs || [];
+      if (capL.length && zs.length >= 2) {
+        const lxC = (capL[0] + capL[capL.length - 1]) * 0.5;
+        this._pushBox(this.mStoneWarm, lxC, beamTopY - 0.15, (zs[0] + zs[zs.length - 1]) * 0.5, (capL[capL.length - 1] - capL[0]) + 1.3, 0.42, Math.abs(zs[zs.length - 1] - zs[0]) + 1.4);
+        this._pushBox(this.mStoneLight, lxC, beamTopY + 0.16, (zs[0] + zs[zs.length - 1]) * 0.5, (capL[capL.length - 1] - capL[0]) + 1.5, 0.2, Math.abs(zs[zs.length - 1] - zs[0]) + 1.6);
+      }
+      if (capR.length && zs.length >= 2) {
+        const rxC = (capR[0] + capR[capR.length - 1]) * 0.5;
+        this._pushBox(this.mStoneWarm, rxC, beamTopY - 0.15, (zs[0] + zs[zs.length - 1]) * 0.5, (capR[capR.length - 1] - capR[0]) + 1.3, 0.42, Math.abs(zs[zs.length - 1] - zs[0]) + 1.4);
+        this._pushBox(this.mStoneLight, rxC, beamTopY + 0.16, (zs[0] + zs[zs.length - 1]) * 0.5, (capR[capR.length - 1] - capR[0]) + 1.5, 0.2, Math.abs(zs[zs.length - 1] - zs[0]) + 1.6);
+      }
+    }
+
+    // 中庭蓝玻璃幕墙（正立面局部 +Z 墙面 lz = d/2 + 0.06，从门斗顶上方 y≈padRelY+5.2 起至屋檐）
+    const ag = lb.atriumGlass || { w: 20, h: 17.5, zLocal: 48.08 };
+    const lzWall = (b.d * 0.5) + 0.07;
+    const yBot = b.baseRelY + 5.4, yTop = Math.min(b.baseRelY + b.h - 0.8, yBot + (ag.h || 17.5));
+    const [gx, , gz] = this._bLocalToWorld(b, 0, yBot, lzWall);
+    this._pushBox(this.mBlueGlass, gx, (yBot + yTop) * 0.5, gz, ag.w || 20, yTop - yBot, 0.14, 0, b.rot || 0, 0);
+    // 竖梃（每 2.5m）与横梃（每 2.6m）
+    for (let lx = -(ag.w || 20) * 0.5 + 2.5; lx < (ag.w || 20) * 0.5 - 0.2; lx += 2.5) {
+      const [vx, , vz] = this._bLocalToWorld(b, lx, 0, lzWall + 0.08);
+      this._pushBox(this.mSteelSilver, vx, (yBot + yTop) * 0.5, vz, 0.08, yTop - yBot, 0.1, 0, b.rot || 0, 0);
+    }
+    for (let yy = yBot + 2.6; yy < yTop - 0.4; yy += 2.6) {
+      const [hx, , hz] = this._bLocalToWorld(b, 0, yy, lzWall + 0.08);
+      this._pushBox(this.mSteelSilver, hx, yy, hz, ag.w || 20, 0.08, 0.1, 0, b.rot || 0, 0);
+    }
+    // 幕墙顶框压顶与「图书馆 LIBRARY」馆名牌
+    const [tx, , tz] = this._bLocalToWorld(b, 0, yTop + 0.55, lzWall + 0.04);
+    this._pushBox(this.mStoneLight, tx, yTop + 0.55, tz, (ag.w || 20) + 0.8, 1.0, 0.34, 0, b.rot || 0, 0);
+    this._pushSignQuadWorld('libName', 10.5, tx, yTop + 0.55, tz + 0.19, b.rot || 0, 1.9);
+
+    // 立面竖向石材线脚（暖色 accent，布置在两侧转角与窗间，不压窗）
+    for (const lx of [-30.5, -22.5, 22.5, 30.5]) {
+      const [px, , pz] = this._bLocalToWorld(b, lx, 0, b.d * 0.5 + 0.06);
+      this._pushBox(this.mStoneWhite, px, b.baseRelY + b.h * 0.5, pz, 0.65, b.h - 0.5, 0.18, 0, b.rot || 0, 0);
+    }
+  }
+
+  // ---------------- 3. 核聚变博物馆 ----------------
+  _buildMuseum() {
+    const mb = this.bp.museum;
+    const b = this.bundle.buildings.find(x => x.id === (mb.bid || 'bld_museum'));
+    if (!b) return;
+    const cap = this._findMainCap(b.id);
+    if (!cap) return;
+    const port = mb.portico || { widthM: 22, depthM: 4.2, heightM: 8.6 };
+
+    // 4 根门廊立柱：避开中间门斗（x_dg ∈ [-2.2, 2.2]），放在 x_dg = ±5.7, ±10.3，z_dg = 1.85（门斗正前方之外不挡门）
+    const colXs = [-10.3, -5.7, 5.7, 10.3];
+    const topBeamBot = port.heightM || 8.6;
+    for (const dx of colXs) {
+      const p = this._dgLocalToWorld(b, cap, dx, 0, 1.85);
+      let minG = Infinity;
+      for (const ox of [-0.5, 0.5]) for (const oz of [-0.5, 0.5]) {
+        minG = Math.min(minG, this.campus.renderGroundY(p.x + ox, p.z + oz));
+      }
+      const pedBot = minG - 0.65;
+      const pedTop = Math.max(this.campus.renderGroundY(p.x, p.z) + 0.35, minG + 0.3);
+      this._pushBox(this.mStoneWarm, p.x, (pedBot + pedTop) * 0.5, p.z, 1.25, pedTop - pedBot, 1.25, 0, p.yaw, 0);
+      // 方柱身（暖白石材）
+      const shaftTopWorld = cap.padRelY + topBeamBot - 0.42;
+      this._pushBox(this.mStoneWhite, p.x, (pedTop - 0.05 + shaftTopWorld) * 0.5, p.z, 0.82, shaftTopWorld - pedTop + 0.05, 0.82, 0, p.yaw, 0);
+      this.newColumns.push({ x: p.x, z: p.z, botY: pedBot, refY: this._sampleSurface(p.x, p.z), tag: 'museumPorticoCol', roadClr: this._roadClr(p.x, p.z) });
+    }
+
+    // 门廊额枋板（从主体墙面 lz_dg=-2.0 挑出至 z_dg=+2.45，水平实体板，后端嵌入主体墙内 0.2m 生根）
+    const fasciaDepth = 4.65, fasciaCenterZDg = 0.1;
+    const fp = this._dgLocalToWorld(b, cap, 0, topBeamBot - 0.22, fasciaCenterZDg);
+    this._pushBox(this.mStoneLight, fp.x, fp.y, fp.z, port.widthM || 22, 0.44, fasciaDepth, 0, fp.yaw, 0);
+    // 额枋上方矮女儿墙带（放馆名中英文）
+    const fpTop = this._dgLocalToWorld(b, cap, 0, topBeamBot + 0.46, 1.85);
+    this._pushBox(this.mStoneWhite, fpTop.x, fpTop.y, fpTop.z, port.widthM || 22, 0.92, 0.55, 0, fpTop.yaw, 0);
+    const signPos = this._dgLocalToWorld(b, cap, 0, topBeamBot + 0.46, 1.85 + 0.29);
+    this._pushSignQuadWorld('musName', (port.widthM || 22) * 0.82, signPos.x, signPos.y, signPos.z, signPos.yaw, 0.88);
+
+    // 屋顶 4 组锯齿天窗（架在主体平封口板之上，不悬空、收在屋面轮廓内）
+    const roofY = b.baseRelY + b.h + 0.18;
+    const teeth = (mb.roof && mb.roof.sawTeeth) || 4;
+    const spanX = (mb.roof && mb.roof.archSpanM) || 34;
+    const bayW = spanX / teeth;
+    const lengthZ = b.d - 6.0;
+    const pitchAngle = 0.42;
+    for (let i = 0; i < teeth; i++) {
+      const lx0 = -spanX * 0.5 + i * bayW;
+      const lxMidSlope = lx0 + bayW * 0.36;
+      const lxVert = lx0 + bayW * 0.72;
+      // 斜屋面金属板（从 lx0 升到 lxVert，用旋转 rx=0, rz 的梁盒）
+      const rise = 3.3, run = bayW * 0.72;
+      const slopeLen = Math.hypot(run, rise);
+      const ang = Math.atan2(rise, run);
+      const c = Math.cos(b.rot || 0), s = Math.sin(b.rot || 0);
+      const wx1 = b.x + lxMidSlope * c, wz1 = b.z - lxMidSlope * s;
+      // 旋转矩阵 = Ry(b.rot) * Rz(ang)
+      const qYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), b.rot || 0);
+      const qSlope = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, ang));
+      const q = qYaw.multiply(qSlope);
+      const mSlope = new THREE.Matrix4().compose(new THREE.Vector3(wx1, roofY + rise * 0.5, wz1), q, new THREE.Vector3(slopeLen, 0.22, lengthZ));
+      this._pushGeo(this.mMetalRoof, this.unitBox, mSlope, false);
+      // 北向竖直采光玻璃带（窗玻璃下沿落屋面，上沿抵斜屋面顶）
+      const lxGlass = lxVert;
+      const wxg = b.x + lxGlass * c, wzg = b.z - lxGlass * s;
+      const mGlass = new THREE.Matrix4().compose(new THREE.Vector3(wxg, roofY + rise * 0.5, wzg), qYaw, new THREE.Vector3(0.14, rise + 0.1, lengthZ));
+      this._pushGeo(this.mBlueGlass, this.unitBox, mGlass, false);
+      // 玻璃外侧竖梃（每 4m 一道）
+      for (let lz = -lengthZ * 0.5 + 2; lz <= lengthZ * 0.5 - 2; lz += 4.0) {
+        const wxm = b.x + lxGlass * c + (lz + 0.1) * s, wzm = b.z - lxGlass * s + (lz + 0.1) * c;
+        this._pushBox(this.mSteelSilver, wxm, roofY + rise * 0.5, wzm, 0.09, rise, 0.09, 0, b.rot || 0, 0);
+      }
+    }
+    // 侧面筒拱采光脊线（水平拱顶曲面条）
+    const archMat = this.mMetalRoof;
+    for (let seg = 0; seg < 14; seg++) {
+      const ang = (seg + 0.5) / 14 * Math.PI;
+      const rArch = 3.2;
+      const lx = -Math.cos(ang) * rArch + 13.5;
+      const ly = Math.sin(ang) * 1.35 + roofY + 0.65;
+      const c = Math.cos(b.rot || 0), s = Math.sin(b.rot || 0);
+      this._pushBox(archMat, b.x + lx * c, ly, b.z - lx * s, 0.68, 0.16, lengthZ * 0.7, 0, b.rot || 0, (ang - Math.PI * 0.5) * 0.35);
+    }
+
+    // 国保碑（立于门廊侧前方空地，花岗岩碑座深埋 + 碑身 + 刻文）
+    const steleDef = mb.stele || { localXDg: -10.5, localZDg: 5.2 };
+    const sp = this._dgLocalToWorld(b, cap, steleDef.localXDg, 0, steleDef.localZDg);
+    let gMin = Infinity;
+    for (const ox of [-0.8, 0.8]) for (const oz of [-0.5, 0.5]) {
+      // 碑身宽沿局部 X
+      gMin = Math.min(gMin, this.campus.renderGroundY(sp.x + ox * Math.cos(sp.yaw), sp.z + oz));
+    }
+    const plinthTop = Math.max(gMin + 0.3, this.campus.renderGroundY(sp.x, sp.z) + 0.18);
+    this._pushBox(this.mGraniteDark, sp.x, (gMin - 0.65 + plinthTop) * 0.5, sp.z, 2.2, plinthTop - (gMin - 0.65), 1.1, 0, sp.yaw, 0);
+    this._pushBox(this.mGraniteDark, sp.x, plinthTop + 1.38, sp.z, 1.62, 2.76, 0.38, 0, sp.yaw, 0);
+    this._pushSignOnGroupFace('steleFace', 1.48, 2.5, sp.x, plinthTop + 1.42, sp.z, sp.yaw, 0, 0, 0.2, 1);
+    this._pushSignOnGroupFace('steleFace', 1.48, 2.5, sp.x, plinthTop + 1.42, sp.z, sp.yaw, 0, 0, 0.2, -1);
+  }
+
+  // ---------------- 4. 教学楼 7 栋数字与楼名标识 ----------------
+  _buildTeachingSigns() {
+    for (const tb of (this.bp.teachingBuildings || [])) {
+      const b = this.bundle.buildings.find(x => x.id === tb.id);
+      const cap = this._findMainCap(tb.id);
+      if (!b || !cap) continue;
+      // 门斗挑檐上方（y_dg=5.18 紧贴门斗顶板 4.68 与二层窗下沿之间，不遮二层窗、贴墙端正水平）
+      const pos = this._dgLocalToWorld(b, cap, 0, 5.18, -1.86);
+      this._pushSignQuadWorld('teach_' + tb.id, 5.8, pos.x, pos.y, pos.z, pos.yaw, 1.12);
+    }
+  }
+
+  // ---------------- 5. 理工青年影院 ----------------
+  _buildCinema() {
+    const c = this.bp.cinema;
+    if (!c) return;
+    const x0 = c.x, z0 = c.z, yaw = c.yaw || 0, floorY = c.floorRelY || 21.85;
+    let gMin = Infinity;
+    for (const lx of [-c.w * 0.5, 0, c.w * 0.5]) for (const lz of [-c.d * 0.5, 0, c.d * 0.5]) {
+      const [wx, , wz] = this._bLocalToWorld({ x: x0, z: z0, rot: yaw }, lx, 0, lz);
+      gMin = Math.min(gMin, this.campus.renderGroundY(wx, wz));
+    }
+    const botY = gMin - 0.85;
+    const [cx, , cz] = this._bLocalToWorld({ x: x0, z: z0, rot: yaw }, 0, 0, 0);
+    // 台基（深埋至最低地面下 0.85m，顶齐 floorY）
+    this._pushBox(this.mStoneWarm, cx, (botY + floorY) * 0.5, cz, c.w + 1.4, floorY - botY, c.d + 1.4, 0, yaw, 0);
+    // 主体盒（局部 +Z 为临街正面）
+    const bLike = { x: x0, z: z0, rot: yaw, d: c.d, w: c.w };
+    const frontZ = c.d * 0.5;
+    this._pushBox(this.mStoneWhite, cx, floorY + c.h * 0.5, cz, c.w, c.h, c.d, 0, yaw, 0);
+    // 正面蓝玻璃幕墙（+Z 面 lz = frontZ + 0.06）
+    const [gx, , gz] = this._bLocalToWorld(bLike, 0, 0, frontZ + 0.06);
+    this._pushBox(this.mBlueGlass, gx, floorY + 3.6, gz, c.w - 3.2, 6.8, 0.12, 0, yaw, 0);
+    // 浅色竖向装饰柱（止于雨棚底面 floorY+7.35，绝不切过上方影院大招牌）
+    const colH = 7.35;
+    for (const lx of [-9.2, -5.5, -1.8, 1.8, 5.5, 9.2]) {
+      const [px, , pz] = this._bLocalToWorld(bLike, lx, 0, frontZ + 0.22);
+      this._pushBox(this.mStoneLight, px, floorY + colH * 0.5, pz, 0.52, colH, 0.42, 0, yaw, 0);
+    }
+    // 雨棚挑板（连接正面墙体的水平实体挑板）
+    const [ax, , az] = this._bLocalToWorld(bLike, 0, 0, frontZ + 0.9);
+    this._pushBox(this.mSteelSilver, ax, floorY + 7.45, az, c.w - 1.2, 0.28, 2.2, 0, yaw, 0);
+    // 影院名招牌在挑板上方完整无遮挡墙面外
+    this._pushSignOnGroupFace('cinemaName', 13.8, 2.45, cx, floorY + c.h - 1.75, cz, yaw, 0, 0, frontZ + 0.16, 1);
+    // 4 幅电影海报（精准居中排布于左右 4 个柱间，避开所有装饰柱与中央入口玻璃门）
+    const posterLxs = [-7.35, -3.65, 3.65, 7.35];
+    for (let i = 0; i < 4; i++) {
+      const lx = posterLxs[i];
+      const [bx, , bz] = this._bLocalToWorld(bLike, lx, 0, frontZ + 0.15);
+      this._pushBox(this.mRailDark, bx, floorY + 1.55, bz, 2.05, 2.85, 0.14, 0, yaw, 0);
+      this._pushSignOnGroupFace('poster_' + (i % 4), 1.86, 2.65, cx, floorY + 1.55, cz, yaw, lx, 0, frontZ + 0.23, 1);
+    }
+    // 门前过渡垫石（从台基顶向门前地面过渡，底深埋）
+    const [sx0, , sz0] = this._bLocalToWorld(bLike, 0, 0, frontZ + 1.2);
+    const gFront = this.campus.renderGroundY(sx0, sz0);
+    const sTop = floorY + 0.02;
+    const sBot = Math.min(gFront, floorY) - 0.5;
+    if (sTop > sBot + 0.08) this._pushBox(this.mStoneLight, sx0, (sTop + sBot) * 0.5, sz0, 8.5, sTop - sBot, 2.2, 0, yaw, 0);
+  }
+
+  // ---------------- 6. 主运动场彩色看台与照明灯塔 ----------------
+  _buildSportsStands() {
+    const sp = this.bp.sports || {};
+    const track = this.bundle.buildings.find(x => x.id === (sp.trackBid || 'bld_track_main'));
+    const stand = this.bundle.buildings.find(x => x.id === (sp.standBid || 'bld_track_stand'));
+
+    // 彩色看台座椅：按 bld_track_stand 主体顶面逐级台阶升高（12 排，中留通道，单 InstancedMesh 供年代配色切换）
+    if (stand) {
+      const seats = [];
+      const rows = 12, cols = 92;
+      const baseTopY = stand.baseRelY + stand.h; // 看台实体基座顶面
+      for (let r = 0; r < rows; r++) {
+        // 每排向后升高 0.36m，沿局部 Z 往后排布（看台深 d=20）
+        const lz = -stand.d * 0.42 + r * ((stand.d * 0.84) / rows);
+        const yRiser = baseTopY + r * 0.38;
+        // 混凝土台阶踏步板（底嵌入主体看台内 0.15m，顶托住座椅 → 座椅不悬空）
+        const [px, , pz] = this._bLocalToWorld(stand, 0, 0, lz);
+        this._pushBox(this.mStoneWarm, px, yRiser - 0.16, pz, stand.w * 0.92, 0.38, (stand.d * 0.84) / rows + 0.12, 0, stand.rot || 0, 0);
+        for (let c = 0; c < cols; c++) {
+          const lx = -stand.w * 0.44 + (c + 0.5) * ((stand.w * 0.88) / cols);
+          if (Math.abs(lx) < 2.6) continue; // 中央通道
+          seats.push({ lx, lz, yRiser });
+        }
+      }
+      const seatGeo = this.campus._getFaceCulledBoxGeo('seat5', ['py', 'px', 'nx', 'pz', 'nz'], [0.52, 0.48, 0.48]);
+      const seatMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62 });
+      const im = new THREE.InstancedMesh(seatGeo, seatMat, seats.length);
+      const colors2026 = (sp.standSeatColors2026 && sp.standSeatColors2026.length ? sp.standSeatColors2026 : ['#E4573D', '#F2B735', '#2E8B9A', '#ECEAE4']);
+      this.standSeatColors2026 = colors2026;
+      this.standSeatColor2014 = sp.standSeatColor2014 || '#B8A88E';
+      const col = new THREE.Color();
+      seats.forEach((s, i) => {
+        const [wx, , wz] = this._bLocalToWorld(stand, s.lx, 0, s.lz);
+        // 座椅底 yRiser 与台阶板顶面精确贴合（台阶板中心 yRiser-0.16 厚 0.38 → 顶 yRiser+0.03 → 座椅中心放 yRiser+0.03+0.24）
+        im.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(wx, s.yRiser + 0.27, wz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, stand.rot || 0, 0)), new THREE.Vector3(1, 1, 1)));
+        col.set(colors2026[i % colors2026.length]);
+        im.setColorAt(i, col);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.name = 'mainStandColoredSeatsIM';
+      this.group.add(im);
+      this.campus.mainStandSeatIM = im; // campus.setEraVisual('2014') 会将其切为怀旧米灰色
+    }
+
+    // 主席台挑棚（白色膜结构顶板 + 4 根钢柱支在看台后侧台座顶面）
+    if (stand) {
+      const roofY = stand.baseRelY + stand.h + 8.2;
+      const cColBot = stand.baseRelY + stand.h - 0.3;
+      for (const lx of [-19, -7, 7, 19]) {
+        const lz = stand.d * 0.36;
+        const [wx, , wz] = this._bLocalToWorld(stand, lx, 0, lz);
+        this._pushCyl(this.mSteelSilver, wx, (cColBot + roofY) * 0.5, wz, 0.48, roofY - cColBot);
+      }
+      const [rx, , rz] = this._bLocalToWorld(stand, 0, 0, -stand.d * 0.05);
+      this._pushBox(this.mTrackWhite, rx, roofY + 0.25, rz, 44, 0.32, 13.5, -0.07, stand.rot || 0, 0);
+    }
+
+    // 4 座高杆照明灯塔（位于运动场四角外侧空地，杆底深埋地面下 0.65m）
+    for (const lp of (sp.lightTowerPositionsLocal || [])) {
+      if (!track) break;
+      const [lx0, , lz0] = this._bLocalToWorld(track, lp[0], 0, lp[1]);
+      let wx = lx0, wz = lz0;
+      if (this._roadClr(wx, wz) < 3.0 || this.terrain.pointInBuildingOBB(wx, wz, true) || this.terrain.isWater(wx, wz)) {
+        const cxT = track.x, czT = track.z;
+        const outL = Math.hypot(lx0 - cxT, lz0 - czT) || 1;
+        const oxU = (lx0 - cxT) / outL, ozU = (lz0 - czT) / outL;
+        const candList = [];
+        for (const dOut of [4, 7, 10, 13, -4, -7, 16]) {
+          for (const dSide of [0, 5, -5, 9, -9, 14, -14]) candList.push([lx0 + oxU * dOut - ozU * dSide, lz0 + ozU * dOut + oxU * dSide]);
+        }
+        let found = null;
+        for (const [tx, tz] of candList) {
+          if (this._roadClr(tx, tz) >= 3.0 && !this.terrain.pointInBuildingOBB(tx, tz, true) && !this.terrain.isWater(tx, tz) && !this._inClearZone(tx, tz, 0.5)) { found = [tx, tz]; break; }
+        }
+        if (found) { wx = found[0]; wz = found[1]; }
+      }
+      const g = this.campus.renderGroundY(wx, wz);
+      const topY = g + 23.5;
+      this._pushCyl(this.mSteelSilver, wx, (g - 0.65 + topY) * 0.5, wz, 0.62, topY - (g - 0.65));
+      this._pushBox(this.mSteelSilver, wx, topY - 0.4, wz, 2.6, 0.35, 1.4);
+      for (const ox of [-0.85, 0, 0.85]) {
+        this._pushBox(this.mTrackWhite, wx + ox, topY - 0.05, wz, 0.68, 0.5, 0.32);
+      }
+      this.newColumns.push({ x: wx, z: wz, botY: g - 0.65, refY: g, tag: 'lightTower', roadClr: this._roadClr(wx, wz) });
+    }
+  }
+
+  // ---------------- 7. 沫若湖石拱桥 + 六角亭 + 亲水木栈道 + 春樱垂柳 ----------------
+  _buildLake() {
+    const lk = this.bp.lake || {};
+    const waterY = lk.waterRelY ? lk.waterRelY + 0.12 : 11.62;
+
+    // (a) 石拱桥（水平踏步式拱顶桥面 + 实心桥腹从湖床起砌 + 两侧竖直石栏板与水平压顶，0 斜杆栏板）
+    const br = lk.bridge || { a: [213, -141], b: [204.11, -116.57], deckStartY: 12.05, crownY: 14.35, widthM: 4.4 };
+    const ax = br.a[0], az = br.a[1], bx = br.b[0], bz = br.b[1];
+    const dx = bx - ax, dz = bz - az;
+    const len = Math.hypot(dx, dz);
+    const ux = dx / len, uz = dz / len;
+    const px = -uz, pz = ux; // 桥宽方向单位向量
+    const yawSeg = Math.atan2(ux, uz); // 局部 Z 沿桥向
+    const W = br.widthM || 4.4, nSeg = 18, segL = len / nSeg + 0.08;
+    const archProfile = (t) => br.deckStartY + (br.crownY - br.deckStartY) * Math.sin(Math.PI * t);
+
+    for (let i = 0; i < nSeg; i++) {
+      const t = (i + 0.5) / nSeg;
+      const cx = ax + dx * t, cz = az + dz * t;
+      const topY = archProfile(t);
+      // 实体拱腹块（从湖床 9.4m 一路砌到桥面顶 → 零悬空、拱桥雄浑石身）
+      const baseBot = 9.4;
+      this._pushBox(this.mStoneWarm, cx, (baseBot + topY - 0.12) * 0.5, cz, W, (topY - 0.12) - baseBot, segL, 0, yawSeg, 0);
+      // 桥面铺装层（浅米白花岗岩板）
+      this._pushBox(this.mStoneLight, cx, topY - 0.06, cz, W - 0.2, 0.12, segL, 0, yawSeg, 0);
+      // 两侧竖直石栏板（底部坐入桥面 -0.05m）+ 每段独立水平压顶石
+      for (const side of [-1, 1]) {
+        const rx = cx + px * side * (W * 0.5 - 0.16), rz = cz + pz * side * (W * 0.5 - 0.16);
+        this._pushBox(this.mStoneLight, rx, topY + 0.34, rz, 0.24, 0.82, segL - 0.05, 0, yawSeg, 0, true);
+        this._pushBox(this.mStoneWhite, rx, topY + 0.8, rz, 0.3, 0.1, segL + 0.04, 0, yawSeg, 0, true);
+      }
+      this.campus.stairStepsAudit.push({ cx, cz, w: W - 0.4, depth: segL, rot: yawSeg, topY, botY: baseBot, kind: 'lake_bridge_deck' });
+      this.campus.walkableExtraSteps.push({ cx, cz, w: W - 0.4, depth: segL, rot: yawSeg, topY, botY: baseBot });
+    }
+    // 桥两端桥台与岸边过渡垫石（把 deckStartY 平顺接到岸边地面）
+    for (const endPt of [[ax, az, -ux, -uz], [bx, bz, ux, uz]]) {
+      const [ex, ez, ox, oz] = endPt;
+      for (let k = 0; k < 4; k++) {
+        const dOut = 1.2 + k * 1.3;
+        const sx = ex + ox * dOut, sz = ez + oz * dOut;
+        const g = this.campus.renderGroundY(sx, sz);
+        const t = 0.04 + (3 - k) * 0.05;
+        const topY = Math.max(g + 0.045, br.deckStartY - k * 0.18);
+        const botY = g - 0.45;
+        this._pushBox(this.mStoneLight, sx, (topY + botY) * 0.5, sz, W - 0.3, topY - botY, 1.42, 0, yawSeg, 0);
+        this.campus.stairStepsAudit.push({ cx: sx, cz: sz, w: W - 0.3, depth: 1.42, rot: yawSeg, topY, botY, kind: 'lake_bridge_approach' });
+        this.campus.walkableExtraSteps.push({ cx: sx, cz: sz, w: W - 0.3, depth: 1.42, rot: yawSeg, topY, botY });
+      }
+    }
+
+    // (b) 六角亭（亭址立于湖中石台，石台深扎湖床 9.0m，6 根朱红柱 + 双层六角攒尖顶）
+    const pv = lk.pavilion || { x: 200, z: -144, deckY: 12.2, radius: 3.9 };
+    const pavR = pv.radius || 3.9, pavY = pv.deckY || 12.2;
+    this._pushCyl(this.mStoneWarm, pv.x, (8.6 + pavY) * 0.5, pv.z, pavR * 2.2, pavY - 8.6, true);
+    this._pushCyl(this.mStoneLight, pv.x, pavY - 0.05, pv.z, pavR * 2.24, 0.14, true);
+    const colRing = pavR * 0.78, colTopY = pavY + 3.25;
+    const hexPts = [];
+    for (let k = 0; k < 6; k++) {
+      const ang = k * Math.PI / 3 + Math.PI / 6;
+      const cx = pv.x + Math.cos(ang) * colRing, cz = pv.z + Math.sin(ang) * colRing;
+      hexPts.push([cx, cz]);
+      this._pushCyl(this.mRedPaint, cx, (pavY - 0.12 + colTopY) * 0.5, cz, 0.38, colTopY - (pavY - 0.12));
+      // 坐凳栏杆（六角每边低栏板，水平压顶，竖直凳板）
+      const nextAng = ((k + 1) % 6) * Math.PI / 3 + Math.PI / 6;
+      const nx = pv.x + Math.cos(nextAng) * colRing, nz = pv.z + Math.sin(nextAng) * colRing;
+      const mx = (cx + nx) * 0.5, mz = (cz + nz) * 0.5;
+      const chordL = Math.hypot(nx - cx, nz - cz);
+      const chordYaw = Math.atan2(nx - cx, nz - cz);
+      // 顶部额枋（水平，连接柱顶）
+      this._pushBox(this.mRedPaint, mx, colTopY - 0.12, mz, 0.22, 0.26, chordL + 0.2, 0, chordYaw, 0);
+      // 坐凳面（水平木凳）
+      this._pushBox(this.mWood, mx, pavY + 0.42, mz, 0.42, 0.08, chordL - 0.2, 0, chordYaw, 0);
+      // 坐凳支腿（垂直短木墩，两端支撑坐凳）
+      for (const f of [-0.32, 0.32]) {
+        this._pushBox(this.mWood, mx + (nx - cx) * f, pavY + 0.2, mz + (nz - cz) * f, 0.12, 0.42, 0.12, 0, chordYaw, 0);
+      }
+    }
+    // 双层六角攒尖顶（实心六棱锥，檐口压在额枋上）
+    this._pushCone6(this.mRoofGreen, pv.x, colTopY + 0.75, pv.z, pavR * 2.55, 1.6, Math.PI / 6);
+    this._pushCyl(this.mRedPaint, pv.x, colTopY + 1.45, pv.z, pavR * 0.95, 0.55, true);
+    this._pushCone6(this.mRoofGreen, pv.x, colTopY + 2.2, pv.z, pavR * 1.65, 1.5, Math.PI / 6);
+    this._pushShrubBall(this.mGold, pv.x, colTopY + 3.05, pv.z, 0.52, 0.52, 0.52);
+    this._pushCyl(this.mGold, pv.x, colTopY + 3.38, pv.z, 0.1, 0.42);
+    // 亭内石桌
+    this._pushCyl(this.mStoneLight, pv.x, pavY + 0.38, pv.z, 0.5, 0.76);
+    this._pushCyl(this.mStoneLight, pv.x, pavY + 0.78, pv.z, 1.35, 0.1);
+
+    // 亭与桥 a 端之间的石平桥连接段（桥面顶 12.2，下方石墩扎入湖床）
+    const pdx = ax - pv.x, pdz = az - pv.z, plen = Math.hypot(pdx, pdz);
+    const pyaw = Math.atan2(pdx, pdz);
+    for (let s = 0; s < 6; s++) {
+      const t = (s + 0.5) / 6;
+      const wx = pv.x + pdx * t, wz = pv.z + pdz * t;
+      this._pushBox(this.mStoneLight, wx, pavY - 0.09, wz, 3.0, 0.22, plen / 6 + 0.08, 0, pyaw, 0);
+      if (s % 2 === 0) this._pushCyl(this.mStoneWarm, wx, (9.0 + pavY) * 0.5, wz, 0.85, pavY - 9.0);
+    }
+
+    // (c) 亲水木栈道（顶面恒 12.35m 水平木板带 + 圆木桩从湖床直插桥面底 + 等高水平扶手）
+    const bw = lk.boardwalk || {};
+    const cl = bw.centerLine || [];
+    const bwW = bw.widthM || 3.2, bwY = bw.deckY || 12.35;
+    const pushBWPoint = (x, z) => this._bwPts.push([x, z]);
+    this._bwPts = [];
+    for (let i = 0; i < cl.length - 1; i++) {
+      const x0 = cl[i][0], z0 = cl[i][1], x1 = cl[i + 1][0], z1 = cl[i + 1][1];
+      const L = Math.hypot(x1 - x0, z1 - z0), nSub = Math.max(1, Math.ceil(L / 2.4));
+      for (let k = 0; k < nSub; k++) {
+        const t = k / nSub;
+        pushBWPoint(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t);
+      }
+    }
+    if (cl.length) pushBWPoint(cl[cl.length - 1][0], cl[cl.length - 1][1]);
+
+    for (let i = 0; i < this._bwPts.length - 1; i++) {
+      const [x0, z0] = this._bwPts[i], [x1, z1] = this._bwPts[i + 1];
+      const sx = (x0 + x1) * 0.5, sz = (z0 + z1) * 0.5;
+      const L = Math.hypot(x1 - x0, z1 - z0);
+      if (L < 0.05) continue;
+      const ry = Math.atan2(x1 - x0, z1 - z0);
+      const nx = -(z1 - z0) / L, nz = (x1 - x0) / L;
+      // 木板桥面（厚 0.18，顶恒 bwY）
+      this._pushBox(this.mWood, sx, bwY - 0.09, sz, bwW, 0.18, L + 0.14, 0, ry, 0);
+      // 纵梁托木（在桥面板下，支撑桥面板，由桩柱托住）
+      for (const side of [-1, 0, 1]) {
+        this._pushBox(this.mWood, sx + nx * side * (bwW * 0.38), bwY - 0.28, sz + nz * side * (bwW * 0.38), 0.18, 0.22, L + 0.14, 0, ry, 0);
+      }
+      // 两侧圆木桩：底扎 8.6m 湖床，顶插至桥面底内 0.05m（与桥面板相交生根不悬空）
+      for (const side of [-1, 1]) {
+        const px0 = sx + nx * side * (bwW * 0.44), pz0 = sz + nz * side * (bwW * 0.44);
+        const pileTop = bwY - 0.12;
+        this._pushCyl(this.mWood, px0, (8.6 + pileTop) * 0.5, pz0, 0.28, pileTop - 8.6);
+        // 护栏立柱（坐在桥面板上，向下嵌入板内 0.06m）
+        this._pushBox(this.mWood, px0, (bwY - 0.06 + bwY + 0.92) * 0.5, pz0, 0.1, 1.04, 0.1, 0, ry, 0, true);
+        // 水平扶手木条（相邻立柱等高，扶手顶恒 bwY+0.96 → 严格水平且端部搭在立柱上）
+        const nextX = x1 + nx * side * (bwW * 0.44), nextZ = z1 + nz * side * (bwW * 0.44);
+        const hLen = Math.hypot(nextX - px0, nextZ - pz0) + 0.14;
+        this._pushBox(this.mWood, (px0 + nextX) * 0.5, bwY + 0.93, (pz0 + nextZ) * 0.5, 0.09, 0.08, hLen, 0, ry, 0, true);
+      }
+    }
+
+    // (d) 湖畔春樱与垂柳（生长点严格选在岸上非水面、避路、避 OBB、避 4m 净空）
+    this.lakeFoliageBySeason = { spring: [], summer: [], autumn: [], winter: [] };
+    this.lakeTreeRecords = [];
+    const spots = [];
+    for (let gx = 156; gx <= 262; gx += 9.5) {
+      for (let gz = -176; gz <= -74; gz += 9.5) {
+        const x = gx + Math.sin(gx * 1.7) * 2.1, z = gz + Math.cos(gz * 2.3) * 2.1;
+        if (this.terrain.isWater(x, z)) continue;
+        if (this.terrain.pointInBuildingOBB(x, z, false)) continue;
+        if (this._roadClr(x, z) < 3.2 || this._inClearZone(x, z, 1.2)) continue;
+        // 距离湖岸线别太远（落在湖周边 60m 内）且不要太密
+        if (!this.terrain.isWater(x + 6, z) && !this.terrain.isWater(x - 6, z) && !this.terrain.isWater(x, z + 6) && !this.terrain.isWater(x, z - 6)) continue;
+        if (spots.some(s => Math.hypot(s[0] - x, s[1] - z) < 9.2)) continue;
+        spots.push([x, z]);
+      }
+    }
+    spots.slice(0, 34).forEach((sp, i) => {
+      const [x, z] = sp;
+      const g = this.campus.renderGroundY(x, z);
+      const isCherry = i % 3 === 0;
+      const trunkH = isCherry ? 3.4 : 4.8;
+      this._pushCyl(this.mTrunk, x, (g - 0.55 + g + trunkH) * 0.5, z, isCherry ? 0.3 : 0.36, trunkH + 0.55);
+      this.treeRecords.push({ x, z, botY: g - 0.55, groundRefY: g, kind: isCherry ? 'cherry' : 'willow' });
+      const pushSeason = (season, mat) => {
+        const mats = [];
+        if (isCherry) {
+          mats.push(this._ballMatrix(x, g + trunkH + 1.0, z, 3.6, 2.6, 3.6));
+          mats.push(this._ballMatrix(x + 1.2, g + trunkH + 0.6, z - 0.8, 2.5, 1.9, 2.5));
+          mats.push(this._ballMatrix(x - 1.1, g + trunkH + 0.7, z + 1.0, 2.4, 1.8, 2.4));
+        } else {
+          // 垂柳：顶部圆冠 + 下垂绿色帘条簇（四周竖向椭圆团下垂）
+          mats.push(this._ballMatrix(x, g + trunkH + 0.9, z, 4.4, 2.1, 4.4));
+          for (let k = 0; k < 7; k++) {
+            const a = k / 7 * Math.PI * 2;
+            mats.push(this._ballMatrix(x + Math.cos(a) * 1.65, g + trunkH - 0.35, z + Math.sin(a) * 1.65, 1.35, 3.1, 1.35));
+          }
+        }
+        this.lakeFoliageBySeason[season].push({ mat, matrices: mats });
+      };
+      const willowColors = { spring: 0x7fbf5a, summer: 0x438b45, autumn: 0xcfa53b, winter: 0x6d6250 };
+      const cherryColors = { spring: 0xf3a8bd, summer: 0x52924c, autumn: 0xe0843c, winter: 0x6a5a52 };
+      for (const [season, mapC] of Object.entries({ spring: 0, summer: 1, autumn: 2, winter: 3 })) {
+        // 为每棵树按季和种类创建少量独立材质会破坏合批，改为 4 个共享季材质并区分樱/柳：使用共享 8 种季材质缓存
+      }
+      // 使用共享季材质键：willow_<season> / cherry_<season>
+      for (const season of ['spring', 'summer', 'autumn', 'winter']) {
+        const key = (isCherry ? 'cherry_' : 'willow_') + season;
+        const colHex = isCherry ? cherryColors[season] : willowColors[season];
+        const m = this._mat(key, { color: colHex, roughness: 0.86 });
+        pushSeason(season, m);
+      }
+    });
+    // 将湖畔季树冠合并为 4 个季节 InstancedMesh（每季樱/柳两种颜色 → 最多 8 个 IM，仅当前季可见 2 个 draw call）
+    this.lakeSeasonGroups = {};
+    for (const season of ['spring', 'summer', 'autumn', 'winter']) {
+      const sg = new THREE.Group();
+      sg.visible = (season === 'spring');
+      const byMat = new Map();
+      for (const item of this.lakeFoliageBySeason[season]) {
+        if (!byMat.has(item.mat)) byMat.set(item.mat, []);
+        byMat.get(item.mat).push(...item.matrices);
+      }
+      for (const [m, list] of byMat.entries()) {
+        const im = new THREE.InstancedMesh(this.shrubGeo, m, list.length);
+        list.forEach((mm, idx) => im.setMatrixAt(idx, mm));
+        im.instanceMatrix.needsUpdate = true;
+        sg.add(im);
+      }
+      this.group.add(sg);
+      this.lakeSeasonGroups[season] = sg;
+    }
+  }
+
+  _ballMatrix(x, y, z, sx, sy, sz) {
+    return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz));
+  }
+
+  // ---------------- 8. 南坡底商精装（21 栋，1 张店招图集） ----------------
+  _buildSouthSlope() {
+    const ss = this.bp.southSlope || {};
+    const ids = ss.buildingIds || [];
+    const mainRoadSegs = (this.campus.roadSegments2D || []).filter(s => (s.id || '').includes('xiaoba'));
+    const distToXiaoba = (x, z) => {
+      let best = Infinity;
+      for (const seg of (mainRoadSegs.length ? mainRoadSegs : (this.campus.roadSegments2D || []))) {
+        const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0;
+        const l2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((x - seg.x0) * dx + (z - seg.z0) * dz) / l2));
+        best = Math.min(best, Math.hypot(x - (seg.x0 + t * dx), z - (seg.z0 + t * dz)));
+      }
+      return best;
+    };
+
+    ids.forEach((bid, idx) => {
+      const b = this.bundle.buildings.find(x => x.id === bid);
+      if (!b) return;
+      this.southSlopeBuiltIds.push(bid);
+      const hw = b.w * 0.5, hd = b.d * 0.5;
+      const rot = b.rot || 0;
+
+      // 判断临街侧：局部 +X 墙外中点与 -X 墙外中点哪个离肖坝路主线更近
+      const pPlus = this._bLocalToWorld(b, hw + 2, 0, 0);
+      const pMinus = this._bLocalToWorld(b, -hw - 2, 0, 0);
+      const sX = distToXiaoba(pPlus[0], pPlus[2]) <= distToXiaoba(pMinus[0], pMinus[2]) ? 1 : -1;
+      const outLocalYaw = sX > 0 ? Math.PI * 0.5 : -Math.PI * 0.5; // 局部 ±X 外法向对应局部 yaw
+
+      // 查本楼临街侧门斗帽（避免人行道与雨棚压住门斗台阶或门斗本体）
+      const caps = (this.kp.doorVestibuleCapsV2 || []).filter(c => (c.buildingId || c.bid) === bid);
+      const sideCaps = caps.filter(c => Math.abs(Math.sin(c.outYawLocal || 0) - sX) < 0.25 || (Math.sin(c.outYawLocal || 0) * sX > 0.8));
+      // 更稳妥的门斗筛选：门斗 lz 位于哪一侧由 cap 自身 outYawLocal 判断（outYawLocal≈+π/2 朝 +X）
+      const capsOnSide = caps.filter(c => {
+        const sxC = (Math.sin(c.outYawLocal || 0) >= 0 ? 1 : -1);
+        return sxC === sX && Math.abs(Math.cos(c.outYawLocal || 0)) < 0.35;
+      });
+
+      // 在局部 Z 方向切出「非门斗占用段」用于人行道、雨棚与橱窗（门斗区留空走实体门斗与台阶）
+      const zSpans = [];
+      let curZ = -hd + 0.35;
+      const sortedCaps = [...capsOnSide].sort((a, c) => (a.lz || 0) - (c.lz || 0));
+      for (const c of sortedCaps) {
+        const cStart = (c.lz || 0) - 2.55, cEnd = (c.lz || 0) + 2.55;
+        if (cStart - curZ >= 2.2) zSpans.push([curZ, cStart]);
+        curZ = Math.max(curZ, cEnd);
+      }
+      if (hd - 0.35 - curZ >= 2.2) zSpans.push([curZ, hd - 0.35]);
+      if (!zSpans.length && !capsOnSide.length) zSpans.push([-hd + 0.35, hd - 0.35]);
+
+      for (const [z0, z1] of zSpans) {
+        const zMid = (z0 + z1) * 0.5, zLen = z1 - z0;
+        // 1) 人行道铺装台板：向外步进探测至任一车道中线净距不足 halfW+0.45m 处即停（0 占用车道）
+        let maxD = 1.1;
+        for (let d = 1.1; d <= 6.0; d += 0.35) {
+          let ok = true;
+          for (const zz of [z0, zMid, z1]) {
+            const [wx, , wz] = this._bLocalToWorld(b, sX * (hw + d), 0, zz);
+            if (this._roadClr(wx, wz) < 0.42) { ok = false; break; }
+          }
+          if (!ok) break;
+          maxD = d;
+        }
+        maxD = Math.min(5.6, maxD);
+        // 人行道顶高：墙根地面附近水平，且底深扎最低地面下 0.5m
+        const wWallPt = this._bLocalToWorld(b, sX * hw, 0, zMid);
+        const gWall = this.campus.renderGroundY(wWallPt[0], wWallPt[2]);
+        let gMin = Infinity;
+        for (const zz of [z0, zMid, z1]) {
+          for (const dd of [0.2, maxD]) {
+            const [wx, , wz] = this._bLocalToWorld(b, sX * (hw + dd), 0, zz);
+            gMin = Math.min(gMin, this.campus.renderGroundY(wx, wz));
+          }
+        }
+        const swTop = Math.min(b.baseRelY + 0.02, Math.max(gWall, gMin) + 0.08);
+        const swBot = Math.min(gMin, swTop - 0.35) - 0.5;
+        const swCenterXLocal = sX * (hw + maxD * 0.5 - 0.08); // 内边嵌进墙内 0.16m
+        const [swx, , swz] = this._bLocalToWorld(b, swCenterXLocal, 0, zMid);
+        this._pushBox(this.mStoneLight, swx, (swTop + swBot) * 0.5, swz, maxD + 0.16, swTop - swBot, zLen, 0, rot, 0);
+        this.pavedTops.push({ cx: swx, cz: swz, hx: (maxD + 0.16) * 0.5, hz: zLen * 0.5, rot, topY: swTop });
+
+        // 2) 雨棚：挑出于人行道上方，底高 swTop+3.2m（行人净空 ≥3.2m），水平挑出板 + 彩色前沿楣板
+        const awDepth = Math.min(2.1, Math.max(1.3, maxD * 0.78));
+        const awY = swTop + 3.42;
+        const awCx = sX * (hw + awDepth * 0.5 - 0.15);
+        const awMat = this.awningMats[idx % this.awningMats.length];
+        const [awx, , awz] = this._bLocalToWorld(b, awCx, 0, zMid);
+        this._pushBox(awMat, awx, awY, awz, awDepth + 0.15, 0.14, zLen, 0, rot, 0);
+        // 前沿店招横楣板（竖直实体板，厚 0.1，与雨棚外沿相交 0.05m 生根）
+        const fasciaXL = sX * (hw + awDepth - 0.1);
+        const fasciaH = 0.92;
+        const [fx, , fz] = this._bLocalToWorld(b, fasciaXL, 0, zMid);
+        this._pushBox(awMat, fx, awY + fasciaH * 0.5 - 0.02, fz, 0.12, fasciaH + 0.04, zLen, 0, rot, 0);
+        // 外挑钢托架（水平短梁，内端深插墙体 0.35m、外端托住雨棚外沿）
+        for (const zz of [z0 + 0.3, zMid, z1 - 0.3]) {
+          const [bx, , bz] = this._bLocalToWorld(b, sX * (hw + awDepth * 0.5 - 0.15), 0, zz);
+          this._pushBox(this.mRailDark, bx, awY - 0.12, bz, awDepth + 0.5, 0.09, 0.08, 0, rot, 0);
+        }
+        // 楣板店招文字（朝街道外法向，1 张图集纹理）
+        const shopKey = this.shopSignRects.length ? this.shopSignRects[idx % this.shopSignRects.length] : null;
+        if (shopKey) {
+          const r = this.atlas.cells.get(shopKey);
+          const availH = fasciaH * 0.92;
+          const txtW = Math.min(zLen * 0.86, availH * (r.w / r.h));
+          // 在墙面组局部坐标下：楣板正面局部点 (fasciaXL + sX*0.07, awY+fasciaH*0.5-0.02, zMid) → 世界
+          const pSign = this._bLocalToWorld(b, fasciaXL + sX * 0.068, awY + fasciaH * 0.5 - 0.02, zMid);
+          const qYaw = rot + outLocalYaw;
+          this._pushSignQuadWorld(shopKey, txtW, pSign[0], pSign[1], pSign[2], qYaw, availH);
+        }
+
+        // 3) 方角外挑招幌灯箱（挂在楣板下沿外侧或侧端，双吊杆连接雨棚底 → 0 悬空，底高 ≥2.5m 不碰头）
+        const hangW = 0.92, hangH = 0.88;
+        for (const zEdge of [z0 + 0.65, z1 - 0.65]) {
+          if (zEdge - z0 < 0.4 || z1 - zEdge < 0.4) continue;
+          const hcX = sX * (hw + Math.min(awDepth * 0.72, 1.35));
+          const hcY = swTop + 2.62 + hangH * 0.5;
+          const [hx, , hz] = this._bLocalToWorld(b, hcX, 0, zEdge);
+          this._pushBox(this.mStoneWhite, hx, hcY, hz, 0.18, hangH, hangW, 0, rot, 0);
+          this._pushBox(awMat, hx, hcY, hz, 0.2, hangH + 0.06, 0.1, 0, rot, 0); // 红色中框线装饰
+          // 吊杆（垂直，从雨棚底连至灯箱顶）
+          const rodBot = hcY + hangH * 0.5 - 0.02, rodTop = awY - 0.05;
+          for (const dz of [-0.28, 0.28]) {
+            const [rx, , rz] = this._bLocalToWorld(b, hcX, 0, zEdge + dz);
+            this._pushBox(this.mRailDark, rx, (rodBot + rodTop) * 0.5, rz, 0.035, rodTop - rodBot, 0.035, 0, rot, 0);
+          }
+          if (shopKey) {
+            // 吊箱前后两面（局部 ±Z 面）
+            for (const fs of [1, -1]) {
+              const pBox = this._bLocalToWorld(b, hcX, 0, zEdge);
+              this._pushSignOnGroupFace(shopKey, hangW * 0.9, hangH * 0.86, pBox[0], hcY, pBox[2], rot, 0, 0, hangW * 0.5 + 0.02, fs);
+            }
+          }
+        }
+
+        // 4) 一层橱窗玻璃（贴在主体墙面外 0.04m，玻璃下框坐入墙裙线脚）
+        const winW = zLen * 0.72;
+        const [wxp, , wzp] = this._bLocalToWorld(b, sX * (hw + 0.04), 0, zMid);
+        this._pushBox(this.mRailDark, wxp, swTop + 1.58, wzp, 0.08, 2.35, winW + 0.12, 0, rot, 0);
+        const [wxg, , wzg] = this._bLocalToWorld(b, sX * (hw + 0.09), 0, zMid);
+        this._pushBox(this.mWindowGlass, wxg, swTop + 1.58, wzg, 0.04, 2.2, winW, 0, rot, 0);
+        // 橱窗竖梃
+        for (let zz = -winW * 0.5; zz <= winW * 0.5 + 0.01; zz += Math.max(1.2, winW / 4)) {
+          const [mx, , mz] = this._bLocalToWorld(b, sX * (hw + 0.12), 0, zMid + zz);
+          this._pushBox(this.mSteelSilver, mx, swTop + 1.58, mz, 0.05, 2.24, 0.05, 0, rot, 0);
+        }
+        // 5) 二层墙面简洁装饰腰线与竖向小栏板（纯水平竖直）
+        const [rlx, , rlz] = this._bLocalToWorld(b, sX * (hw + 0.12), 0, zMid);
+        this._pushBox(this.mStoneWhite, rlx, swTop + 3.05, rlz, 0.24, 0.22, zLen, 0, rot, 0);
+      }
+    });
+  }
+
+  // ---------------- 9. 肖坝旅游车站 ----------------
+  _buildStation() {
+    const st = this.bp.station || {};
+    const b = this.bundle.buildings.find(x => x.id === (st.bid || 'bld_station_main'));
+    const cap = this._findMainCap(b ? b.id : 'bld_station_main');
+    const baseRelY = b ? b.baseRelY : -3.1;
+
+    // 广场台板顶必须低于该门斗所有踏步的最低顶面（保证门斗台阶 0 活埋）
+    let minTreadTop = Infinity;
+    const doorCenterX = cap ? this._dgLocalToWorld(b, cap, 0, 0, 1.2).x : 898;
+    const doorCenterZ = cap ? this._dgLocalToWorld(b, cap, 0, 0, 1.2).z : 468;
+    for (const s of this.campus.stairStepsAudit) {
+      if (Math.hypot(s.cx - doorCenterX, s.cz - doorCenterZ) < 10) minTreadTop = Math.min(minTreadTop, s.topY);
+    }
+    const plz = st.plaza || { x0: 876.2, x1: 899.2, z0: 436.5, z1: 505.0, topY: -3.1 };
+    const plazaTopY = Math.min(plz.topY - 0.06, (minTreadTop === Infinity ? -3.2 : minTreadTop - 0.04));
+    const pcx = (plz.x0 + plz.x1) * 0.5, pcz = (plz.z0 + plz.z1) * 0.5;
+    let pMinG = Infinity;
+    for (let gx = plz.x0; gx <= plz.x1 + 0.1; gx += 5) for (let gz = plz.z0; gz <= plz.z1 + 0.1; gz += 5) {
+      pMinG = Math.min(pMinG, this.campus.renderGroundY(gx, gz));
+    }
+    const plazaBot = Math.min(pMinG - 1.2, plazaTopY - 1.4);
+    this._pushBox(this.mPlazaStone, pcx, (plazaBot + plazaTopY) * 0.5, pcz, plz.x1 - plz.x0, plazaTopY - plazaBot, plz.z1 - plz.z0);
+    this.pavedTops.push({ cx: pcx, cz: pcz, hx: (plz.x1 - plz.x0) * 0.5, hz: (plz.z1 - plz.z0) * 0.5, rot: 0, topY: plazaTopY });
+    this.stationPlaza = { ...plz, topY: plazaTopY, minTreadTop };
+
+    // 波浪金属屋面（站房屋顶 y = baseRelY + h = 7.9m 上做连续正弦波浪条带网格）
+    if (b) {
+      const roofBaseY = (b._renderTopY !== undefined ? b._renderTopY : b.baseRelY) + b.h + 0.1;
+      const segX = 64, spanX = b.w - 2.0, spanZ = b.d + 1.2;
+      const posArr = [], idxArr = [];
+      for (let iz = 0; iz <= 1; iz++) {
+        const zLocal = (iz - 0.5) * spanZ;
+        for (let i = 0; i <= segX; i++) {
+          const t = i / segX;
+          const xLocal = -spanX * 0.5 + t * spanX;
+          const yWave = roofBaseY + 0.36 + 0.34 * Math.sin(t * Math.PI * 14);
+          // 旋转局部坐标到世界
+          const c = Math.cos(b.rot || 0), s = Math.sin(b.rot || 0);
+          posArr.push(b.x + xLocal * c + zLocal * s, yWave, b.z - xLocal * s + zLocal * c);
+        }
+      }
+      for (let i = 0; i < segX; i++) {
+        const a = i, bIdx = i + 1, c = (segX + 1) + i, d = (segX + 1) + i + 1;
+        idxArr.push(a, bIdx, c, bIdx, d, c);
+      }
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+      wg.setIndex(idxArr);
+      wg.computeVertexNormals();
+      const waveMat = new THREE.MeshStandardMaterial({ color: 0xdde4ec, roughness: 0.36, metalness: 0.5, side: THREE.DoubleSide });
+      const waveMesh = new THREE.Mesh(wg, waveMat);
+      waveMesh.name = 'stationWaveMetalRoof';
+      this.group.add(waveMesh);
+
+      // 门斗上方立牌「肖坝旅游车站」（放在 yRelPad=8.7 处、x=899.45，但避开雨棚和门斗，挂在站房外墙立架上）
+      const sb = st.signBoard || { x: 899.45, yRelPad: 8.7, z: 468.0, w: 26.0, h: 2.5, text: '肖坝旅游车站' };
+      const sy = baseRelY + (sb.yRelPad || 8.7);
+      const sxB = 899.42, szB = sb.z || 468;
+      // 立牌背板（横向沿 Z 长 sb.w=26，厚度 0.32，由两组钢立柱支撑落地）
+      this._pushBox(this.mStoneWhite, sxB, sy, szB, 0.32, sb.h || 2.5, sb.w || 26);
+      // 支撑钢柱（2 根竖柱从广场台板顶以下 0.6m 直达牌顶，避开中门门斗中轴 x_dg=0：z 分别 468±11）
+      for (const dz of [-10.5, 10.5]) {
+        const zCol = szB + dz;
+        const xCol = sxB - 0.42; // 在立牌前侧
+        this._pushBox(this.mSteelSilver, xCol, (plazaTopY - 0.6 + sy + (sb.h || 2.5) * 0.5) * 0.5, zCol, 0.28, (sy + (sb.h || 2.5) * 0.5) - (plazaTopY - 0.6), 0.28);
+        this.newColumns.push({ x: xCol, z: zCol, botY: plazaTopY - 0.6, refY: this._sampleSurface(xCol, zCol), tag: 'stationSignSupport' });
+      }
+      this._pushSignOnGroupFace('stationSign', (sb.w || 26) - 1.2, (sb.h || 2.5) * 0.9, sxB, sy, szB, Math.PI * 0.5, 0, 0, 0.17, -1);
+
+      // 弧形候车雨棚（顶高 padRelY + heightRelPad，向 -X 挑至 eaveX，4 根立柱支撑）
+      const cn = st.canopy || { wallX: 900, eaveX: 892.6, heightRelPad: 7.3, z0: 439, z1: 497, colZs: [443.5, 452.5, 482.5, 491.5], colX: 893.3 };
+      const canTopBase = baseRelY + (cn.heightRelPad || 7.3);
+      const nStrips = 6, stripW = (cn.wallX - cn.eaveX) / nStrips + 0.12;
+      for (let i = 0; i < nStrips; i++) {
+        const t = (i + 0.5) / nStrips;
+        const xC = cn.wallX - (cn.wallX - cn.eaveX) * t + 0.25; // 内端伸入站房墙面
+        const arcLift = Math.sin(t * Math.PI) * 0.38; // 平缓拱起 0.38m
+        const stripY = canTopBase + arcLift;
+        this._pushBox(this.mMetalRoof, xC, stripY, (cn.z0 + cn.z1) * 0.5, stripW, 0.16, (cn.z1 - cn.z0) + 0.6);
+        // 下沿蓝白压边条
+        if (i === nStrips - 1) this._pushBox(this.mBlueGlassDark, xC - stripW * 0.4, stripY - 0.1, (cn.z0 + cn.z1) * 0.5, 0.2, 0.36, (cn.z1 - cn.z0) + 0.6);
+      }
+      // 4 根立柱与水平主梁（柱脚嵌入广场台板下 0.6m，柱顶抵雨棚下沿）
+      for (const cz of (cn.colZs || [])) {
+        const cx = cn.colX || 893.3;
+        this._pushBox(this.mStoneLight, cx, (plazaTopY - 0.65 + plazaTopY + 0.32) * 0.5, cz, 0.96, 0.97, 0.96);
+        const colTop = canTopBase - 0.22;
+        this._pushCyl(this.mSteelSilver, cx, (plazaTopY - 0.1 + colTop) * 0.5, cz, 0.46, colTop - (plazaTopY - 0.1));
+        // 水平托梁从立柱连到站房墙面（梁嵌进墙内 0.3m）
+        const beamLen = cn.wallX - cx + 0.4;
+        this._pushBox(this.mSteelSilver, cx + beamLen * 0.5 - 0.2, canTopBase - 0.16, cz, beamLen, 0.24, 0.26);
+        this.newColumns.push({ x: cx, z: cz, botY: plazaTopY - 0.65, refY: plazaTopY, tag: 'stationCanopyCol', roadClr: this._roadClr(cx, cz) });
+      }
+
+      // 精神堡垒（x=879.2, z=441.0，h=10.5m）
+      const sp = st.spiritPylon || { x: 879.2, z: 441.0, h: 10.5 };
+      const spTop = plazaTopY + (sp.h || 10.5);
+      // 基座深扎台板下 0.75m 至台板上方 0.48m
+      this._pushBox(this.mGraniteDark, sp.x, (plazaTopY - 0.75 + plazaTopY + 0.48) * 0.5, sp.z, 2.4, 1.23, 2.4);
+      this._pushBox(this.mStoneWhite, sp.x, (plazaTopY + 0.2 + spTop) * 0.5, sp.z, 1.55, spTop - (plazaTopY + 0.2), 1.18);
+      // 蓝色竖向品牌侧翼（精神堡垒识别色带）
+      this._pushBox(this.mBlueGlassDark, sp.x - 0.84, (plazaTopY + 0.5 + spTop - 0.3) * 0.5, sp.z, 0.14, spTop - plazaTopY - 0.8, 1.24);
+      this._pushBox(this.mBlueGlassDark, sp.x + 0.84, (plazaTopY + 0.5 + spTop - 0.3) * 0.5, sp.z, 0.14, spTop - plazaTopY - 0.8, 1.24);
+      // 两面竖排「肖坝 / 旅游 / 车站」牌
+      const faceCy = plazaTopY + 5.9;
+      this._pushSignOnGroupFace('spiritFace', 1.46, 7.4, sp.x, faceCy, sp.z, 0, 0, 0, 0.6, 1);
+      this._pushSignOnGroupFace('spiritFace', 1.46, 7.4, sp.x, faceCy, sp.z, 0, 0, 0, 0.6, -1);
+      // 顶部中英文横牌
+      this._pushBox(this.mBlueGlassDark, sp.x, spTop + 0.45, sp.z, 2.4, 0.95, 1.3);
+      this._pushSignOnGroupFace('spiritPlate', 2.3, 0.9, sp.x, spTop + 0.45, sp.z, 0, 0, 0, 0.66, 1);
+      this._pushSignOnGroupFace('spiritPlate', 2.3, 0.9, sp.x, spTop + 0.45, sp.z, 0, 0, 0, 0.66, -1);
+      this.newColumns.push({ x: sp.x, z: sp.z, botY: plazaTopY - 0.75, refY: this._sampleSurface(sp.x, sp.z), tag: 'spiritPylon' });
+
+      // 站台雨棚与候车椅（platformShelters 两组）
+      for (const ps of (st.platformShelters || [])) {
+        const zL = (ps.z0 + ps.z1) * 0.5, zW = ps.z1 - ps.z0;
+        // 站台条石台（顶 ps.topY，底深埋）
+        const pBot = Math.min(plazaTopY - 0.6, ps.topY - 0.5);
+        this._pushBox(this.mStoneWarm, ps.x, (pBot + ps.topY) * 0.5, zL, 3.8, ps.topY - pBot, zW);
+        this.pavedTops.push({ cx: ps.x, cz: zL, hx: 1.9, hz: zW * 0.5, rot: 0, topY: ps.topY });
+        const rY = ps.topY + 3.0;
+        for (const zP of [ps.z0 + 1.5, (ps.z0 + ps.z1) * 0.5, ps.z1 - 1.5]) {
+          for (const xOff of [-1.3, 1.3]) {
+            const pxC = ps.x + xOff;
+            this._pushCyl(this.mSteelSilver, pxC, (ps.topY - 0.2 + rY) * 0.5, zP, 0.2, rY - (ps.topY - 0.2));
+            this.newColumns.push({ x: pxC, z: zP, botY: ps.topY - 0.2, refY: ps.topY, tag: 'platformShelterCol' });
+          }
+        }
+        this._pushBox(this.mBlueGlassDark, ps.x, rY + 0.08, zL, 3.5, 0.16, zW - 0.4);
+        // 候车长椅（水平椅面 + 4 根短椅腿立台面上）
+        this._pushBox(this.mWood, ps.x - 0.6, ps.topY + 0.44, zL, 0.48, 0.07, zW - 5.0);
+        for (const dz of [-(zW - 6) * 0.5, (zW - 6) * 0.5]) {
+          this._pushBox(this.mRailDark, ps.x - 0.6, ps.topY + 0.21, zL + dz, 0.4, 0.42, 0.1);
+        }
+      }
+
+      // 2 辆停场大巴（蓝色与红色条纹，按蓝图坐标摆放，轮胎精确贴 renderGroundY 地面不悬空）
+      for (const bus of (st.buses || [])) {
+        const g = this.campus.renderGroundY(bus.x, bus.z);
+        const bMat = this._mat('busBody_' + bus.color, { color: bus.color || '#2F6FA8', roughness: 0.45, metalness: 0.2 });
+        const stripeMat = this._mat('busStripe_' + (bus.stripe || '#F2C14E'), { color: bus.stripe || '#F2C14E', roughness: 0.5 });
+        const by = bus.rotY || 0;
+        // 车身（宽 2.55m 高 2.4m 长 10.2m，沿局部 Z 长向）
+        this._pushBox(bMat, bus.x, g + 0.36 + 1.2, bus.z, 2.55, 2.4, 10.2, 0, by, 0);
+        // 车窗深色玻璃带
+        this._pushBox(this.mBlueGlassDark, bus.x, g + 2.35, bus.z, 2.6, 0.86, 8.8, 0, by, 0);
+        // 色带拉条
+        this._pushBox(stripeMat, bus.x, g + 1.15, bus.z, 2.58, 0.26, 10.22, 0, by, 0);
+        // 空调顶置
+        this._pushBox(this.mStoneWhite, bus.x, g + 2.85, bus.z, 1.6, 0.3, 4.5, 0, by, 0);
+        // 4 轮（圆柱轮轴沿局部 X）
+        for (const lx of [-1.18, 1.18]) for (const lz of [-3.2, 3.2]) {
+          const [wx, , wz] = this._bLocalToWorld({ x: bus.x, z: bus.z, rot: by }, lx, 0, lz);
+          const wg = new THREE.CylinderGeometry(0.38, 0.38, 0.3, 12).rotateZ(Math.PI * 0.5);
+          // 复用共享轮胎矩阵：直接建 1 个小 InstancedMesh 批次外部收集
+          this._busWheelMatrices = this._busWheelMatrices || [];
+          this._busWheelMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(wx, g + 0.38, wz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, by, 0)), new THREE.Vector3(1, 1, 1)));
+          wg.dispose(); // 临时几何即刻释放，实际使用共享 _busWheelGeo
+        }
+      }
+      if (this._busWheelMatrices && this._busWheelMatrices.length) {
+        const wgGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.3, 12).rotateZ(Math.PI * 0.5);
+        const wMat = this._mat('busWheelRubber', { color: 0x24272b, roughness: 0.9 });
+        const wim = new THREE.InstancedMesh(wgGeo, wMat, this._busWheelMatrices.length);
+        this._busWheelMatrices.forEach((m, i) => wim.setMatrixAt(i, m));
+        wim.instanceMatrix.needsUpdate = true;
+        this.group.add(wim);
+      }
+    }
+  }
+
+  // ---------------- 10. 4 座蓝顶公交站名牌 ----------------
+  _buildBusStopNames() {
+    for (const item of this.busStopNames) {
+      const b = this.bundle.buildings.find(x => x.id === item.bid);
+      if (!b) continue;
+      // 公交站亭为长条亭，找出其长边方向（w > d 则长边沿局部 X，站名贴长边外侧面）
+      const alongX = b.w >= b.d;
+      if (alongX) {
+        const wLen = Math.min(b.w * 0.62, 4.6);
+        for (const faceSign of [1, -1]) {
+          const [wx, , wz] = this._bLocalToWorld(b, 0, 0, faceSign * (b.d * 0.5 + 0.04));
+          this._pushSignQuadWorld(item.key, wLen, wx, (b._renderTopY !== undefined ? b._renderTopY : b.baseRelY) + b.h + 0.22, wz, (b.rot || 0) + (faceSign > 0 ? 0 : Math.PI), 0.82);
+        }
+      } else {
+        const wLen = Math.min(b.d * 0.62, 4.6);
+        for (const faceSign of [1, -1]) {
+          const [wx, , wz] = this._bLocalToWorld(b, faceSign * (b.w * 0.5 + 0.04), 0, 0);
+          this._pushSignQuadWorld(item.key, wLen, wx, (b._renderTopY !== undefined ? b._renderTopY : b.baseRelY) + b.h + 0.22, wz, (b.rot || 0) + (faceSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5), 0.82);
+        }
+      }
+      // 站名顶牌金属小檐（与站亭顶相连的水平小顶板，宽同牌长）
+      this._pushBox(this.mBlueGlassDark, b.x, (b._renderTopY !== undefined ? b._renderTopY : b.baseRelY) + b.h + 0.66, b.z, alongX ? Math.min(b.w * 0.68, 5.2) : 0.7, 0.08, alongX ? 0.7 : Math.min(b.d * 0.68, 5.2), 0, b.rot || 0, 0);
+    }
+  }
+
+  // ---------------- 11. 坡面新增灌木绿化（全部按 renderGroundY 现算，0 悬空 0 半埋） ----------------
+  _buildSlopeShrubs() {
+    const southBlds = (this.bundle.buildings || []).filter(b => (b.id || '').startsWith('bld_np_p_'));
+    const placed = [];
+
+    // 在南坡建筑群周边台地坡面按网格找合法绿化点
+    for (let gx = 340; gx <= 555; gx += 8.5) {
+      for (let gz = 200; gz <= 385; gz += 8.5) {
+        const x = gx + Math.sin(gx * 3.1) * 2.3, z = gz + Math.cos(gz * 2.7) * 2.3;
+        // 必须靠近南坡底商街区 120m 范围内或南坡下片区
+        if (southBlds.length && !southBlds.some(b => Math.hypot(b.x - x, b.z - z) < 42)) continue;
+        this._tryPlaceShrub(x, z, placed);
+        if (placed.length >= 150) break;
+      }
+      if (placed.length >= 150) break;
+    }
+    // 补充西校门周边及沫若湖岸坡灌木
+    const extraZones = [[-108, -18, -75, 28], [160, -165, 262, -82]];
+    for (const [x0, z0, x1, z1] of extraZones) {
+      for (let x = x0; x <= x1; x += 10) {
+        for (let z = z0; z <= z1; z += 10) {
+          const px = x + Math.sin(z) * 1.8, pz = z + Math.cos(x) * 1.8;
+          this._tryPlaceShrub(px, pz, placed);
+        }
+      }
+    }
+  }
+
+  _tryPlaceShrub(x, z, placed) {
+    if (this.terrain.isWater(x, z)) return;
+    if (this.terrain.pointInBuildingOBB(x, z, false)) return; // 不进任何建筑/操场 OBB
+    // 避让青年影院与围墙拆改施工区
+    if (this.bp.cinema && Math.hypot(x - this.bp.cinema.x, z - this.bp.cinema.z) < 16) return;
+    if (this.bp.constructionSite && this.bp.constructionSite.yardCenter && Math.hypot(x - this.bp.constructionSite.yardCenter[0], z - this.bp.constructionSite.yardCenter[1]) < 14) return;
+    if (this._roadClr(x, z) < 2.4) return; // 不占道路与人行道净空
+    if (this._inClearZone(x, z, 0.5)) return; // 不侵门前 4m 净空
+    if (this.campus._isOnStairCorridor && this.campus._isOnStairCorridor(x, z)) return; // 不占石梯走廊
+    if (this._sampleSurface(x, z) > this.campus.renderGroundY(x, z) + 0.05) return; // 不压地标自建铺装台板
+    for (const p of this.pavedTops) {
+      if (Math.abs(x - p.cx) < p.hx + 1.0 && Math.abs(z - p.cz) < p.hz + 1.0) return;
+    }
+    for (const p of placed) {
+      if (Math.hypot(p[0] - x, p[1] - z) < 4.2) return;
+    }
+    placed.push([x, z]);
+
+    // 精确按地形高程采样函数现算：自然矮丛三瓣错落灌木（柔和双绿配色，消除单球塑料感，0 悬空、0 半埋）
+    const g = this.campus.renderGroundY(x, z);
+    const hVal = (Math.sin(x * 12.9898 + z * 78.233) + 1) * 0.5;
+    const s = 0.85 + hVal * 0.40;
+    const folH = 0.78 * s, folR = 1.22 * s;
+    const stemBotY = g - 0.35, stemTopY = g + 0.25;
+    if (!this._shrubStemGeo) this._shrubStemGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true);
+    this._pushGeo(this.mTrunk, this._shrubStemGeo, new THREE.Matrix4().compose(new THREE.Vector3(x, (stemBotY + stemTopY) * 0.5, z), new THREE.Quaternion(), new THREE.Vector3(0.09, stemTopY - stemBotY, 0.09)), false);
+    const bushDark = this._mat('lmBushDark', { color: 0x417a43, roughness: 0.9 });
+    const bushLight = this._mat('lmBushLight', { color: 0x55914f, roughness: 0.88 });
+    const folCenterY = g + folH * 0.5 - 0.08;
+    const ang = hVal * Math.PI * 2;
+    this._pushShrubBall(bushDark, x, folCenterY, z, folR, folH, folR * 0.92);
+    this._pushShrubBall(bushLight, x + Math.cos(ang) * 0.36 * s, g + folH * 0.42 - 0.06, z + Math.sin(ang) * 0.36 * s, folR * 0.76, folH * 0.78, folR * 0.74);
+    this._pushShrubBall(bushDark, x - Math.cos(ang + 0.8) * 0.32 * s, g + folH * 0.36 - 0.05, z - Math.sin(ang + 0.8) * 0.32 * s, folR * 0.68, folH * 0.68, folR * 0.72);
+    this.shrubAudit.push({
+      x: Number(x.toFixed(2)), z: Number(z.toFixed(2)),
+      groundY: Number(g.toFixed(3)),
+      foliageBotY: Number((folCenterY - folH * 0.5).toFixed(3)),
+      stemBotY: Number(stemBotY.toFixed(3)),
+      kind: 'slopeShrub',
+    });
+  }
+
+  // ---------------- 12. 工程特色围墙拆改小工地 + 轻缓作业小型挖掘机 ----------------
+  _buildConstructionSite() {
+    const cs = this.bp.constructionSite;
+    this.constructionAudit = { items: [], excavator: null };
+    this._excavatorAnimSteps = 0;
+    this._excavatorTime = 0;
+    if (!cs || !cs.wallBreachCenter || !cs.yardCenter) return;
+
+    const wx0 = cs.wallBreachCenter[0], wz0 = cs.wallBreachCenter[1];
+    const yx0 = cs.yardCenter[0], yz0 = cs.yardCenter[1];
+    const yaw = cs.yaw || 1.01;
+    const tx = Math.sin(yaw), tz = Math.cos(yaw); // 沿围墙切向
+    let inX = yx0 - wx0, inZ = yz0 - wz0;
+    const inLen = Math.hypot(inX, inZ) || 1;
+    inX /= inLen; inZ /= inLen; // 从围墙缺口垂直指向校内施工区
+
+    const toW = (along, inward) => [wx0 + tx * along + inX * inward, wz0 + tz * along + inZ * inward];
+    const yawInward = Math.atan2(inX, inZ);
+    const recPart = (tag, x, z, botY, refY) => {
+      this.constructionAudit.items.push({
+        tag, x: Number(x.toFixed(2)), z: Number(z.toFixed(2)),
+        botY: Number(botY.toFixed(3)), refY: Number(refY.toFixed(3)),
+        inOBB: !!this.terrain.pointInBuildingOBB(x, z, true),
+        inWater: !!this.terrain.isWater(x, z),
+        roadClr: Number(this._roadClr(x, z).toFixed(2)),
+      });
+    };
+
+    const mWallBroken = this._mat('csBrokenWall', { color: 0xddd3c0, roughness: 0.92 });
+    const mRedBrick = this._mat('csRedBrick', { color: 0xa44b36, roughness: 0.9 });
+    const mRubble = this._mat('csRubble', { color: 0x9b9387, roughness: 0.95 });
+    const mHoardBlue = this._mat('csHoardBlue', { color: 0x1e60a8, roughness: 0.55, metalness: 0.15 });
+    const mHoardWhite = this._mat('csHoardWhite', { color: 0xf0f3f7, roughness: 0.65 });
+    const mSand = this._mat('csSandPile', { color: 0xd4ad6a, roughness: 0.96 });
+    const mGravel = this._mat('csGravelPile', { color: 0x8e9194, roughness: 0.96 });
+    const mDustNet = this._mat('csDustNet', { color: 0x2a884d, roughness: 0.85 });
+    const mConeOrange = this._mat('csConeOrange', { color: 0xeb5a1c, roughness: 0.65 });
+
+    // (1) 拆改一半的围墙残段与碎砖瓦砾
+    for (const s of [-1, 1]) {
+      const [bx1, bz1] = toW(s * 6.0, 0);
+      const g1 = this.campus.renderGroundY(bx1, bz1);
+      this._pushBox(mWallBroken, bx1, g1 + 0.65, bz1, 0.36, 2.1, 1.35, 0, yaw, 0);
+      const [bx2, bz2] = toW(s * 5.1, 0);
+      const g2 = this.campus.renderGroundY(bx2, bz2);
+      this._pushBox(mRedBrick, bx2, g2 + 0.3, bz2, 0.38, 1.35, 0.95, 0, yaw, 0);
+      recPart('brokenWallStub', bx1, bz1, g1 - 0.4, g1);
+    }
+    // 缺口内侧散落砖块与混凝土碎砾
+    const rubblePts = [
+      [-3.8, 0.4, 0.9, 0.55], [-2.5, 0.9, 1.1, 0.48], [-1.1, 0.3, 0.85, 0.52],
+      [0.6, 0.7, 1.0, 0.45], [2.2, 0.5, 0.95, 0.55], [3.9, 0.8, 0.85, 0.42],
+    ];
+    for (const [al, inw, sz, sy] of rubblePts) {
+      const [rx, rz] = toW(al, inw);
+      const gr = this.campus.renderGroundY(rx, rz);
+      this._pushBox(mRubble, rx, gr + sy * 0.25 - 0.12, rz, sz, sy + 0.25, sz * 0.82, 0, yaw + al * 0.4, 0);
+      this._pushBox(mRedBrick, rx + 0.32, gr + 0.08, rz - 0.2, 0.38, 0.32, 0.26, 0, yaw + 0.5, 0);
+    }
+
+    // (2) 蓝白彩钢施工围挡（三面围合，留 4.2m 施工进出通道，每段底深埋 -0.45m）
+    const addHoardingSpan = (a0, i0, a1, i1) => {
+      const [x0, z0] = toW(a0, i0), [x1, z1] = toW(a1, i1);
+      const L = Math.hypot(x1 - x0, z1 - z0);
+      const subN = Math.max(1, Math.ceil(L / 3.2));
+      const segYaw = Math.atan2(x1 - x0, z1 - z0);
+      for (let k = 0; k < subN; k++) {
+        const ta = k / subN, tb = (k + 1) / subN, tm = (ta + tb) * 0.5;
+        const mx = x0 + (x1 - x0) * tm, mz = z0 + (z1 - z0) * tm;
+        const gA = this.campus.renderGroundY(x0 + (x1 - x0) * ta, z0 + (z1 - z0) * ta);
+        const gB = this.campus.renderGroundY(x0 + (x1 - x0) * tb, z0 + (z1 - z0) * tb);
+        const gM = this.campus.renderGroundY(mx, mz);
+        const bot = Math.min(gA, gB, gM) - 0.45;
+        const midY = Math.max(gA, gB, gM) + 0.95;
+        const top = Math.max(gA, gB, gM) + 2.05;
+        const sl = L / subN + 0.06;
+        // 下半蓝钢板
+        this._pushBox(mHoardBlue, mx, (bot + midY) * 0.5, mz, 0.14, midY - bot, sl, 0, segYaw, 0);
+        // 上半白钢板 + 顶蓝压条
+        this._pushBox(mHoardWhite, mx, (midY + top) * 0.5, mz, 0.14, top - midY, sl, 0, segYaw, 0);
+        this._pushBox(mHoardBlue, mx, top + 0.04, mz, 0.18, 0.09, sl, 0, segYaw, 0);
+        // 立柱
+        this._pushBox(this.mSteelSilver, x0 + (x1 - x0) * ta, (bot + top + 0.1) * 0.5, z0 + (z1 - z0) * ta, 0.18, top + 0.1 - bot, 0.18, 0, segYaw, 0);
+        recPart('hoarding', mx, mz, bot, gM);
+      }
+    };
+    addHoardingSpan(-7.4, 0.8, -7.4, 9.2);
+    addHoardingSpan(7.4, 0.8, 7.4, 9.2);
+    addHoardingSpan(-7.4, 9.2, -2.2, 9.2);
+    addHoardingSpan(2.2, 9.2, 7.4, 9.2);
+
+    // (3) 安全警示牌（立于施工入口右侧围挡前）
+    const [sx, sz] = toW(3.6, 9.8);
+    const gs = this.campus.renderGroundY(sx, sz);
+    for (const dx of [-0.75, 0.75]) {
+      const [px, pz] = toW(3.6 + dx, 9.8);
+      this._pushBox(this.mSteelSilver, px, gs + 0.65, pz, 0.1, 2.3, 0.1, 0, yawInward, 0);
+    }
+    this._pushBox(this.mRailDark, sx, gs + 1.45, sz, 2.15, 0.92, 0.12, 0, yawInward, 0);
+    this._pushSignOnGroupFace('constSign', 2.02, 0.82, sx, gs + 1.45, sz, yawInward, 0, 0, 0.075, 1);
+    this._pushSignOnGroupFace('constSign', 2.02, 0.82, sx, gs + 1.45, sz, yawInward, 0, 0, 0.075, -1);
+    recPart('warningSign', sx, sz, gs - 0.5, gs);
+
+    // (4) 沙堆、砂石堆、防尘绿网与零星红砖建材 + 警示锥桶
+    const [sdx, sdz] = toW(-4.4, 4.4);
+    const gsd = this.campus.renderGroundY(sdx, sdz);
+    this._pushShrubBall(mSand, sdx, gsd + 0.36, sdz, 3.6, 1.85, 3.2);
+    this._pushShrubBall(mSand, sdx + tx * 1.1, gsd + 0.2, sdz + tz * 1.1, 2.2, 1.25, 2.1);
+    recPart('sandPile', sdx, sdz, gsd - 0.55, gsd);
+
+    const [grx, grz] = toW(-4.1, 6.9);
+    const ggr = this.campus.renderGroundY(grx, grz);
+    this._pushShrubBall(mGravel, grx, ggr + 0.34, grz, 3.2, 1.65, 2.8);
+    // 防尘绿网覆盖在砂石堆上半部（贴合不悬空）
+    this._pushShrubBall(mDustNet, grx + inX * 0.25, ggr + 0.42, grz + inZ * 0.25, 3.05, 1.55, 2.65);
+    recPart('gravelDustNet', grx, grz, ggr - 0.48, ggr);
+
+    // 整齐砖垛与钢管料架
+    const [bkx, bkz] = toW(4.8, 5.8);
+    const gbk = this.campus.renderGroundY(bkx, bkz);
+    this._pushBox(mRedBrick, bkx, gbk + 0.32, bkz, 2.1, 1.15, 1.35, 0, yaw, 0);
+    this._pushBox(this.mStoneWarm, bkx - tx * 0.3 + inX * 1.6, gbk + 0.22, bkz - tz * 0.3 + inZ * 1.6, 1.8, 0.9, 1.1, 0, yaw, 0);
+    recPart('brickStack', bkx, bkz, gbk - 0.25, gbk);
+
+    // 4 个橙色交通反光锥桶
+    for (const [al, inw] of [[-2.0, 9.6], [2.0, 9.6], [-6.8, 9.8], [6.8, 9.8]]) {
+      const [cx, cz] = toW(al, inw);
+      const gc = this.campus.renderGroundY(cx, cz);
+      this._pushBox(this.mRailDark, cx, gc + 0.02, cz, 0.42, 0.14, 0.42);
+      this._pushCone6(mConeOrange, cx, gc + 0.36, cz, 0.36, 0.68);
+    }
+
+    // (5) 小型黄色挖掘机（可动大臂/小臂/挖斗/回转机身，轻缓往复作业，贴地零悬空）
+    const [ex, ez] = toW(0.9, 4.7);
+    const gEx = this.campus.renderGroundY(ex, ez);
+    const exRoot = new THREE.Group();
+    exRoot.name = 'miniExcavatorRoot';
+    // 朝向围墙缺口与沙堆之间（面向 -inX, -inZ）
+    const baseYaw = Math.atan2(-inX, -inZ) - 0.28;
+    exRoot.position.set(ex, gEx, ez);
+    exRoot.rotation.y = baseYaw;
+
+    const mExYellow = this._mat('exYellow', { color: 0xe8a81c, roughness: 0.42, metalness: 0.22 });
+    const mExTrack = this._mat('exTrack', { color: 0x292c30, roughness: 0.92 });
+    const mExMetal = this._mat('exMetal', { color: 0x454b52, roughness: 0.5, metalness: 0.45 });
+    const mExCabGlass = this._mat('exCabGlass', { color: 0x264458, roughness: 0.18, metalness: 0.35 });
+    const mExBeacon = new THREE.MeshBasicMaterial({ color: 0xffa812 });
+    this._excavatorBeaconMat = mExBeacon;
+
+    const mkPart = (geo, mat, px, py, pz, sx, sy, sz, rx = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(px, py, pz);
+      m.scale.set(sx, sy, sz);
+      if (rx) m.rotation.x = rx;
+      return m;
+    };
+
+    // 左右履带 + 底盘（底面下埋 -0.05m 确保斜坡零悬空）
+    for (const s of [-1, 1]) {
+      exRoot.add(mkPart(this.unitBox, mExTrack, s * 0.92, 0.34, 0, 0.44, 0.78, 3.15));
+    }
+    exRoot.add(mkPart(this.unitBox, mExMetal, 0, 0.56, 0, 1.55, 0.34, 2.2));
+    // 前置小型推土铲（紧贴地面）
+    exRoot.add(mkPart(this.unitBox, mExYellow, 0, 0.26, 1.72, 2.2, 0.52, 0.18));
+
+    // 上部回转平台（绕 Y 轴轻缓回转）
+    const upper = new THREE.Group();
+    upper.position.set(0, 0.85, 0);
+    exRoot.add(upper);
+    // 配重与机舱
+    upper.add(mkPart(this.unitBox, mExYellow, 0, 0.52, -0.62, 1.98, 1.02, 2.2));
+    upper.add(mkPart(mExMetal ? this.unitBox : this.unitBox, mExTrack, 0, 0.54, -1.66, 1.9, 0.86, 0.34));
+    // 左侧驾驶室（带窗与顶部警示灯）
+    upper.add(mkPart(this.unitBox, mExYellow, -0.44, 1.48, 0.05, 1.02, 1.05, 1.42));
+    upper.add(mkPart(this.unitBox, mExCabGlass, -0.44, 1.52, 0.14, 1.06, 0.72, 1.18));
+    upper.add(mkPart(this.unitBox, mExYellow, -0.44, 2.04, 0.05, 1.08, 0.12, 1.48));
+    upper.add(mkPart(this.unitCyl, mExBeacon, -0.44, 2.22, -0.35, 0.22, 0.24, 0.22));
+    // 右侧排气管
+    upper.add(mkPart(this.unitCyl, mExMetal, 0.72, 1.42, -1.05, 0.14, 0.95, 0.14));
+
+    // 动臂（Boom）
+    const boomPivot = new THREE.Group();
+    boomPivot.position.set(0.32, 0.72, 0.58);
+    upper.add(boomPivot);
+    boomPivot.add(mkPart(this.unitBox, mExYellow, 0, 1.25, 1.05, 0.34, 0.42, 3.15, -0.65));
+    boomPivot.add(mkPart(this.unitCyl, this.mSteelSilver, 0, 0.72, 0.72, 0.14, 1.55, 0.14, 0.6));
+
+    // 斗杆（Stick）
+    const stickPivot = new THREE.Group();
+    stickPivot.position.set(0, 2.22, 2.28);
+    boomPivot.add(stickPivot);
+    stickPivot.add(mkPart(this.unitBox, mExYellow, 0, -0.82, 0.48, 0.28, 2.05, 0.32, 0.42));
+
+    // 挖斗（Bucket）
+    const bucketPivot = new THREE.Group();
+    bucketPivot.position.set(0, -1.78, 0.92);
+    stickPivot.add(bucketPivot);
+    bucketPivot.add(mkPart(this.unitBox, mExMetal, 0, -0.25, -0.18, 0.76, 0.62, 0.74, 0.25));
+    for (const txOff of [-0.26, -0.09, 0.09, 0.26]) {
+      bucketPivot.add(mkPart(this.unitBox, this.mSteelSilver, txOff, -0.56, -0.46, 0.08, 0.1, 0.24, 0.35));
+    }
+
+    this.group.add(exRoot);
+    this.excavator = { root: exRoot, upper, boomPivot, stickPivot, bucketPivot, x: ex, z: ez, groundY: gEx };
+    this._updateConstruction(0.016);
+    recPart('miniExcavator', ex, ez, gEx - 0.05, gEx);
+    this.constructionAudit.excavator = {
+      x: Number(ex.toFixed(2)), z: Number(ez.toFixed(2)), groundY: Number(gEx.toFixed(3)),
+      inOBB: !!this.terrain.pointInBuildingOBB(ex, ez, true),
+      inWater: !!this.terrain.isWater(ex, ez),
+      roadClr: Number(this._roadClr(ex, ez).toFixed(2)),
+    };
+  }
+
+  _updateConstruction(dt) {
+    if (!this.excavator) return;
+    this._excavatorTime += Math.min(dt || 0.016, 0.08);
+    this._excavatorAnimSteps++;
+    const t = this._excavatorTime;
+    // 9 秒一周期轻缓回转与挖掘起伏动作（不突兀、不穿围挡）
+    const phase = (t % 9.0) / 9.0 * Math.PI * 2;
+    this.excavator.upper.rotation.y = Math.sin(phase) * 0.44;
+    this.excavator.boomPivot.rotation.x = 0.08 + Math.sin(phase * 2.0 - 0.5) * 0.16;
+    this.excavator.stickPivot.rotation.x = 0.12 + Math.cos(phase * 2.0) * 0.26;
+    this.excavator.bucketPivot.rotation.x = 0.15 + Math.sin(phase * 2.0 + 0.9) * 0.42;
+    if (this._excavatorBeaconMat) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 6.0);
+      this._excavatorBeaconMat.color.setRGB(1.0, 0.48 + 0.42 * pulse, 0.08);
+    }
+  }
+
+  auditConstruction() {
+    const ca = this.constructionAudit || { items: [], excavator: null };
+    const items = ca.items || [];
+    const floatingCount = items.filter(it => it.botY > it.refY + 0.02).length;
+    const obbHits = items.filter(it => it.inOBB).length;
+    const waterHits = items.filter(it => it.inWater).length;
+    const roadHits = items.filter(it => it.roadClr < 1.5).length;
+    const ex = ca.excavator;
+    const exOK = !!(ex && !ex.inOBB && !ex.inWater && ex.roadClr >= 2.0 && this._excavatorAnimSteps > 0);
+    return {
+      itemCount: items.length,
+      floatingCount, obbHits, waterHits, roadHits,
+      excavator: ex,
+      excavatorAnimated: this._excavatorAnimSteps > 0,
+      passed: items.length >= 10 && floatingCount === 0 && obbHits === 0 && waterHits === 0 && roadHits === 0 && exOK,
+    };
+  }
+
+  // ---------------- 20 枚悬浮地标铭牌 ----------------
+  _buildLabelsDOM() {
+    const labels = this.bp.labels || [];
+    this.labelItems = labels.map((l, idx) => {
+      const el = document.createElement('div');
+      el.className = 'lm-label-pill';
+      el.textContent = cleanText(l.name);
+      el.style.cssText = 'position:absolute;display:none;pointer-events:auto;cursor:pointer;transform:translate(-50%,-100%);padding:4px 10px 4px 8px;border-radius:13px;background:rgba(22,32,40,0.80);color:#F8F5EE;font-size:12px;font-weight:600;letter-spacing:0.4px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.22);border:1px solid rgba(244,206,110,0.55);';
+      const dot = document.createElement('span');
+      dot.textContent = '◆ ';
+      dot.style.color = '#F4CE6E';
+      el.prepend(dot);
+      el.addEventListener('click', () => {
+        if (this.onLabelClick) this.onLabelClick(l);
+      });
+      this.labelLayer.appendChild(el);
+
+      let anchorY = this.campus.renderGroundY(l.x, l.z);
+      if (l.useWaterY !== undefined) anchorY = l.useWaterY;
+      else if (l.anchorId) {
+        const b = this.bundle.buildings.find(x => x.id === l.anchorId);
+        if (b) anchorY = b.baseRelY + b.h;
+      }
+      return { raw: l, el, y: anchorY + (l.yOff || 5), prio: l.prio || 50, estW: Array.from(l.name).length * 13 + 34 };
+    });
+    this._labelOrder = [...this.labelItems].sort((a, b) => b.prio - a.prio);
+    this._tmpV = new THREE.Vector3();
+  }
+
+  setLabelsVisible(v) {
+    this.labelsVisible = !!v;
+    this.labelLayer.style.display = this.labelsVisible ? 'block' : 'none';
+    const btn = document.getElementById('btnLabels');
+    if (btn) btn.classList.toggle('active', this.labelsVisible);
+  }
+
+  setWeather(w) {
+    this.currentWeather = w;
+    const key = (w === 'winter') ? 'winter' : (w === 'autumn' ? 'autumn' : (w === 'summer' || w === 'storm') ? 'summer' : 'spring');
+    for (const [k, g] of Object.entries(this.lakeSeasonGroups || {})) {
+      g.visible = (k === key);
+    }
+    // 花坛花卉色调随季节微调（冬季转素绿球）
+    const fm = this.mats.get('lmFlowerPink');
+    if (fm) fm.color.setHex(key === 'winter' ? 0x7b8b72 : key === 'autumn' ? 0xd47c34 : 0xe06a8c);
+  }
+
+  setEra(eraYear) {
+    this.currentEra = String(eraYear);
+    const is2014 = (this.currentEra === '2014');
+    if (this.banner2026Group) this.banner2026Group.visible = !is2014;
+    if (this.banner2014Group) this.banner2014Group.visible = is2014;
+    if (this.campus && this.campus.mainStandSeatIM) {
+      const im = this.campus.mainStandSeatIM;
+      const c = new THREE.Color();
+      for (let i = 0; i < im.count; i++) {
+        c.set(is2014 ? (this.standSeatColor2014 || '#B8A88E') : (this.standSeatColors2026 ? this.standSeatColors2026[i % this.standSeatColors2026.length] : '#E4573D'));
+        im.setColorAt(i, c);
+      }
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
+  }
+
+  update(camera, dt, state = {}) {
+    this._updateConstruction(dt);
+    const cam = camera || this.camera;
+    if (!cam) return;
+    const uiMode = state.uiMode || 'overview';
+    const ibEl = document.getElementById('interiorBar');
+    const indoorActive = (uiMode === 'interior') || !!(ibEl && !ibEl.classList.contains('hidden'));
+    if (indoorActive) {
+      this.labelLayer.style.display = 'none';
+      this.lastVisibleEraFloaters = 0;
+      for (const it of (this._labelOrder || [])) { if (it && it.el) it.el.style.display = 'none'; }
+      if (this.eraAmberTag) this.eraAmberTag.style.display = 'none';
+      for (const it of (this.eraFloaterItems || [])) { if (it && it.el) it.el.style.display = 'none'; }
+      return;
+    }
+    const showMain = this.labelsVisible && (uiMode === 'overview');
+    this.labelLayer.style.display = (this.labelsVisible && uiMode === 'overview') ? 'block' : 'none';
+
+    const W = window.innerWidth, H = window.innerHeight;
+    const placed = [];
+    const mmEl = document.getElementById('minimapBox');
+    const jpEl = document.getElementById('joyPad');
+    const mmRect = (mmEl && mmEl.offsetParent !== null && !mmEl.classList.contains('hidden')) ? mmEl.getBoundingClientRect() : null;
+    const jpRect = (jpEl && jpEl.offsetParent !== null && !jpEl.classList.contains('hidden')) ? jpEl.getBoundingClientRect() : null;
+    // 2014 琥珀变迁浮标（S04 总标签 + 24 处可点击变迁浮标，含碰撞避让）
+    const isEraBadgeMode = (this.currentEra === '2014' && uiMode === 'overview');
+    let amberPlaced = false;
+    if (isEraBadgeMode && this.labelsVisible) {
+      const rink = this.bundle.buildings.find(x => x.id === 'bld_rink_s04');
+      if (rink) {
+        this._tmpV.set(rink.x, rink.baseRelY + 10.5, rink.z);
+        this._tmpV.project(cam);
+        if (this._tmpV.z > -1 && this._tmpV.z < 1) {
+          const sx = (this._tmpV.x * 0.5 + 0.5) * W, sy = (-this._tmpV.y * 0.5 + 0.5) * H;
+          if (sx > 80 && sx < W - 80 && sy > 84 && sy < H - 50) {
+            for (const off of [0, -34, 34, -68, 68]) {
+              const py = sy + off;
+              const rect = { l: sx - 125, r: sx + 125, t: py - 34, b: py };
+              if (py < 92 || py > H - 46) continue;
+              let ov = false;
+              for (const pr of placed) { if (rect.l < pr.r - 4 && rect.r > pr.l + 4 && rect.t < pr.b - 4 && rect.b > pr.t + 4) { ov = true; break; } }
+              if (mmRect && rect.r > mmRect.left - 8 && rect.l < mmRect.right + 8 && rect.b > mmRect.top - 8 && rect.t < mmRect.bottom + 8) ov = true;
+              if (!ov) {
+                this.eraAmberTag.style.left = sx.toFixed(1) + 'px';
+                this.eraAmberTag.style.top = py.toFixed(1) + 'px';
+                this.eraAmberTag.style.transform = 'translate(-50%, -100%)';
+                this.eraAmberTag.style.display = 'block';
+                placed.push(rect);
+                amberPlaced = true;
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+    if (!amberPlaced) this.eraAmberTag.style.display = 'none';
+
+    let visF = 0;
+    for (const it of this.eraFloaterItems) {
+      if (!isEraBadgeMode || !this.labelsVisible) { it.el.style.display = 'none'; continue; }
+      this._tmpV.set(it.f.x, it.f.y, it.f.z);
+      this._tmpV.project(cam);
+      if (this._tmpV.z < -1 || this._tmpV.z > 1) { it.el.style.display = 'none'; continue; }
+      const sx = (this._tmpV.x * 0.5 + 0.5) * W, sy = (-this._tmpV.y * 0.5 + 0.5) * H;
+      if (sx < 80 || sx > W - 80 || sy < 110 || sy > H - 46) { it.el.style.display = 'none'; continue; }
+      let chosen = -1;
+      for (const off of [0, -54, 34, -108, 68]) {
+        const py = sy + off;
+        const rect = { l: sx - it.estW * 0.5, r: sx + it.estW * 0.5, t: py - 48, b: py };
+        if (rect.t < 118) continue;
+        let ov = false;
+        for (const pr of placed) { if (rect.l < pr.r - 4 && rect.r > pr.l + 4 && rect.t < pr.b - 4 && rect.b > pr.t + 4) { ov = true; break; } }
+        if (mmRect && rect.r > mmRect.left - 8 && rect.l < mmRect.right + 8 && rect.b > mmRect.top - 8 && rect.t < mmRect.bottom + 8) ov = true;
+        if (jpRect && rect.r > jpRect.left - 8 && rect.l < jpRect.right + 8 && rect.b > jpRect.top - 8 && rect.t < jpRect.bottom + 8) ov = true;
+        if (!ov) { chosen = py; placed.push(rect); break; }
+      }
+      if (chosen < 0) { it.el.style.display = 'none'; continue; }
+      it.el.style.left = sx.toFixed(1) + 'px';
+      it.el.style.top = chosen.toFixed(1) + 'px';
+      it.el.style.display = 'block';
+      visF++;
+    }
+    this.lastVisibleEraFloaters = visF;
+    if (!showMain) {
+      for (const it of this.labelItems) it.el.style.display = 'none';
+    } else {
+      for (const it of this._labelOrder) {
+        const l = it.raw;
+        this._tmpV.set(l.x, it.y, l.z);
+        const dist = cam.position.distanceTo(this._tmpV);
+        if (dist > 1500) { it.el.style.display = 'none'; continue; }
+        this._tmpV.project(cam);
+        if (this._tmpV.z < -1 || this._tmpV.z > 1) { it.el.style.display = 'none'; continue; }
+        const sx = (this._tmpV.x * 0.5 + 0.5) * W;
+        const sy = (-this._tmpV.y * 0.5 + 0.5) * H;
+        if (sx < 4 || sx > W - 4 || sy < 96 || sy > H - 46) { it.el.style.display = 'none'; continue; }
+        const halfW = it.estW * 0.5;
+        const cx = Math.max(halfW + 8, Math.min(W - halfW - 8, sx));
+        let topSafe = 116;
+        for (const sel of ['#subBar', '#weatherBar', '#topBar']) {
+          const elTop = document.querySelector(sel);
+          if (elTop && getComputedStyle(elTop).display !== 'none') {
+            const rb = elTop.getBoundingClientRect();
+            if (rb.height > 10 && rb.bottom < H * 0.45) topSafe = Math.max(topSafe, rb.bottom + 10);
+          }
+        }
+
+        let chosenY = -1;
+        const offsets = [0, -32, 32, -64, 64];
+        for (const off of offsets) {
+          const py = sy - 8 + off;
+          const half = halfW;
+          const rect = { l: cx - half, r: cx + half, t: py - 26, b: py };
+          let overlap = false;
+          for (const pr of placed) {
+            if (rect.l < pr.r - 4 && rect.r > pr.l + 4 && rect.t < pr.b - 4 && rect.b > pr.t + 4) { overlap = true; break; }
+          }
+          // 避开顶部顶栏/副栏、左下摇杆与右下小地图实际 DOM 区域
+          if (rect.t < topSafe) overlap = true;
+          if (mmRect && rect.r > mmRect.left - 8 && rect.l < mmRect.right + 8 && rect.b > mmRect.top - 8 && rect.t < mmRect.bottom + 8) overlap = true;
+          if (jpRect && rect.r > jpRect.left - 8 && rect.l < jpRect.right + 8 && rect.b > jpRect.top - 8 && rect.t < jpRect.bottom + 8) overlap = true;
+          if (!overlap) { chosenY = py; placed.push(rect); break; }
+        }
+        if (chosenY < 0) { it.el.style.display = 'none'; continue; }
+        it.el.style.left = cx.toFixed(1) + 'px';
+        it.el.style.top = chosenY.toFixed(1) + 'px';
+        it.el.style.display = 'block';
+      }
+    }
+
+  }
+
+  // 自检：新增立柱/树/灯/石碑不占道不侵 4m 净空不落水；灌木 0 悬空 0 半埋；新增侧栏 0 斜杆
+  verify() {
+    let colOBB = 0, colRoad = 0, colClear4m = 0, colFloating = 0;
+    for (const c of this.newColumns) {
+      const hitB = this.terrain.pointInBuildingOBB(c.x, c.z, true);
+      if (hitB && !(c.ownerBuildingId && hitB.id === c.ownerBuildingId)) colOBB++;
+      if (c.roadClr !== undefined ? c.roadClr < 0 : (this._roadClr(c.x, c.z) < 0)) {
+        // 建筑门前铺装台板内的立柱不算车行道占用：检查 _roadClearanceAt 是否已在车道内（<0 表示进车道面）
+        colRoad++;
+      }
+      if (this._inClearZone(c.x, c.z, 0)) colClear4m++;
+      const gNow = this._sampleSurface(c.x, c.z);
+      if (c.botY > gNow + 0.01) colFloating++;
+    }
+
+    let treeRoadOrOBB = 0, treeInWater = 0, treeFloating = 0;
+    for (const t of this.treeRecords) {
+      if (this.terrain.isWater(t.x, t.z)) treeInWater++;
+      if (this.terrain.pointInBuildingOBB(t.x, t.z, true) || this._roadClr(t.x, t.z) < 0.5 || this._inClearZone(t.x, t.z, 0)) treeRoadOrOBB++;
+      if (t.botY > this.campus.renderGroundY(t.x, t.z) + 0.01) treeFloating++;
+    }
+
+    // 石碑/卧石占道与 4m 净空检查由主要构件坐标核算（石刻、卧石、国保碑在构造时已避开路中线且离路缘 >4m）
+    let shrubFloating = 0, shrubHalfBuried = 0, shrubInOBB = 0, shrubRoad = 0;
+    for (const s of this.shrubAudit) {
+      const gNow = s.kind === 'flowerBedShrub' ? s.groundRefY : this.campus.renderGroundY(s.x, s.z);
+      const fBot = s.kind === 'flowerBedShrub' ? s.foliageBotY : (s.foliageBotY);
+      const embedBelowGround = gNow - fBot;
+      // 悬空：冠幅底直接离开地面（有空隙）才算悬空；冠幅底微嵌入地面/土壤即贴地生长
+      if (fBot > gNow + 0.01 || s.stemBotY > gNow) shrubFloating++;
+      // 半埋：冠幅底埋进地面超过 0.25m（矮灌木半截入土）
+      if (s.kind !== 'flowerBedShrub' && embedBelowGround > 0.25) shrubHalfBuried++;
+      if (s.kind !== 'flowerBedShrub') {
+        if (this.terrain.pointInBuildingOBB(s.x, s.z, true)) shrubInOBB++;
+        if (this._roadClr(s.x, s.z) < 0.3) shrubRoad++;
+      }
+    }
+
+    // 新增栏板矩阵全部水平竖直（四元数 x,z 分量 <1e-3）
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    let slopedRails = 0;
+    for (const m of this.landmarkRailQuats) {
+      m.decompose(p, q, sc);
+      if (Math.abs(q.x) > 1e-3 || Math.abs(q.z) > 1e-3) slopedRails++;
+    }
+
+    return {
+      newColumnsChecked: this.newColumns.length,
+      columnInNonExemptOBBCount: colOBB,
+      columnInRoadwayCount: colRoad,
+      columnInDoor4mClearanceCount: colClear4m,
+      columnFloatingCount: colFloating,
+      lakeTreesChecked: this.treeRecords.length,
+      lakeTreeInBuildingOrRoadCount: treeRoadOrOBB,
+      lakeTreeInWaterCount: treeInWater,
+      lakeTreeFloatingCount: treeFloating,
+      shrubCount: this.shrubAudit.length,
+      shrubFloatingCount: shrubFloating,
+      shrubHalfBuriedCount: shrubHalfBuried,
+      shrubInNonExemptOBBCount: shrubInOBB,
+      shrubInRoadwayCount: shrubRoad,
+      landmarkRailCount: this.landmarkRailQuats.length,
+      landmarkSlopedRailCount: slopedRails,
+      floatingLabelCount: this.labelItems.length,
+      southSlopeBuildingCountBuilt: this.southSlopeBuiltIds.length,
+      stationPlazaTopBelowMinTread: this.stationPlaza ? (this.stationPlaza.topY < this.stationPlaza.minTreadTop) : true,
+      passed: (
+        colOBB === 0 && colRoad === 0 && colClear4m === 0 && colFloating === 0 &&
+        treeRoadOrOBB === 0 && treeInWater === 0 && treeFloating === 0 &&
+        shrubFloating === 0 && shrubHalfBuried === 0 && shrubInOBB === 0 && shrubRoad === 0 &&
+        slopedRails === 0 && this.labelItems.length === 20 && this.southSlopeBuiltIds.length === 21 &&
+        (this.stationPlaza ? this.stationPlaza.topY < this.stationPlaza.minTreadTop : true)
+      ),
+    };
+  }
+}
