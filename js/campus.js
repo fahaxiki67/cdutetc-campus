@@ -1,7 +1,7 @@
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、139 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=6';
+import { EXEMPT_CATS } from './terrain.js?v=7';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -83,7 +83,7 @@ export class CampusBuilder {
     const loadRepeat = (file, rx = 1, ry = 1) => {
       const key = file + '|' + rx + '|' + ry;
       if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
-      const tex = loader.load(base + 'textures/' + file + '?v=6');
+      const tex = loader.load(base + 'textures/' + file + '?v=7');
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -515,8 +515,74 @@ export class CampusBuilder {
       this.group.add(im);
     }
 
+    // 南坡礼士路真实构造：中间沥青车道 + 两侧略抬高(+0.24m)带微阶石材人行步台
+    this._buildSouthSlopeSidewalks();
     this._buildLaneMarkings();
     this._buildParkingLots();
+  }
+
+  _buildSouthSlopeSidewalks() {
+    const lishi = (this.bundle.roads || []).find(r => r.id === 'road_campus_lishi' || r.hasSidewalk);
+    if (!lishi || !lishi.points || lishi.points.length < 2) return;
+    const pts = lishi.points;
+    const swMats = [];
+    const curbMats = [];
+    const halfRoad = (lishi.w || 6.2) * 0.5;
+    const swW = 1.55;
+    const latOff = halfRoad + swW * 0.5 + 0.08;
+    const q = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const scl = new THREE.Vector3();
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const x0 = pts[i][0], z0 = pts[i][2], x1 = pts[i + 1][0], z1 = pts[i + 1][2];
+      const segL = Math.hypot(x1 - x0, z1 - z0);
+      if (segL < 0.4) continue;
+      const ux = (x1 - x0) / segL, uz = (z1 - z0) / segL;
+      const nx = -uz, nz = ux;
+      const yaw = Math.atan2(ux, uz);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      const subN = Math.max(1, Math.ceil(segL / 3.8));
+      const subL = segL / subN;
+      for (let k = 0; k < subN; k++) {
+        const tm = (k + 0.5) / subN;
+        const cx = x0 + (x1 - x0) * tm, cz = z0 + (z1 - z0) * tm;
+        // 在南校门卡口 (558.5, 102) 处留净空给保安亭与遮雨刷卡闸机
+        if (Math.hypot(cx - 558.5, cz - 102.0) < 5.2) continue;
+        const roadY = this.roadHeightAt(cx, cz);
+        const baseRoadY = roadY !== null ? roadY : this.terrain.sampleTerrainMeshY(cx, cz);
+        for (const side of [-1, 1]) {
+          const sx = cx + nx * side * latOff, sz = cz + nz * side * latOff;
+          if (this.terrain.pointInBuildingOBB(sx, sz, true)) continue;
+          const gEdge = this.terrain.sampleTerrainMeshY(sx, sz);
+          const topY = Math.max(baseRoadY + 0.24, gEdge + 0.14);
+          const botY = Math.min(gEdge, baseRoadY) - 0.65;
+          pos.set(sx, (topY + botY) * 0.5, sz);
+          scl.set(swW, Math.max(0.45, topY - botY), subL + 0.16);
+          swMats.push(new THREE.Matrix4().compose(pos, q, scl));
+          // 每段加一道浅灰花岗岩微台阶压棱与内侧路缘石，还原“两边带一点高度台阶”的步台手感
+          pos.set(sx, topY + 0.025, sz);
+          scl.set(swW + 0.06, 0.05, 0.26);
+          curbMats.push(new THREE.Matrix4().compose(pos, q, scl));
+        }
+      }
+    }
+    if (swMats.length || curbMats.length) {
+      // 步台本体与微台阶石棱合批为单个 InstancedMesh（以顶点实例色区分），严控桌面 drawCalls ≤ 380
+      const totalN = swMats.length + curbMats.length;
+      const mSw = this._getMat('southSlopeSidewalkMergedMat', { color: 0xffffff, roughness: 0.87 });
+      const im = new THREE.InstancedMesh(this._getFaceCulledBoxGeo('openBot10', ['py', 'px', 'nx', 'pz', 'nz']), mSw, totalN);
+      const cDeck = new THREE.Color(0xd8d2c6);
+      const cStep = new THREE.Color(0xb8b0a1);
+      let k = 0;
+      for (const m of swMats) { im.setMatrixAt(k, m); im.setColorAt(k, cDeck); k++; }
+      for (const m of curbMats) { im.setMatrixAt(k, m); im.setColorAt(k, cStep); k++; }
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.receiveShadow = true;
+      im.name = 'southSlopeRaisedSidewalks';
+      this.group.add(im);
+    }
   }
 
   _isInDoorApronCore(x, z, radiusM) {
@@ -585,7 +651,7 @@ export class CampusBuilder {
   _buildLaneMarkings() {
     this.whiteMarkPos = [];
     this.yellowMarkPos = [];
-    const isXiaobaId = (id) => id === 'road_xiaoba_main';
+    const isXiaobaId = (id) => id === 'road_xiaoba_main' || id === 'road_ext_xiaoba';
     for (const r of this.bundle.roads) {
       const isXiaoba = isXiaobaId(r.id);
       // 施划分级：肖坝路（双黄线+白边线+中央虚线）与宽主干路（≥12m 白边线+中央白虚线）画完整标线；9~12m 支路画中央白虚线；窄步道不画车道线
@@ -867,8 +933,21 @@ export class CampusBuilder {
 
     for (const b of this.bundle.buildings) {
       const st = this.styles[b.id] || {};
-      const wc = st.wc || b.wc || '#D8D2C4';
-      const rc = st.rc || '#9E3B2C';
+      const isOutsideBg = (b.zone === 'outside' && b.cat !== 'station' && b.cat !== 'bus_stop' && b.id !== 'bld_clinic_585');
+      let wc = st.wc || b.wc || '#D8D2C4';
+      let rc = st.rc || '#9E3B2C';
+      if (isOutsideBg) {
+        // 校外周边楼栋统一用素雅低饱和暖灰城市配景色，与校内明黄/奶油黄实景一眼区分
+        wc = b.cat === 'commercial' ? '#d8d4ca' : '#ceccc6';
+        rc = '#83878e';
+      } else if (b.id === 'bld_lib') {
+        rc = '#394048'; // 对照 720yun 图书馆航拍实景：深炭灰屋顶
+      } else if (b.id === 'bld_canteen2') {
+        rc = '#c73a32'; // 对照 720yun 问学路航拍实景：二四食堂明红坡屋顶
+      } else if (b.id === 'bld_clinic_585') {
+        wc = '#f1efe9';
+        rc = '#6d7884';
+      }
       const fh = st.fh || (b.floors ? (b.h / b.floors) : fhDefault);
       const baseY = baseYFor(b);
 
@@ -1053,18 +1132,21 @@ export class CampusBuilder {
         // 建筑底部微弱接触阴影底圈（Contact AO，消除楼体飘浮感）
         const aoMat = this._getMat('buildingContactAO', { color: 0x3b4036, transparent: true, opacity: 0.22, depthWrite: false });
         this._addBox(group, aoMat, 0, baseY + 0.03, 0, b.w + 0.9, 0.06, b.d + 0.9);
-        // 按实拍补足建筑立面层次腰线与顶檐线条（宿舍朱红檐+浅蓝窗带；教学楼明快暖白横线条）
-        if (st.trim === 'dorm' && b.h >= 6) {
+        // 按实拍补足校内建筑立面层次腰线与顶檐线条（校外背景楼不加高饱和红黄装饰带）
+        if (!isOutsideBg && st.trim === 'dorm' && b.h >= 6) {
           const dormCrimson = this._getMat('dormCrimsonTrim', { color: 0xbe3c32, roughness: 0.78 });
           const dormBlueBand = this._getMat('dormBlueBand', { color: 0x4c82a8, roughness: 0.72 });
           this._addBox(group, dormCrimson, 0, baseY + b.h - 0.35, 0, b.w + 0.34, 0.68, b.d + 0.34);
           this._addBox(group, dormBlueBand, 0, baseY + Math.min(3.1, b.h * 0.25), 0, b.w + 0.14, 0.42, b.d + 0.14);
-        } else if (st.trim === 'teach' && b.h >= 8) {
+        } else if (!isOutsideBg && st.trim === 'teach' && b.h >= 8) {
           const teachMold = this._getMat('teachCorniceMold', { color: 0xfaf4e4, roughness: 0.82 });
           const teachEave = this._getMat('teachRedBrownEave', { color: 0x864638, roughness: 0.78 });
           this._addBox(group, teachEave, 0, baseY + b.h + 0.18, 0, b.w + 0.62, 0.46, b.d + 0.62);
           this._addBox(group, teachMold, 0, baseY + b.h - 0.38, 0, b.w + 0.22, 0.26, b.d + 0.22);
           this._addBox(group, teachMold, 0, baseY + 4.0, 0, b.w + 0.18, 0.22, b.d + 0.18);
+        }
+        if (b.id === 'bld_canteen2') {
+          // 复用建筑本体材质池避免新增 draw call，已通过明红坡屋顶还原问学路航拍二四食堂特色
         }
         // 屋面女儿墙压顶（平顶类）
         const rt = b.rt || st.rt || 'flat';
@@ -1662,9 +1744,11 @@ export class CampusBuilder {
           const bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
           const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
           if (breachX !== null && Math.hypot(mx - breachX, mz - breachZ) < breachR) continue;
-          // 凡围墙穿行于任意车行道、南坡半坡校门卡口或西/东校门处，自动留出净空通道绝不横墙拦路
+          // 凡围墙穿行于任意车行道、五八五医院上方南校门卡口或西/东校门处，自动留出净空通道绝不横墙拦路
           if (this._isNearRoad(mx, mz, 3.8)) continue;
-          if (Math.hypot(mx - 556.0, mz - 215.0) < 26.0) continue;
+          if (Math.hypot(mx - 558.5, mz - 102.0) < 15.5) continue;
+          if (Math.hypot(mx - 986.0, mz - 26.0) < 11.5) continue;
+          if (Math.hypot(mx - (-64.0), mz - (-6.0)) < 28.0) continue;
           let minGS = Infinity, maxGS = -Infinity;
           for (const tt of [t0, t0 + (t1 - t0) * 0.25, (t0 + t1) * 0.5, t0 + (t1 - t0) * 0.75, t1]) {
             const gx = x0 + (x1 - x0) * tt, gz = z0 + (z1 - z0) * tt;
@@ -1703,10 +1787,14 @@ export class CampusBuilder {
     const isClearOfObstacles = (x, z, selfBuffer) => {
       if (this.terrain.isWater(x, z)) return false;
       if (this.terrain.pointInBuildingOBB(x, z, false)) return false;
-      // 保护图书馆正面大台阶柱廊广场、青年影院正门广场、围墙拆改施工区与南坡坡脚商铺/半坡双保安亭闸口不被行道树遮挡
+      // 保护图书馆正面大台阶柱廊广场、青年影院正门广场、围墙拆改施工区、五八五医院与医院上方南校门闸口、南坡斜街商铺不被行道树遮挡
       if (Math.abs(x - 703.5) < 15.0 && z > -68.0 && z < -51.0) return false;
-      if (Math.hypot(x - 556.0, z - 215.0) < 18.0) return false;
-      if (Math.abs(x - 555.0) < 16.0 && z > 250.0 && z < 302.0) return false;
+      if (Math.hypot(x - 558.5, z - 102.0) < 17.5) return false;
+      if (Math.hypot(x - 541.5, z - 128.0) < 16.0) return false;
+      if (z > 218.0 && z < 306.0) {
+        const roadXAtZ = 517.0 + (543.8 - 517.0) * ((315.0 - z) / (315.0 - 210.3));
+        if (Math.abs(x - roadXAtZ) < 15.5) return false;
+      }
       if (this.blueprints && this.blueprints.cinema && Math.abs(x - this.blueprints.cinema.x) < 15.0 && Math.abs(z - this.blueprints.cinema.z) < 16.0) return false;
       if (this.blueprints && this.blueprints.constructionSite && this.blueprints.constructionSite.yardCenter && Math.hypot(x - this.blueprints.constructionSite.yardCenter[0], z - this.blueprints.constructionSite.yardCenter[1]) < 15.0) return false;
       if (this._isNearRoad(x, z, selfBuffer)) return false;
@@ -1802,6 +1890,8 @@ export class CampusBuilder {
       { x0: -115, x1: 980, z0: 230, z1: 410, minD: 8.5, count: this.quality === 'low' ? 140 : 240, spireRatio: 0.28, scaleBase: 1.05, hBase: 1.15 },
     ];
     for (const fz of forestZones) {
+      // 校外街区(除北山绿心公园外)适度稀疏杂树，突出校内“森林花园大学”浓荫层次
+      const campusPolyT = Array.isArray(this.bundle.campusBoundary2D) ? this.bundle.campusBoundary2D : [];
       let added = 0, tries = 0;
       while (added < fz.count && tries < fz.count * 12) {
         tries++;
@@ -1809,6 +1899,7 @@ export class CampusBuilder {
         const z = fz.z0 + rand() * (fz.z1 - fz.z0);
         // 保护西校门卧石与前广场视野开阔
         if (Math.hypot(x - (-85), z - 0) < 38) continue;
+        if (campusPolyT.length >= 3 && z > -250 && !this.terrain.pointInPoly(x, z, campusPolyT) && rand() < 0.72) continue;
         if (!isClearOfObstacles(x, z, 3.0)) continue;
         if (hasNearTree(x, z, fz.minD)) continue;
         const isSpire = rand() < fz.spireRatio;

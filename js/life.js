@@ -526,7 +526,7 @@ export class CampusLife {
     const roadClr = (x, z) => this.campus._roadClearanceAt ? this.campus._roadClearanceAt(x, z) : 2.0;
 
     // 1. 沿主干道（西物大道清运车走廊、问学路、晨曦路、芳林路）布设 6 组分类垃圾桶点位（蓝可回收/绿厨余/灰其他）
-    const preferIds = ['road_campus_xiwu', 'road_campus_wenxue', 'road_campus_chenxi', 'road_campus_fanglin', 'road_campus_lishi'];
+    const preferIds = ['road_campus_xiwu', 'road_campus_wenxue', 'road_campus_chenxi_w', 'road_campus_fanglin', 'road_campus_lishi'];
     const targetRoads = preferIds.map(id => this.roadPolylines.find(r => r.id === id)).filter(Boolean);
     const xiwuRoad = this.roadPolylines.find(r => r.id === 'road_campus_xiwu');
     const xiwuCorr = xiwuRoad ? this._computeSafeCorridor(xiwuRoad) : null;
@@ -540,7 +540,7 @@ export class CampusLife {
       { rid: 'road_campus_xiwu', frac: xiwuFrac(0.50), side: 1 },
       { rid: 'road_campus_xiwu', frac: xiwuFrac(0.82), side: 1 },
       { rid: 'road_campus_wenxue', frac: 0.35, side: 1 },
-      { rid: 'road_campus_chenxi', frac: 0.48, side: 1 },
+      { rid: 'road_campus_chenxi_w', frac: 0.48, side: 1 },
       { rid: 'road_campus_fanglin', frac: 0.45, side: -1 },
     ];
     for (const sp of stationSpecs) {
@@ -609,7 +609,7 @@ export class CampusLife {
     }
 
     // 2. 3 名穿橙色反光背心持扫帚清扫的环卫工人（走校园主干道验证过的硬化安全走廊边缘）
-    const workerRoadIds = ['road_campus_xiwu', 'road_campus_wenxue', 'road_campus_chenxi'];
+    const workerRoadIds = ['road_campus_xiwu', 'road_campus_wenxue', 'road_campus_chenxi_w'];
     for (let i = 0; i < workerRoadIds.length; i++) {
       let road = this.roadPolylines.find(r => r.id === workerRoadIds[i]);
       let corr = road ? this._computeSafeCorridor(road) : null;

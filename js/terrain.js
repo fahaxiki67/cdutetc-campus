@@ -245,13 +245,16 @@ export class GradedTerrain {
     const colors = new Float32Array(rnx * rnz * 3);
     this.meshVertY = new Float32Array(rnx * rnz);
 
-    // 乐山湿润多雨的明润鲜翠草坡色阶（告别干枯灰黄地面）
+    // 乐山湿润多雨的明润鲜翠草坡色阶（校内）vs 低调柔暖灰城市背景底色（校外周边街区，保留北山绿心公园翠绿）
     const cLow = new THREE.Color('#95cf72');
     const cMid = new THREE.Color('#77be5a');
     const cHigh = new THREE.Color('#5ba647');
     const cFlat = new THREE.Color('#e2dfd2');
     const cBank = new THREE.Color('#86b064');
     const cWaterBed = new THREE.Color('#427c74');
+    const cOutsideUrban = new THREE.Color('#c8c5bc');
+    const cOutsideUrbanDark = new THREE.Color('#b6b4ab');
+    const campusPoly = Array.isArray(this.bundle.campusBoundary2D) ? this.bundle.campusBoundary2D : [];
     const tmp = new THREE.Color();
 
     for (let ri = 0; ri < rnx; ri++) {
@@ -284,6 +287,15 @@ export class GradedTerrain {
         tmp.copy(cLow).lerp(cMid, Math.min(t * 1.4, 1));
         if (t > 0.6) tmp.lerp(cHigh, (t - 0.6) * 1.8);
         if (this.sampleOfficialY(x, z) !== this.sampleGridY(x, z) || this._nearNonExPad(x, z)) tmp.lerp(cFlat, 0.35);
+        // 校外城市街区自然退为柔和暖灰底色（保留北侧城市绿心山林青翠与大渡河江水），一眼区分校内与校外
+        const inCampus = campusPoly.length >= 3 ? this.pointInPoly(x, z, campusPoly) : true;
+        const isNorthPark = (z < -265 && x > -40);
+        if (!inCampus && !isNorthPark && !isLakePoly) {
+          const dEdge = this.distToPolyEdge(x, z, campusPoly);
+          const urbanW = Math.min(1.0, Math.max(0.28, (dEdge + 4.0) / 18.0));
+          const uTone = tmp.clone().copy(cOutsideUrban).lerp(cOutsideUrbanDark, Math.min(1, Math.max(0, (z - 120) / 480)));
+          tmp.lerp(uTone, urbanW * 0.86);
+        }
         if (isLakePoly) tmp.copy(cWaterBed);
         else if (this._nearLakeBank(x, z, 6.0)) tmp.lerp(cBank, 0.45);
         const n = Math.sin(x * 0.37 + z * 0.23) * Math.cos(z * 0.41 - x * 0.19) * 0.02;
@@ -321,7 +333,7 @@ export class GradedTerrain {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.95, metalness: 0.0, flatShading: false,
     });
-    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/grass_meadow.webp?v=6';
+    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/grass_meadow.webp?v=7';
     new THREE.TextureLoader().load(texUrl, (tex) => {
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;

@@ -1196,9 +1196,9 @@
         "id": "stamp_nanpo",
         "linkedBuildingId": "bld_gatehouse_south",
         "origLinkedBuildingId": "bld_gate_south_main",
-        "x": 538.1,
-        "z": 303.0,
-        "y": -3.54,
+        "x": 531.5,
+        "z": 292.0,
+        "y": -3.86,
         "facingRad": -0.588,
         "triggerRadiusM": 5.0,
         "doorCapX": 535.0,
@@ -1215,10 +1215,10 @@
         "name": "南坡路口早点铺阿姨",
         "text": "“包子豆浆拿好，跑快点，上山铃响了可不等人！”",
         "linkedBuildingId": "bld_gate_south_main",
-        "x": 511.0,
-        "z": 296.876,
-        "y": -3.37,
-        "facingRad": -0.4049,
+        "x": 516.8,
+        "z": 294.5,
+        "y": -3.54,
+        "facingRad": 1.25,
         "origSpotXZ": [
           515.0,
           316.0
@@ -1333,9 +1333,9 @@
         "name": "操场夜跑同学",
         "text": "“南边看台的风最凉快，跑完两圈再去南坡吃宵夜！”",
         "linkedBuildingId": "bld_track_main",
-        "x": 919.706,
-        "z": 34.17,
-        "y": 24.949,
+        "x": 805.0,
+        "z": 154.0,
+        "y": 24.34,
         "facingRad": -0.6032,
         "origSpotXZ": [
           890.0,
@@ -1380,7 +1380,7 @@
     "name": "围墙拆改小型施工区",
     "wallBreachCenter": [
       30.4,
-      38.7
+      38.75
     ],
     "wallBreachRadiusM": 6.2,
     "yardCenter": [

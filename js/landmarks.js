@@ -1,7 +1,7 @@
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=6';
-import { EXEMPT_CATS } from './terrain.js?v=6';
+import { cleanText } from './text_utils.js?v=7';
+import { EXEMPT_CATS } from './terrain.js?v=7';
 
 class SignAtlas {
   constructor() {
@@ -252,6 +252,7 @@ export class LandmarkManager {
 
     this.atlas.add('cinemaName', { text: bp.cinema.name || '理工青年影院', sub: bp.cinema.subName || '经管实验教学中心 · 礼堂', bg: '#1E3C5A', fg: '#F5CF6B', subFg: '#DCE8F5', border: '#6DA3D6' }, 5.2, 1.15);
     this.atlas.add('southGateSign', { text: '南校门 · 礼士路', sub: '车辆抬杆通行 · 行人刷卡入校', bg: '#6E261E', fg: '#F8D878', subFg: '#F2E4C8', border: '#D4A84F', serif: true }, 6.8, 1.15);
+    this.atlas.add('clinic585Sign', { text: '✚ 核工业五八五医院', sub: '校医院 · 南坡门诊', bg: '#F8F9FA', fg: '#C62828', subFg: '#2F4858', border: '#D32F2F' }, 5.6, 1.12);
     this.atlas.add('guardSign', { text: '保安值班室', bg: '#1D4468', fg: '#FFFFFF', border: '#9CC4E4' }, 2.4, 0.65);
     this.atlas.add('constSign', { text: '围墙修缮施工', sub: '注意安全 · 敬请绕行', bg: '#E6A817', fg: '#1D1A16', subFg: '#2B251C', border: '#1F1C18' }, 3.2, 1.25);
     const posterThemes = [
@@ -1513,101 +1514,114 @@ export class LandmarkManager {
     const mBarrierRed = this._mat('npBarrierRed', { color: 0xc92c22, roughness: 0.48 });
     const mGateLed = this._mat('npTurnstileLed', { color: 0x26b56d, emissive: 0x1a8f52, emissiveIntensity: 0.45, roughness: 0.35 });
 
-    // 1) 南坡坡脚两侧生活超市、早点、便利店、打印文具铺（Z=260..290，紧贴道路两侧退让 ≥3.8m 不占车行道）
-    const shopRows = [
-      { side: -1, x: 543.8, z: 288.0, awIdx: 0, signIdx: 0 },
-      { side: -1, x: 544.0, z: 274.5, awIdx: 2, signIdx: 1 },
-      { side: -1, x: 544.2, z: 261.0, awIdx: 1, signIdx: 2 },
-      { side: 1,  x: 566.6, z: 288.0, awIdx: 3, signIdx: 3 },
-      { side: 1,  x: 566.8, z: 274.5, awIdx: 4, signIdx: 4 },
-      { side: 1,  x: 567.0, z: 261.0, awIdx: 5, signIdx: 5 },
+    // 1) 南坡坡脚两侧生活超市、早点、便利店、打印文具铺（严格贴合 OSM 真南坡斜路 (517,315)->(543.8,210.3) 两侧退让于步台外侧，不占车道不撞步台）
+    const slopeDX = 543.8 - 517.0, slopeDZ = 210.3 - 315.0;
+    const slopeL = Math.hypot(slopeDX, slopeDZ);
+    const uxS = slopeDX / slopeL, uzS = slopeDZ / slopeL;
+    const nxS = -uzS, nzS = uxS; // 沿上山方向(+uxS,+uzS)的右侧(+东)法向
+    const shopYaw = Math.atan2(uxS, uzS);
+    const shopSpecs = [
+      { t: 0.22, side: -1, awIdx: 0, signIdx: 0 },
+      { t: 0.36, side: -1, awIdx: 2, signIdx: 1 },
+      { t: 0.50, side: -1, awIdx: 1, signIdx: 2 },
+      { t: 0.22, side:  1, awIdx: 3, signIdx: 3 },
+      { t: 0.36, side:  1, awIdx: 4, signIdx: 4 },
+      { t: 0.50, side:  1, awIdx: 5, signIdx: 5 },
     ];
-    for (const sh of shopRows) {
-      const sw = 5.4, sd = 10.4, shH = 4.2;
-      const gMid = this.campus.renderGroundY(sh.x, sh.z);
+    for (const sh of shopSpecs) {
+      const roadX = 517.0 + slopeDX * sh.t;
+      const roadZ = 315.0 + slopeDZ * sh.t;
+      const latD = 9.4; // 车道半宽3.1 + 步台1.65 + 商铺半宽2.6 + 退让雨棚2.05
+      const sx = roadX + nxS * sh.side * latD;
+      const sz = roadZ + nzS * sh.side * latD;
+      const sw = 5.0, sd = 10.2, shH = 4.2;
+      const gMid = this.campus.renderGroundY(sx, sz);
       const gMin = Math.min(
-        this.campus.renderGroundY(sh.x - 2.5, sh.z - 5.0),
-        this.campus.renderGroundY(sh.x + 2.5, sh.z + 5.0),
+        this.campus.renderGroundY(sx - 2.2, sz - 4.5),
+        this.campus.renderGroundY(sx + 2.2, sz + 4.5),
         gMid
       );
-      const baseTop = gMid + 0.18;
-      const baseBot = gMin - 0.85;
-      // 实心台基与两开间临街商铺体量
-      this._pushBox(this.mStoneLight, sh.x, (baseBot + baseTop) * 0.5, sh.z, sw + 0.5, baseTop - baseBot, sd + 0.5);
-      this._pushBox(mShopWall, sh.x, baseTop + shH * 0.5, sh.z, sw, shH, sd);
-      this._pushBox(mShopRoof, sh.x, baseTop + shH + 0.24, sh.z, sw + 0.45, 0.48, sd + 0.45);
-      // 朝向南坡主路一侧（西侧朝 +X，东侧朝 -X）：玻璃橱窗 + 彩色雨棚 + 招幌店招
-      const faceDir = -sh.side; // side=-1 在路西，店面朝 +X (+1)；side=+1 在路东，店面朝 -X (-1)
-      const wallX = sh.x + faceDir * (sw * 0.5 + 0.04);
-      this._pushBox(this.mRailDark, wallX, baseTop + 1.45, sh.z, 0.10, 2.35, sd * 0.78);
-      this._pushBox(this.mWindowGlass, wallX + faceDir * 0.05, baseTop + 1.45, sh.z, 0.05, 2.15, sd * 0.74);
+      const baseTop = gMid + 0.20;
+      const baseBot = gMin - 0.90;
+      this._pushBox(this.mStoneLight, sx, (baseBot + baseTop) * 0.5, sz, sw + 0.5, baseTop - baseBot, sd + 0.5, 0, shopYaw, 0);
+      this._pushBox(mShopWall, sx, baseTop + shH * 0.5, sz, sw, shH, sd, 0, shopYaw, 0);
+      this._pushBox(mShopRoof, sx, baseTop + shH + 0.24, sz, sw + 0.45, 0.48, sd + 0.45, 0, shopYaw, 0);
+      // 朝向南坡斜路一侧的橱窗 + 彩色雨棚 + 店招（局部 +X 朝东侧法向）
+      const faceDir = -sh.side; // side=-1 在路西，朝 +nxS(+1)；side=+1 在路东，朝 -nxS(-1)
+      const offWin = sw * 0.5 + 0.05;
+      this._pushBox(this.mRailDark, sx + nxS * faceDir * offWin, baseTop + 1.45, sz + nzS * faceDir * offWin, 0.10, 2.35, sd * 0.78, 0, shopYaw, 0);
+      this._pushBox(this.mWindowGlass, sx + nxS * faceDir * (offWin + 0.05), baseTop + 1.45, sz + nzS * faceDir * (offWin + 0.05), 0.05, 2.15, sd * 0.74, 0, shopYaw, 0);
       const awMat = this.awningMats[sh.awIdx % this.awningMats.length];
-      const awX = sh.x + faceDir * (sw * 0.5 + 0.82);
-      this._pushBox(awMat, awX, baseTop + 2.96, sh.z, 1.75, 0.14, sd * 0.96);
-      this._pushBox(awMat, sh.x + faceDir * (sw * 0.5 + 1.65), baseTop + 3.40, sh.z, 0.14, 0.82, sd * 0.96);
+      const offAw = sw * 0.5 + 0.80;
+      this._pushBox(awMat, sx + nxS * faceDir * offAw, baseTop + 2.96, sz + nzS * faceDir * offAw, 1.65, 0.14, sd * 0.96, 0, shopYaw, 0);
+      const offF = sw * 0.5 + 1.58;
+      this._pushBox(awMat, sx + nxS * faceDir * offF, baseTop + 3.40, sz + nzS * faceDir * offF, 0.14, 0.82, sd * 0.96, 0, shopYaw, 0);
       const skey = this.shopSignRects.length ? this.shopSignRects[sh.signIdx % this.shopSignRects.length] : null;
       if (skey) {
-        const signYaw = faceDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
-        this._pushSignQuadWorld(skey, 4.4, sh.x + faceDir * (sw * 0.5 + 1.74), baseTop + 3.40, sh.z, signYaw, 0.76);
+        // 严格按面向车道的法向量计算 signYaw，确保商铺招牌文字 100% 正向不镜像！
+        const signYaw = Math.atan2(nxS * faceDir, nzS * faceDir);
+        this._pushSignQuadWorld(skey, 4.3, sx + nxS * faceDir * (offF + 0.10), baseTop + 3.40, sz + nzS * faceDir * (offF + 0.10), signYaw, 0.74);
       }
     }
 
-    // 2) 半坡南校门卡口（Z = 215.0，X = 556.0 跨礼士路大坡）
-    const gateZ = 215.0;
-    const roadCX = 556.0;
+    // 1b) 核工业五八五医院（南坡路西侧 X=541.5, Z=128.0）东立面醒目红十字院名牌，紧接医院再往上是南校门
+    const clinicB = this.bundle.buildings.find(x => x.id === 'bld_clinic_585');
+    if (clinicB) {
+      const cy = clinicB.baseRelY + Math.min(clinicB.h - 1.2, 6.2);
+      this._pushSignQuadWorld('clinic585Sign', 5.4, clinicB.x + clinicB.w * 0.5 + 0.14, cy, clinicB.z, Math.PI * 0.5, 1.08);
+    }
+
+    // 2) 五八五医院上方南校门卡口（Z = 102.0，X = 558.5 跨 OSM 真南坡礼士路斜坡）
+    const gateZ = 102.0;
+    const roadCX = 558.5;
     const gGateCenter = this.campus.renderGroundY(roadCX, gateZ);
 
-    // 2a. 左右对称两座保安亭（西亭 X=548.2 与 bld_gatehouse_south 同位强化装饰；东亭 X=564.2 对称实建）
-    for (const gh of [{ x: 548.2, faceSign: 1, buildBody: false }, { x: 564.2, faceSign: -1, buildBody: true }]) {
+    // 2a. 左右对称两座保安亭（西亭 X=549.8 与 bld_gatehouse_south 同位强化装饰；东亭 X=567.2 对称实建，留足车行道与步台净空）
+    for (const gh of [{ x: 549.8, faceSign: 1, buildBody: false }, { x: 567.2, faceSign: -1, buildBody: true }]) {
       const gg = this.campus.renderGroundY(gh.x, gateZ);
       const botY = gg - 0.85;
       const topBase = gg + 0.25;
-      this._pushBox(this.mStoneLight, gh.x, (botY + topBase) * 0.5, gateZ, 4.6, topBase - botY, 4.6);
+      this._pushBox(this.mStoneLight, gh.x, (botY + topBase) * 0.5, gateZ, 4.4, topBase - botY, 4.4);
       if (gh.buildBody) {
-        this._pushBox(mGateGuardWall, gh.x, topBase + 1.65, gateZ, 4.1, 3.3, 4.1);
+        this._pushBox(mGateGuardWall, gh.x, topBase + 1.65, gateZ, 3.9, 3.3, 3.9);
       }
       // 全景蓝玻璃观察窗（朝向大坡人车通道）+ 挑檐坡屋顶 + 「保安值班室」铭牌
-      this._pushBox(this.mBlueGlass, gh.x + gh.faceSign * 2.08, topBase + 1.85, gateZ, 0.10, 1.35, 3.0);
-      this._pushBox(this.mBlueGlass, gh.x, topBase + 1.85, gateZ + 2.08, 2.8, 1.35, 0.10);
-      this._pushBox(mGateRoof, gh.x, topBase + 3.42, gateZ, 4.95, 0.34, 4.95);
-      this._pushBox(this.mRedPaint, gh.x, topBase + 3.68, gateZ, 4.35, 0.24, 4.35);
-      this._pushSignOnGroupFace('guardSign', 2.4, 0.56, gh.x, topBase + 3.16, gateZ, 0, 0, 0, 2.15, 1);
+      this._pushBox(this.mBlueGlass, gh.x + gh.faceSign * 1.98, topBase + 1.85, gateZ, 0.10, 1.35, 2.8);
+      this._pushBox(this.mBlueGlass, gh.x, topBase + 1.85, gateZ + 1.98, 2.6, 1.35, 0.10);
+      this._pushBox(mGateRoof, gh.x, topBase + 3.42, gateZ, 4.75, 0.34, 4.75);
+      this._pushBox(this.mRedPaint, gh.x, topBase + 3.68, gateZ, 4.15, 0.24, 4.15);
+      this._pushSignOnGroupFace('guardSign', 2.4, 0.56, gh.x, topBase + 3.16, gateZ, 0, 0, 0, 2.08, 1);
       this.newColumns.push({ x: gh.x, z: gateZ, botY, refY: gg, tag: 'nanpoGuardhouse', ownerBuildingId: 'bld_gatehouse_south', roadClr: this._roadClr(gh.x, gateZ) });
     }
 
-    // 2b. 两侧遮雨小棚 + 棚下人行刷卡闸机通道（西人行道 X=551.12，东人行道 X=560.95，严守保安亭与车行道之间净空）
-    for (const laneX of [551.12, 560.95]) {
+    // 2b. 两侧遮雨小棚 + 棚下人行刷卡闸机通道（西人行道 X=553.4，东人行道 X=563.7，严守车行道半宽 3.1m 之外净空 ≥0.6m）
+    for (const laneX of [553.4, 563.7]) {
       const gl = this.campus.renderGroundY(laneX, gateZ);
       const roofY = gl + 2.86;
-      // 4 根银灰钢立柱撑起遮雨小棚
-      for (const [dx, dz] of [[-0.48, -1.65], [0.48, -1.65], [-0.48, 1.65], [0.48, 1.65]]) {
+      for (const [dx, dz] of [[-0.42, -1.55], [0.42, -1.55], [-0.42, 1.55], [0.42, 1.55]]) {
         const px = laneX + dx, pz = gateZ + dz;
         const gp = this.campus.renderGroundY(px, pz);
         this._pushCyl(this.mSteelSilver, px, (gp - 0.65 + roofY) * 0.5, pz, 0.12, roofY - (gp - 0.65));
         this.newColumns.push({ x: px, z: pz, botY: gp - 0.65, refY: gp, tag: 'nanpoPedCanopyPost', ownerBuildingId: 'bld_gate_south_main', roadClr: this._roadClr(px, pz) });
       }
-      // 遮雨小棚顶板 + 侧边框
       this._pushBox(mCanopyBlue, laneX, roofY + 0.08, gateZ, 1.76, 0.12, 3.95);
       this._pushBox(this.mSteelSilver, laneX, roofY - 0.02, gateZ, 1.84, 0.10, 4.02);
-      // 棚下两台不锈钢刷卡翼闸闸机（配绿色刷卡感应面）
-      for (const tx of [laneX - 0.44, laneX + 0.44]) {
+      for (const tx of [laneX - 0.42, laneX + 0.42]) {
         const gt = this.campus.renderGroundY(tx, gateZ);
         this._pushBox(this.mSteelSilver, tx, gt + 0.52, gateZ, 0.22, 1.04, 1.28);
         this._pushBox(mGateLed, tx, gt + 1.06, gateZ + 0.42, 0.18, 0.05, 0.28);
       }
-      // 中间半透明翼闸小扇板（留出通畅刷卡通道）
       this._pushBox(this.mBlueGlass, laneX - 0.18, gl + 0.56, gateZ, 0.24, 0.58, 0.06);
       this._pushBox(this.mBlueGlass, laneX + 0.18, gl + 0.56, gateZ, 0.24, 0.58, 0.06);
     }
 
-    // 2c. 中间车行道电动抬杆道闸（左右路肩机箱严守车行道外，红白相间抬杆清晰醒目）
-    for (const [bx, armDir, liftAngle] of [[552.08, 1, 0.48], [560.05, -1, 0.04]]) {
+    // 2c. 中间车行道电动抬杆道闸（左右路肩机箱严守车行道外 ≥0.6m，红白相间抬杆清晰醒目）
+    for (const [bx, armDir, liftAngle] of [[554.6, 1, 0.48], [562.4, -1, 0.04]]) {
       const gb = this.campus.renderGroundY(bx, gateZ);
       this._pushBox(this.mStoneLight, bx, gb - 0.25, gateZ, 0.56, 0.85, 0.56);
       this._pushBox(mBarrierYellow, bx, gb + 0.62, gateZ, 0.40, 1.08, 0.36);
       this._pushBox(this.mGraniteDark, bx, gb + 1.18, gateZ, 0.44, 0.10, 0.40);
-      // 红白分节抬杆（左侧微抬放行、右侧水平阻车，均非斜栏板）
-      const armLen = 3.5;
+      const armLen = 3.3;
       const segs = 7;
       const pivotY = gb + 0.96;
       for (let s = 0; s < segs; s++) {
@@ -1620,35 +1634,33 @@ export class LandmarkManager {
       this.newColumns.push({ x: bx, z: gateZ, botY: gb - 0.65, refY: gb, tag: 'nanpoVehicleBarrier', ownerBuildingId: 'bld_gate_south_main', roadClr: this._roadClr(bx, gateZ) });
     }
 
-    // 2d. 左右延伸校园铁艺围墙栅栏（从两座保安亭向东西坡肩各延伸 12m，彻底圈出校门卡口边界）
+    // 2d. 左右延伸校园铁艺围墙栅栏（从两座保安亭向东西衔接校园外围墙两端，无缝闭合）
     const buildIronFenceSpan = (x0, x1) => {
       const len = Math.abs(x1 - x0);
-      const segN = Math.max(4, Math.round(len / 2.4));
+      const segN = Math.max(3, Math.round(len / 2.2));
       for (let i = 0; i < segN; i++) {
         const sx0 = x0 + (x1 - x0) * (i / segN);
         const sx1 = x0 + (x1 - x0) * ((i + 1) / segN);
         const mx = (sx0 + sx1) * 0.5;
         const segW = Math.abs(sx1 - sx0);
         const gm = this.campus.renderGroundY(mx, gateZ);
-        // 矮石基座 + 铁艺上下横杆 + 竖向栅栏立柱（严格水平竖直）
         this._pushBox(this.mStoneWarm, mx, gm + 0.12, gateZ, segW + 0.04, 0.85, 0.28);
         this._pushBox(this.mRailDark, mx, gm + 0.68, gateZ, segW, 0.07, 0.07);
         this._pushBox(this.mRailDark, mx, gm + 2.05, gateZ, segW, 0.07, 0.07);
-        for (let p = 0; p < 6; p++) {
-          const px = sx0 + (sx1 - sx0) * ((p + 0.5) / 6);
+        for (let p = 0; p < 5; p++) {
+          const px = sx0 + (sx1 - sx0) * ((p + 0.5) / 5);
           this._pushBox(this.mRailDark, px, gm + 1.38, gateZ, 0.045, 1.44, 0.045);
         }
-        // 主砖石方柱
         this._pushBox(this.mStoneLight, sx0, gm + 0.95, gateZ, 0.36, 2.45, 0.36);
       }
     };
-    buildIronFenceSpan(533.8, 545.8);
-    buildIronFenceSpan(566.5, 578.5);
+    buildIronFenceSpan(544.5, 548.4);
+    buildIronFenceSpan(568.5, 576.5);
 
     // 2e. 跨双保安亭上空的简洁现代南校门横梁门额（「南校门 · 礼士路」，净高 ≥4.8m 绝不挡车）
     const archY = gGateCenter + 5.15;
-    this._pushBox(this.mSteelBrown, roadCX, archY, gateZ, 16.4, 1.18, 0.65);
-    this._pushBox(this.mGold, roadCX, archY + 0.64, gateZ, 16.7, 0.12, 0.72);
+    this._pushBox(this.mSteelBrown, roadCX, archY, gateZ, 16.0, 1.18, 0.65);
+    this._pushBox(this.mGold, roadCX, archY + 0.64, gateZ, 16.3, 0.12, 0.72);
     this._pushSignOnGroupFace('southGateSign', 6.8, 1.05, roadCX, archY, gateZ, 0, 0, 0, 0.35, 1);
     this._pushSignOnGroupFace('southGateSign', 6.8, 1.05, roadCX, archY, gateZ, 0, 0, 0, 0.35, -1);
   }

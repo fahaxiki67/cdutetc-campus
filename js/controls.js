@@ -1,6 +1,6 @@
 // 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=6';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=7';
 
 export function isPortraitMobile() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -274,12 +274,12 @@ export class CameraController {
       this.camera.fov = 60;
       this.camera.updateProjectionMatrix();
       this.camera.rotation.order = 'YXZ';
-      // 默认出生点锁定南坡坡脚商业口（正对两侧超市商铺与半坡双保安亭/栅栏抬杆/刷卡雨棚闸机，一路直爬礼士路大坡上山）
-      let px = (opts.x !== undefined) ? opts.x : 555.0;
-      let pz = (opts.z !== undefined) ? opts.z : 294.0;
-      let startYaw = (opts.yaw !== undefined && opts.yaw !== null) ? opts.yaw : 0.0;
+      // 默认出生点锁定南坡真斜路坡脚（正对两侧微高步台、临街商铺、五八五医院及医院上方南校门卡口，单股斜向直上西物大道）
+      let px = (opts.x !== undefined) ? opts.x : 521.5;
+      let pz = (opts.z !== undefined) ? opts.z : 300.0;
+      let startYaw = (opts.yaw !== undefined && opts.yaw !== null) ? opts.yaw : -0.24;
       if (this.terrain.pointInBuildingOBB(px, pz, true) || this.terrain.isWater(px, pz)) {
-        px = 555.0; pz = 292.0;
+        px = 521.5; pz = 300.0;
       }
       const gy = this.getWalkSurfaceY(px, pz);
       this.walkPos.set(px, gy + this.walkEyeHeight, pz);
