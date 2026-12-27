@@ -245,12 +245,13 @@ export class GradedTerrain {
     const colors = new Float32Array(rnx * rnz * 3);
     this.meshVertY = new Float32Array(rnx * rnz);
 
-    const cLow = new THREE.Color('#f1f5e8');
-    const cMid = new THREE.Color('#e5efdc');
-    const cHigh = new THREE.Color('#d8e8d2');
-    const cFlat = new THREE.Color('#f6f2e7');
-    const cBank = new THREE.Color('#e6ddc8');
-    const cWaterBed = new THREE.Color('#95b6b2');
+    // 乐山湿润多雨的明润鲜翠草坡色阶（告别干枯灰黄地面）
+    const cLow = new THREE.Color('#95cf72');
+    const cMid = new THREE.Color('#77be5a');
+    const cHigh = new THREE.Color('#5ba647');
+    const cFlat = new THREE.Color('#e2dfd2');
+    const cBank = new THREE.Color('#86b064');
+    const cWaterBed = new THREE.Color('#427c74');
     const tmp = new THREE.Color();
 
     for (let ri = 0; ri < rnx; ri++) {
@@ -320,7 +321,7 @@ export class GradedTerrain {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.95, metalness: 0.0, flatShading: false,
     });
-    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/grass_meadow.webp?v=3';
+    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/grass_meadow.webp?v=5';
     new THREE.TextureLoader().load(texUrl, (tex) => {
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
@@ -388,12 +389,18 @@ export class GradedTerrain {
   }
 
   _buildWaterBodies() {
+    // 碧翠透亮带微光反射的沫若湖与大渡河水面材质（物理菲涅尔高光感）
     const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x35939b, roughness: 0.24, metalness: 0.2,
-      transparent: false, side: THREE.DoubleSide,
+      color: 0x26898c,
+      emissive: 0x0b363a,
+      emissiveIntensity: 0.24,
+      roughness: 0.14,
+      metalness: 0.34,
+      transparent: false,
+      side: THREE.DoubleSide,
     });
     this.waterMat = waterMat;
-    const bankMat = new THREE.MeshStandardMaterial({ color: 0xb8b1a2, roughness: 0.88 });
+    const bankMat = new THREE.MeshStandardMaterial({ color: 0xbcb7aa, roughness: 0.86 });
     const unitBox = new THREE.BoxGeometry(1, 1, 1);
     this._waterQuadCells = new Set();
 
@@ -734,6 +741,9 @@ export class GradedTerrain {
   }
 
   update(t) {
-    if (this.waterMat) this.waterMat.roughness = 0.2 + 0.025 * Math.sin(t * 0.6);
+    if (this.waterMat) {
+      this.waterMat.roughness = 0.13 + 0.03 * Math.sin(t * 0.85);
+      this.waterMat.emissiveIntensity = 0.22 + 0.04 * Math.sin(t * 1.15);
+    }
   }
 }

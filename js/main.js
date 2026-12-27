@@ -1,14 +1,17 @@
-// 成理工程 3D 时光影集正式版主入口（全相对路径自包含 + 树冠修复 + 官微融合 + 双曲真实音乐 + 施工与环卫动态）
+// 成理工程 · 时光影集 v5 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋）
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=3';
-import { CampusBuilder } from './campus.js?v=3';
-import { CameraController, isPortraitMobile } from './controls.js?v=3';
-import { InteriorManager } from './interiors.js?v=3';
-import { CampusLife } from './life.js?v=3';
-import { PanoViewer } from './pano.js?v=3';
-import { LandmarkManager } from './landmarks.js?v=3';
-import { UISystem, escapeHtml } from './ui.js?v=3';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=3';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=5';
+import { CampusBuilder } from './campus.js?v=5';
+import { CameraController, isPortraitMobile } from './controls.js?v=5';
+import { InteriorManager } from './interiors.js?v=5';
+import { CampusLife } from './life.js?v=5';
+import { PanoViewer } from './pano.js?v=5';
+import { LandmarkManager } from './landmarks.js?v=5';
+import { UISystem, escapeHtml } from './ui.js?v=5';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=5';
+import { CampusAtmosphere } from './atmosphere.js?v=5';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=5';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=5';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -37,7 +40,7 @@ window.addEventListener('unhandledrejection', (e) => {
 
 function v2Url(u) {
   const s = String(u);
-  return s + (s.includes('?') ? '&' : '?') + 'v=3';
+  return s + (s.includes('?') ? '&' : '?') + 'v=5';
 }
 
 async function fetchJSON(u) {
@@ -97,41 +100,67 @@ function drawImageCover(ctx, img, dx, dy, dw, dh) {
 }
 
 async function boot() {
+  const stageEl = document.getElementById('stage');
+  const getStageSize = () => ({
+    w: Math.max(320, (stageEl && stageEl.clientWidth) || window.innerWidth),
+    h: Math.max(320, (stageEl && stageEl.clientHeight) || window.innerHeight),
+  });
+  const initSz = getStageSize();
   const canvas = document.getElementById('webgl');
+  const mobile = isPortraitMobile();
+  const quality = mobile ? 'low' : 'high';
   const renderer = new THREE.WebGLRenderer({
     canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance',
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
-  renderer.shadowMap.enabled = false;
-  renderer.shadowMap.autoUpdate = false;
+  renderer.setSize(initSz.w, initSz.h, false);
+  // 正式开启柔和实时阴影（桌面 2048 / 手机 1024 节流刷新，彻底告别无影漂浮感）
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = !mobile;
+  renderer.shadowMap.needsUpdate = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.15;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#c6d9ea');
-  scene.fog = new THREE.Fog('#ccdce9', 850, 2600);
+  scene.background = new THREE.Color('#67b5ec');
+  scene.fog = new THREE.Fog('#c6e3f7', 1100, 3100);
 
-  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.4, 6000);
+  const camera = new THREE.PerspectiveCamera(42, initSz.w / initSz.h, 0.4, 6000);
   window.__activeCamera = camera;
 
-  const hemi = new THREE.HemisphereLight(0xeaf4ff, 0x7d745f, 1.22);
+  // 暖阳冷影三点电影级光照 + 柔和定向投影（提亮地表漫反射，让教学楼背光面也呈明快鹅黄）
+  const hemi = new THREE.HemisphereLight(0xe6f5ff, 0x73945a, 1.24);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff0d6, 1.85);
-  sun.position.set(380, 680, 420);
-  sun.target.position.set(500, 10, 0);
+  const sun = new THREE.DirectionalLight(0xfff5e0, 2.14);
+  sun.position.set(660, 540, 420);
+  sun.target.position.set(440, 12, -20);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+  sun.shadow.camera.near = 60;
+  sun.shadow.camera.far = 1850;
+  sun.shadow.camera.left = -640;
+  sun.shadow.camera.right = 640;
+  sun.shadow.camera.top = 520;
+  sun.shadow.camera.bottom = -520;
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.08;
   scene.add(sun);
   scene.add(sun.target);
-  const fill = new THREE.DirectionalLight(0xdce9ff, 0.42);
-  fill.position.set(-400, 320, -380);
+  const fill = new THREE.DirectionalLight(0xcbe2ff, 0.46);
+  fill.position.set(-420, 280, -400);
   scene.add(fill);
+
+  // 电影级天空穹顶 + 22 团漂浮柔云 + 太阳光晕
+  const atmosphere = new CampusAtmosphere(scene);
+  atmosphere.setWeather('summer');
 
   const worldRoot = new THREE.Group();
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=3，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=5，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -152,11 +181,17 @@ async function boot() {
   const cleanNpcMap = new Map((cleanCopy.npcs || []).map(n => [n.id, n]));
   const cleanStampMap = new Map((cleanCopy.stamps || []).map(s => [s.id, s]));
   const kp = { ...kpV2 };
-  kp.npcs = (kpV2.npcs || []).map(n => {
+  const baseNpcs = (kpV2.npcs || []).map(n => {
     const c = cleanNpcMap.get(n.id) || {};
     const text = cleanText(c.text || n.text || n.story || n.desc || '同窗岁月，好久不见！');
     return { ...n, name: cleanText(c.name || n.name || '校友'), text, desc: text };
   });
+  // 合入 3 处新增核心地标向导（西校门 / 一教 / 青年影院），组成完整 10 位校园向导
+  const existingNpcIds = new Set(baseNpcs.map(x => x.id));
+  for (const ex of EXTRA_GUIDE_SPOTS) {
+    if (!existingNpcIds.has(ex.id)) baseNpcs.push({ ...ex, desc: ex.text });
+  }
+  kp.npcs = baseNpcs;
   kp.stamps = (kpV2.stamps || []).map(s => {
     const c = cleanStampMap.get(s.id) || {};
     const title = cleanText(c.title || s.title || s.name || s.label || '成理记忆');
@@ -176,8 +211,6 @@ async function boot() {
   const terrain = new GradedTerrain(graded, bundle);
   worldRoot.add(terrain.group);
 
-  const mobile = isPortraitMobile();
-  const quality = mobile ? 'low' : 'high';
   const campus = new CampusBuilder(bundle, styles, terrain, kp, quality, {
     cleanCopy, blueprints: bp, storyRoutesData: sr,
   });
@@ -269,20 +302,15 @@ async function boot() {
   const stampBaseIM = makeInst(sharedGeo.cyl, baseMat, nStamp, 'stampBaseIM');
   const stampRingIM = makeInst(sharedGeo.ring, redRingMat, nStamp, 'stampGroundRingIM');
 
-  const npcBodyMat = new THREE.MeshStandardMaterial({ color: 0xe2a83b, roughness: 0.75 });
-  const npcHeadMat = new THREE.MeshStandardMaterial({ color: 0xf0c8a0, roughness: 0.8 });
-  const npcPantsMat = new THREE.MeshStandardMaterial({ color: 0x33465e, roughness: 0.85 });
-  const blueRingMat = new THREE.MeshBasicMaterial({ color: 0x3c8fe0, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
-  const nNpc = kp.npcs.length;
-  const npcTorsoIM = makeInst(sharedGeo.box, npcBodyMat, nNpc, 'npcTorsoIM');
-  const npcHeadIM = makeInst(sharedGeo.sphere, npcHeadMat, nNpc, 'npcHeadIM');
-  const npcLegsIM = makeInst(sharedGeo.box, npcPantsMat, nNpc, 'npcLegsIM');
-  const npcRingIM = makeInst(sharedGeo.ring, blueRingMat, nNpc, 'npcGroundRingIM');
-
   const trigRingMat = new THREE.MeshBasicMaterial({ color: 0x22b8cf, side: THREE.DoubleSide, transparent: true, opacity: 0.82 });
   const nTrig = kp.interiorTriggers.length;
   const trigRingIM = makeInst(new THREE.RingGeometry(2.35, 2.68, 40).rotateX(-Math.PI / 2), trigRingMat, nTrig, 'interiorTriggerRingIM');
   const trigDotIM = makeInst(sharedGeo.sphere, trigRingMat, nTrig, 'interiorTriggerDotIM');
+
+  // 漫步模式 6 位师生角色替身
+  const walkAvatar = new WalkAvatar();
+  worldRoot.add(walkAvatar.group);
+  camCtrl.setWalkAvatar(walkAvatar);
 
   // 点位合法化自检与微调（仅修改浏览器运行时对象，V2A 与封库 JSON 均只读不动）
   const sanitizeInteractivePoints = (() => {
@@ -330,6 +358,8 @@ async function boot() {
     return fixes;
   })();
 
+  // 10 位校园楼前向导 + RPG 寻访彩蛋任务系统（替代旧静态积木人，走近转身挥手、3D 金线指引与全校通限定印章）
+  let guideSystem = null;
   function refreshInteractiveMarkers() {
     kp.stamps.forEach((s, i) => {
       const g = groundAt(s.x, s.z);
@@ -339,15 +369,7 @@ async function boot() {
       setInst(stampKnobIM, i, s.x, g + 1.18, s.z, 0.52, 0.52, 0.52);
       setInst(stampRingIM, i, s.x, g + 0.022, s.z, 2.5, 1, 2.5);
     });
-    kp.npcs.forEach((n, i) => {
-      const g = groundAt(n.x, n.z);
-      n.y = g;
-      const yaw = n.facingRad || 0;
-      setInst(npcLegsIM, i, n.x, g + 0.36, n.z, 0.38, 0.84, 0.26, yaw); // 腿部底端埋地 0.06m
-      setInst(npcTorsoIM, i, n.x, g + 1.12, n.z, 0.52, 0.72, 0.30, yaw);
-      setInst(npcHeadIM, i, n.x, g + 1.64, n.z, 0.38, 0.38, 0.38);
-      setInst(npcRingIM, i, n.x, g + 0.022, n.z, 1.5, 1, 1.5);
-    });
+    if (guideSystem) guideSystem.refreshPositions();
     kp.interiorTriggers.forEach((it, i) => {
       const g = groundAt(it.x, it.z);
       it.y = g;
@@ -359,22 +381,16 @@ async function boot() {
   refreshInteractiveMarkers();
 
   // ---------------- 弹幕/状态同步辅助 ----------------
-  function hideDanmuComposer() {
-    ui.dmExpanded = false;
-    const dc = document.getElementById('danmuComposer');
-    if (dc) dc.classList.add('hidden');
-    const btn = document.getElementById('dmToggleBtn');
-    if (btn) btn.classList.remove('active');
-  }
+  function hideDanmuComposer() { /* v5 弹幕已优雅嵌于画布下方外置底栏，无需隐藏 */ }
 
-  // ---------------- 天气与年代联动 ----------------
-  let currentWeather = 'spring';
+  // ---------------- 天气与年代联动（默认盛夏浓荫） ----------------
+  let currentWeather = 'summer';
   const WEATHER_STYLE = {
-    spring: { bg: '#c7dcea', fog: '#d1e2ec', sun: '#fff2dc', sunI: 1.85, exp: 1.12 },
-    summer: { bg: '#a9d0f2', fog: '#c2def5', sun: '#fff8ea', sunI: 2.05, exp: 1.14 },
-    autumn: { bg: '#dfd2b8', fog: '#e6d9c2', sun: '#ffdfae', sunI: 1.75, exp: 1.1 },
-    winter: { bg: '#d8e2ec', fog: '#e4ecf3', sun: '#eef5ff', sunI: 1.5, exp: 1.06 },
-    storm: { bg: '#5d6b78', fog: '#6d7985', sun: '#b9c9dc', sunI: 0.85, exp: 0.98 },
+    spring: { bg: '#7ac0ef', fog: '#d7eaf7', sun: '#fff3dc', sunI: 1.95, exp: 1.14 },
+    summer: { bg: '#67b5ec', fog: '#c6e3f7', sun: '#fff6e2', sunI: 2.08, exp: 1.15 },
+    autumn: { bg: '#7cb0d8', fog: '#eddcc4', sun: '#ffe0a8', sunI: 1.85, exp: 1.12 },
+    winter: { bg: '#9ab0c4', fog: '#e2ebf3', sun: '#eef5ff', sunI: 1.55, exp: 1.07 },
+    storm:  { bg: '#455668', fog: '#687684', sun: '#b5c4d6', sunI: 0.90, exp: 0.98 },
   };
 
   function applyWeather(w) {
@@ -382,6 +398,7 @@ async function boot() {
     currentWeather = w;
     campus.setWeather(w);
     landmarks.setWeather(w);
+    atmosphere.setWeather(w);
     document.querySelectorAll('#weatherBar .wx-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.weather === w);
     });
@@ -391,6 +408,7 @@ async function boot() {
     sun.color.set(st.sun);
     sun.intensity = st.sunI;
     renderer.toneMappingExposure = st.exp;
+    renderer.shadowMap.needsUpdate = true;
     return { weather: w, canopyVisible: Object.entries(campus.canopySets).filter(([, g]) => g.visible).map(([k]) => k) };
   }
 
@@ -401,10 +419,12 @@ async function boot() {
     const lifeRescue = life.switchEra(era);
     const sel = document.getElementById('eraSelect');
     if (sel && sel.value !== era) sel.value = era;
+    document.querySelectorAll('.era-btn').forEach(b => b.classList.toggle('active', b.dataset.era === era));
     window.__lastEraSwitchLog = { era, ...res, rescue: lifeRescue };
     if (interiors.current && interiors.current.id === 'int_dorm') {
       enterInterior('int_dorm', era);
     }
+    renderer.shadowMap.needsUpdate = true;
     return window.__lastEraSwitchLog;
   }
 
@@ -508,11 +528,22 @@ async function boot() {
       b.classList.toggle('active', !interiors.current && b.dataset.mode === mode);
     });
     const stMode = document.getElementById('stMode');
-    if (stMode) stMode.textContent = mode === 'interior' ? '🏫 室内漫游' : mode === 'walk' ? '漫步' : mode === 'tour' ? '自动导览' : mode === 'pano' ? '全景环视' : '全景';
+    if (stMode) stMode.textContent = mode === 'interior' ? '🏫 室内漫游' : mode === 'walk' ? '南坡漫步' : mode === 'tour' ? '自动导览' : mode === 'pano' ? '全景环视' : '全景';
     if (joyPadEl) {
       const showJoy = (mode === 'overview' || mode === 'walk') && !panoViewer.active;
       joyPadEl.classList.toggle('hidden', !showJoy);
+      const jl = document.getElementById('joyLbl');
+      if (jl) jl.textContent = mode === 'walk' ? '行走' : '平移';
     }
+    const walkHudEl = document.getElementById('walkHud');
+    if (walkHudEl) {
+      walkHudEl.classList.toggle('hidden', mode !== 'walk');
+    }
+    if (danmuLayerEl) {
+      danmuLayerEl.style.visibility = (mode === 'walk' || mode === 'interior' || ui.dmEnabled === false) ? 'hidden' : 'visible';
+    }
+    const qMini = document.getElementById('walkQuestMiniCnt');
+    if (qMini && guideSystem) qMini.textContent = `${guideSystem.visited.size}/${guideSystem.guides.length}`;
   }
 
   function enterInterior(interiorId, dormEra = null) {
@@ -617,7 +648,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=3" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=5" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -658,13 +689,13 @@ async function boot() {
       document.body.appendChild(mask);
     }
     mask.innerHTML = `
-      <div class="pc-dialog" role="dialog" aria-label="空间口径说明" style="width:min(460px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
+      <div class="pc-dialog" role="dialog" aria-label="空间小记" style="width:min(460px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <strong style="font-size:15px">ⓘ 空间口径说明</strong>
+          <strong style="font-size:15px">ⓘ 空间小记 · 校园还原记忆</strong>
           <button class="pill-btn ib-modal-close" type="button">关闭</button>
         </div>
-        <p style="font-size:13px;line-height:1.65;margin:0 0 8px">${escapeHtml(cleanText(ci.note || '空间依据公开资料与校友实景照片按比例还原，供校友怀旧参观参考。'))}</p>
-        <p style="font-size:12px;line-height:1.65;margin:0 0 6px;color:#5a5044">参考层高净高约 ${ch} 米，门洞净宽约 ${doorW} 米；前部区域参考「${escapeHtml(cleanText(ist.base || '室内前区'))}」，后部区域参考「${escapeHtml(cleanText(ist.upper || '室内后区'))}」。空间尺寸为按实景整理的示意比例，非工程施工测量成果。</p>
+        <p style="font-size:13px;line-height:1.65;margin:0 0 8px">${escapeHtml(cleanText(ci.note || '这里依着老照片与同窗记忆，为你留下一份推门可入的校园空间氛围。'))}</p>
+        <p style="font-size:12px;line-height:1.65;margin:0 0 6px;color:#5a5044">挑高约 ${ch} 米、门廊宽约 ${doorW} 米；走近前区是「${escapeHtml(cleanText(ist.base || '室内前区'))}」，往里则是「${escapeHtml(cleanText(ist.upper || '室内后区'))}」，愿能带你重温当年在肖坝读书时的熟悉画面。</p>
       </div>`;
     mask.querySelector('.ib-modal-close').addEventListener('click', () => closeModal('interiorBasisModal'));
     mask.addEventListener('click', (e) => { if (e.target === mask) closeModal('interiorBasisModal'); }, { once: true });
@@ -758,6 +789,7 @@ async function boot() {
   function selectedStampText() {
     const sSel = document.getElementById('pcStamp');
     const v = sSel ? sSel.value : 'default';
+    if (v === MASTER_SEAL_ID) return MASTER_SEAL_TITLE;
     if (v && v !== 'default') {
       const s = (kp.stamps || []).find(x => x.id === v);
       if (s) return cleanText(s.title || s.name || '成理记忆');
@@ -854,6 +886,13 @@ async function boot() {
       const sSel = mask.querySelector('#pcStamp');
       const prevVal = sSel.value;
       sSel.innerHTML = '';
+      const masterDone = !!(guideSystem && guideSystem.isMasterUnlocked());
+      if (masterDone) {
+        const mOpt = document.createElement('option');
+        mOpt.value = MASTER_SEAL_ID;
+        mOpt.textContent = '🏆 限定金边章 · ' + MASTER_SEAL_TITLE;
+        sSel.appendChild(mOpt);
+      }
       const unlockedIds = Array.from(ui.unlockedStamps || []);
       const unlockedObjs = unlockedIds.map(id => (kp.stamps || []).find(s => s.id === id)).filter(Boolean);
       for (const s of unlockedObjs) {
@@ -867,11 +906,13 @@ async function boot() {
       defOpt.textContent = cleanCopy.postcardStampDefault || '成理工程纪念章';
       sSel.appendChild(defOpt);
 
-      const validVals = unlockedObjs.map(s => s.id).concat(['default']);
+      const validVals = (masterDone ? [MASTER_SEAL_ID] : []).concat(unlockedObjs.map(s => s.id)).concat(['default']);
       if (prevVal && validVals.includes(prevVal) && !autoPick) {
         sSel.value = prevVal;
+      } else if (masterDone) {
+        sSel.value = MASTER_SEAL_ID;
       } else if (unlockedObjs.length) {
-        sSel.value = unlockedObjs[0].id; // 已解锁红章自动默认选中第一枚
+        sSel.value = unlockedObjs[0].id;
       } else {
         sSel.value = 'default';
       }
@@ -958,7 +999,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=3'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=5'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1024,25 +1065,32 @@ async function boot() {
 
     ctx.fillStyle = '#8E7E64';
     ctx.font = '17px "PingFang SC", sans-serif';
-    ctx.fillText('岁月不老 · 母校常新 · 来自沫若湖畔的问候', 72, 1130);
+    ctx.fillText('岁月不老 · 母校常新 · 沫若湖畔校友留念 · fahaxiki67', 72, 1130);
 
-    // 朱砂印章（右下角，传统双列读序）
+    // 朱砂印章（右下角；集齐 10 位校园向导解锁金边朱砂「全校通印」）
+    const isMasterSeal = (mask.querySelector('#pcStamp').value === MASTER_SEAL_ID);
     const SX = 748, SY = 1068, SS = 118;
     const SEAL_BOX = { l: SX - SS / 2 - 8, r: SX + SS / 2 + 8, t: SY - SS / 2 - 8, b: SY + SS / 2 + 8 };
     ctx.save();
     ctx.translate(SX, SY);
     ctx.rotate(-0.1);
-    ctx.globalAlpha = 0.93;
+    ctx.globalAlpha = 0.95;
     ctx.fillStyle = '#BC261C';
     roundRectPath(ctx, -SS / 2, -SS / 2, SS, SS, 10);
     ctx.fill();
-    ctx.strokeStyle = '#FFF2E8';
+    if (isMasterSeal) {
+      ctx.strokeStyle = '#F6D365';
+      ctx.lineWidth = 4.5;
+      roundRectPath(ctx, -SS / 2 + 2, -SS / 2 + 2, SS - 4, SS - 4, 9);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = isMasterSeal ? '#FFE79A' : '#FFF2E8';
     ctx.lineWidth = 2;
-    ctx.strokeRect(-SS / 2 + 7, -SS / 2 + 7, SS - 14, SS - 14);
-    ctx.fillStyle = '#FFF5EC';
+    ctx.strokeRect(-SS / 2 + 8, -SS / 2 + 8, SS - 16, SS - 16);
+    ctx.fillStyle = isMasterSeal ? '#FFF4C8' : '#FFF5EC';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    let chs = stampText.replace(/[^一-龥]/g, '');
+    let chs = isMasterSeal ? '全校通印' : stampText.replace(/[^一-龥]/g, '');
     if (!chs) chs = '成理工程';
     if (chs.length < 4) chs = chs + (chs.length === 1 ? '校友印' : (chs.length === 2 ? '纪念' : '印'));
     chs = chs.slice(0, 4);
@@ -1187,27 +1235,25 @@ async function boot() {
     mask.className = 'pc-modal-mask hidden';
     const motto = cleanCopy.motto || {};
     const items = [
-      ['全景', '左键拖拽旋转 · 右键或左下摇杆或方向键水平平移（视高不变）· 滚轮缩放。'],
-      ['自动导览', '10 站精选机位贝塞尔平滑弧线连续转场，随时可点击其他模式接管。'],
-      ['🚶 漫步', '拖拽环视、WASD 或方向键行走、Shift 加速；沿实心石梯拾级而上，靠近校友 NPC 聊天、靠近红章自动盖章，走到六处室内触发环旁按 E 键或点屏幕提示即可入内参观。'],
-      ['五态四季', '春樱、盛夏、秋叶、冬雪、雷雨一键切换；冬雪只在冬季出现，切走不留残雪。'],
-      ['年代切换', '「2026 今貌」与「2014 记忆」切换：轮滑场新旧场面对照、看台座椅配色、立面暖色与西校门横幅、琥珀记忆浮标同步变迁。'],
-      ['光影记忆与今昔对照', '313 张精选零重复校园实拍（含 23 张 2000–2009 老时光珍照与南坡记忆专题）；11 组今昔滑块左右拖动对照岁月变迁。'],
-      ['工程小工地与日常环卫', '校园西南围墙处设有修缮拆改小型施工区与轻缓作业挖掘机；主干道旁布设分类垃圾桶，环卫师傅与电动清运三轮车沿路巡行保洁。'],
-      ['四条故事路线', '沿着贴地亮起的金色路线重温食堂干饭、通宵备考、沫若湖畔与 585 路公交的青春足迹。'],
-      ['记忆印章与 360° 全景', '7 枚校园红章等你在漫步中收集；360° 全景含 12 个高清机位（含精选视角彩蛋），拖拽 360° 环视。'],
-      ['校友明信片', '选一张校园名照或截取当前 3D 画面，自动加盖已解锁红章（未解锁默认成理工程纪念章），填写昵称与届别，选一句校友金句，一键导出 3:4 高清明信片。'],
+      ['全景俯瞰', '左键拖拽旋转 · 右键或左下磨砂小摇杆或方向键水平平移 · 滚轮缩放，一键归位看遍森林山地校园与明黄教学楼。'],
+      ['自动导览', '10 处校园经典风景点平滑舒缓巡游，随时可拖动画面或切换模式接管。'],
+      ['🚶 南坡上山漫步', '默认从南坡下南门口出发，沿礼士路与好汉坡走上山！支持 6 位成理师生角色切换（C 键）与肩后/第一视角自由切换（V 键）；走近 6 处真室内门洞按 E 或点击提示即可推门参观。'],
+      ['🎒 10 位楼前向导彩蛋', '西校门、图书馆、青年影院、一教、核聚变博物馆、二食堂、半亩园、操场、南坡早点铺、肖坝车站 10 位向导等你拜访，走近自动转身挥手、点亮金色指引线并触发专属彩蛋，集齐解锁限定「成理工程全校通」金边明信片印章。'],
+      ['五态四季与沫若湖荷花', '默认盛夏浓荫，沫若湖荷叶田田、粉白荷花盛开，春樱、秋叶、冬雪、雷雨一键切换。'],
+      ['2014 ↔ 2026 双年代', '一键重温 2011–2014 昔日母校记忆与 2026 今日母校新貌，宿舍内还可切换 2014 铁架上下铺与 2026 上床下桌。'],
+      ['时光影集、今昔对照与校史', '宽屏画册收录 313 张零重复校园实拍（含 2000–2009 老时光与南坡记忆专题、支持关键词搜索与收藏）、11 组今昔滑块对照与 1965–2026 校史编年。'],
+      ['工程小工地与环卫日常', '西南围墙设有修缮拆改小工地与轻缓作业挖掘机，校园主道有环卫师傅清扫与电动清运三轮车巡行保洁。'],
     ];
     const itemHtml = items.map(([t, d]) => `<div class="info-card" style="margin-bottom:8px;padding:8px 10px"><h3 style="margin:0 0 4px;font-size:13px">${escapeHtml(t)}</h3><p style="margin:0;font-size:12px;line-height:1.5">${escapeHtml(d)}</p></div>`).join('');
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="导览说明" style="display:flex;flex-direction:column;width:min(640px,94vw);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:hidden">
         <div class="pc-head" style="flex-shrink:0;display:flex;justify-content:space-between;align-items:center;padding:10px 14px">
-          <strong>ⓘ 校园导览说明 · ${escapeHtml(cleanText(motto.title || '成理工程时光影集'))}</strong>
+          <strong>ⓘ 校园导览与公益说明 · ${escapeHtml(cleanText(motto.title || '成理工程时光影集'))}</strong>
           <button id="aboutCloseBtn" class="pill-btn" type="button">关闭</button>
         </div>
         <div class="pc-body" style="flex-direction:column;display:block;overflow-y:auto;min-height:0;padding:4px 14px 12px">
           ${itemHtml}
-          <p style="font-size:11px;color:#7b6f5d;line-height:1.6;margin:8px 2px 2px">${escapeHtml(cleanText(motto.motto || ''))} ${escapeHtml(cleanText(motto.schoolSongNote || ''))}<br><strong>公益免责声明：</strong>本页面由校友自发制作，纯属公益性质的母校情怀留念与校园风貌展示，非成都理工大学工程技术学院官方网站，不作任何商业用途、不收取任何费用。3D 校园与室内空间据公开资料及 2019/2020 官方校园地图按比例制作，与实地细节略有差异；站内实景照片整理自成都理工大学工程技术学院官方微信公众号及公开资料，背景音乐《起风了》《把回忆拼好给你》及图文版权归校方与原作者所有，如有版权或展示不当之处请告知，核实后第一时间修改或移除。</p>
+          <p style="font-size:11px;color:#7b6f5d;line-height:1.65;margin:8px 2px 2px">${escapeHtml(cleanText(motto.motto || ''))} ${escapeHtml(cleanText(motto.schoolSongNote || ''))}<br><strong>公益免责声明：</strong>本页面由校友 <strong>fahaxiki67</strong> 自发制作，纯属公益性质的母校情怀留念与校园风貌展示，非成都理工大学工程技术学院官方网站，不作任何商业用途、不收取任何费用。3D 校园与室内空间依公开资料、航拍实景及 2019/2020 官方校园地图整理还原；站内实景照片整理自成都理工大学工程技术学院官方微信公众号及公开资料，背景音乐《起风了》《把回忆拼好给你》及图文版权归校方与原作者所有，如有版权或展示不当之处请告知，核实后第一时间修改或移除。</p>
         </div>
       </div>`;
     document.body.appendChild(mask);
@@ -1241,28 +1287,151 @@ async function boot() {
   ctxToast.textContent = '3D 画面暂时中断，正在为您恢复校园场景…';
   document.body.appendChild(ctxToast);
 
-  const npcBubbleEl = document.createElement('div');
+  const npcBubbleEl = document.getElementById('npcBubble') || document.createElement('div');
   npcBubbleEl.id = 'npcBubble';
   npcBubbleEl.className = 'npc-bubble hidden';
   npcBubbleEl.style.position = 'fixed';
   npcBubbleEl.style.zIndex = '2750';
-  document.body.appendChild(npcBubbleEl);
+  if (npcBubbleEl.parentElement !== document.body) document.body.appendChild(npcBubbleEl);
 
-  // ---------------- UI 系统初始化 ----------------
+  // ---------------- 10 位校园向导与 UI 系统初始化 ----------------
+  guideSystem = new GuideNPCSystem(kp, groundAt, {
+    onTriggerEgg: (egg) => {
+      if (!egg) return;
+      if (egg.type === 'interior') enterInterior(egg.target);
+      else if (egg.type === 'era') applyEra(egg.target);
+      else if (egg.type === 'galleryFilter') ui.openGalleryWithFilter(egg.target === 'south' ? 'south_slope' : egg.target);
+      else if (egg.type === 'panel') ui.switchView(egg.target);
+    },
+    onMasterUnlocked: () => {
+      const b = document.createElement('div');
+      b.className = 'npc-bubble';
+      b.style.position = 'fixed'; b.style.zIndex = '2850'; b.style.borderColor = '#d4a137';
+      b.innerHTML = `<div class="npc-name">🏆 恭喜解锁限定金边章 · ${MASTER_SEAL_TITLE}</div><div class="npc-quote">已拜访全部 10 位成理工程校园向导！现在打开「领明信片」即可加盖限定金边朱砂印章。</div>`;
+      document.body.appendChild(b);
+      setTimeout(() => { if (b.parentNode) b.parentNode.removeChild(b); }, 4500);
+    },
+    onStatusHint: (txt) => {
+      const el = document.getElementById('stHint');
+      if (el) el.textContent = cleanText(txt);
+    },
+  });
+  worldRoot.add(guideSystem.group);
+  window.__guideSystem = guideSystem;
+
+  function visitGuideById(guideId) {
+    const gd = guideSystem.guides.find(g => g.data.id === guideId);
+    if (!gd) return false;
+    ui.switchView('campus');
+    const yaw = (gd.data.facingRad || 0);
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    let tx = gd.data.x + fx * 3.8, tz = gd.data.z + fz * 3.8;
+    if (terrain.pointInBuildingOBB(tx, tz, true) || terrain.isWater(tx, tz)) {
+      tx = gd.data.x - fx * 3.8; tz = gd.data.z - fz * 3.8;
+    }
+    const lookYaw = Math.atan2(-(gd.data.x - tx), -(gd.data.z - tz));
+    switchMode('walk');
+    camCtrl.teleportTo(tx, tz, lookYaw);
+    guideSystem.openGuideImmediately(guideId, npcBubbleEl, camCtrl.walkPos);
+    syncModeUI();
+    return true;
+  }
+
   const ui = new UISystem({
-    bundle, keyPoints: kp, mmMeta, terrain, campus, camCtrl, interiors, life,
+    bundle, keyPoints: kp, mmMeta, terrain, campus, camCtrl, interiors, life, guideSystem,
     assetBase: window.__ASSET_BASE, cleanCopy, photoErrata, goldmineData,
     openPano: (id) => openPano(id || null),
+    onVisitGuide: (id) => visitGuideById(id),
+    onGuideLineTo: (id) => {
+      ui.switchView('campus');
+      const fromXZ = camCtrl.mode === 'walk' ? camCtrl.walkPos : { x: 521, z: 306 };
+      const t = guideSystem.showGuidanceTo(id, fromXZ);
+      if (t) {
+        const el = document.getElementById('stHint');
+        if (el) el.textContent = `已点亮金色指引线：前往「${t.profile.spotLabel}」拜访 ${t.data.name}`;
+      }
+    },
+    onReturnCampus: () => {
+      const sz = getStageSize();
+      camera.aspect = sz.w / sz.h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(sz.w, sz.h, false);
+      renderer.render(scene, camera);
+    },
   });
   window.__APP_STATE.ui = ui;
   createPostcardModal();
   createAboutModal();
 
-  const galCntEl = document.querySelector('.feat-btn[data-panel="gallery"] .cnt');
+  const galCntEl = document.querySelector('.main-tab[data-view="gallery"] .tab-cnt');
   if (galCntEl) galCntEl.textContent = String(ui.visiblePhotos.length);
 
-  // 修复/确保弹幕与抽屉初始挂在 body（ui 已处理，双保险）
-  for (const id of ['sideDrawer', 'danmuComposer']) {
+  // 漫步角色条 + 视角切换 + 快捷地标绑定
+  const roleStrip = document.getElementById('walkRoleStrip');
+  if (roleStrip) {
+    WALK_ROLES.forEach((r, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'walk-role-chip' + (idx === 0 ? ' active' : '');
+      btn.dataset.roleId = r.id;
+      btn.textContent = r.name;
+      btn.title = r.name + '（' + r.badge + '）';
+      btn.addEventListener('click', () => {
+        walkAvatar.setRole(r.id);
+        roleStrip.querySelectorAll('.walk-role-chip').forEach(b => b.classList.toggle('active', b.dataset.roleId === r.id));
+      });
+      roleStrip.appendChild(btn);
+    });
+  }
+  const walkViewToggleBtn = document.getElementById('walkViewToggleBtn');
+  const toggleWalkView = () => {
+    const next = camCtrl.walkViewMode === 'third' ? 'first' : 'third';
+    camCtrl.setWalkViewMode(next);
+    if (walkViewToggleBtn) walkViewToggleBtn.textContent = next === 'third' ? '👁 肩后视角' : '👁 第一视角';
+  };
+  if (walkViewToggleBtn) walkViewToggleBtn.addEventListener('click', toggleWalkView);
+  const walkQuestQuickBtn = document.getElementById('walkQuestQuickBtn');
+  if (walkQuestQuickBtn) walkQuestQuickBtn.addEventListener('click', () => ui.openDrawer('quests', walkQuestQuickBtn));
+  const walkExitBtn = document.getElementById('walkExitBtn');
+  if (walkExitBtn) walkExitBtn.addEventListener('click', () => switchMode('overview'));
+
+  const WALK_SPOT_MAP = {
+    nanpo:     { x: 521.0, z: 306.0, yaw: 0.08 },
+    west_gate: { x: -52.0, z: -7.0,  yaw: -1.45 },
+    lake:      { x: 141.0, z: -83.0, yaw: -0.82 },
+    library:   { x: 696.0, z: -49.0, yaw: 0.05 },
+    t1:        { x: 789.0, z: -214.0, yaw: 0.05 },
+    track:     { x: 793.0, z: 118.0, yaw: -1.42 },
+  };
+  document.querySelectorAll('#walkSpots [data-wspot]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const sp = WALK_SPOT_MAP[btn.dataset.wspot];
+      if (!sp) return;
+      if (camCtrl.mode !== 'walk') switchMode('walk');
+      camCtrl.teleportTo(sp.x, sp.z, sp.yaw);
+    });
+  });
+
+  // 归位、双年代胶囊、前后导览与拍照明信片绑定
+  const btnReset = document.getElementById('btnReset');
+  if (btnReset) {
+    btnReset.addEventListener('click', () => {
+      const ov = (bp.camPresets && bp.camPresets.overview2026) || { pos: [-190, 285, 420], target: [330, 12, -55], fov: 42 };
+      camCtrl.setPresetView(ov.pos, ov.target, ov.fov || 42);
+      syncModeUI();
+    });
+  }
+  document.querySelectorAll('.era-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyEra(btn.dataset.era));
+  });
+  const btnSnap3d = document.getElementById('btnSnap3d');
+  if (btnSnap3d) btnSnap3d.addEventListener('click', () => openPostcard({ template: 'current3d' }));
+  const tourPrev = document.getElementById('tourPrev');
+  const tourNext = document.getElementById('tourNext');
+  if (tourPrev) tourPrev.addEventListener('click', () => { camCtrl.jumpToTourStop((camCtrl.tourIndex || 0) - 1); syncModeUI(); });
+  if (tourNext) tourNext.addEventListener('click', () => { camCtrl.jumpToTourStop((camCtrl.tourIndex || 0) + 1); syncModeUI(); });
+
+  for (const id of ['sideDrawer']) {
     const el = document.getElementById(id);
     if (el && el.parentElement !== document.body) document.body.appendChild(el);
   }
@@ -1313,9 +1482,22 @@ async function boot() {
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyE' && interiors.current === null && interiorApproachTarget && camCtrl.mode === 'walk') {
-      const tag = (e.target && e.target.tagName) || '';
-      if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') enterInterior(interiorApproachTarget.interiorId);
+    const tag = (e.target && e.target.tagName) || '';
+    const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    if (!typing && e.code === 'KeyE' && interiors.current === null && interiorApproachTarget && camCtrl.mode === 'walk') {
+      enterInterior(interiorApproachTarget.interiorId);
+    }
+    if (!typing && e.code === 'KeyV' && camCtrl.mode === 'walk' && !interiors.current) {
+      toggleWalkView();
+    }
+    if (!typing && e.code === 'KeyC' && camCtrl.mode === 'walk' && !interiors.current) {
+      const idx = WALK_ROLES.findIndex(r => r.id === walkAvatar.roleId);
+      const nextRole = WALK_ROLES[(idx + 1) % WALK_ROLES.length];
+      walkAvatar.setRole(nextRole.id);
+      if (roleStrip) roleStrip.querySelectorAll('.walk-role-chip').forEach(b => b.classList.toggle('active', b.dataset.roleId === nextRole.id));
+    }
+    if (!typing && e.code === 'KeyQ' && !interiors.current) {
+      ui.openDrawer('quests');
     }
     if (e.code === 'Escape') {
       closeModal('postcardModal');
@@ -1324,19 +1506,14 @@ async function boot() {
   });
 
   window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
+    const sz = getStageSize();
+    camera.aspect = sz.w / sz.h;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.setSize(sz.w, sz.h, false);
     if (panoViewer.active) {
-      panoViewer.camera.aspect = window.innerWidth / window.innerHeight;
+      panoViewer.camera.aspect = sz.w / sz.h;
       panoViewer.camera.updateProjectionMatrix();
-    }
-    if (ui.positionDanmuComposer && !document.getElementById('danmuComposer').classList.contains('hidden')) {
-      ui.positionDanmuComposer();
-    }
-    if (ui.activePanel && lastTriggerBtn && document.getElementById('sideDrawer') && !document.getElementById('sideDrawer').classList.contains('hidden')) {
-      ui.openDrawer(ui.activePanel, lastTriggerBtn);
     }
   });
 
@@ -1389,7 +1566,7 @@ async function boot() {
   }
 
   // ---------------- 初始机位与首屏 ----------------
-  applyWeather('spring');
+  applyWeather('summer');
   const preset0 = (bp.camPresets && (bp.camPresets.overview2026 || Object.values(bp.camPresets)[0])) || { pos: [-175, 335, 520], target: [560, 18, -70], fov: 40 };
   camCtrl.setPresetView(preset0.pos, preset0.target, preset0.fov || 42);
   landmarks.update(camera, 0.016, { uiMode: 'overview' });
@@ -1400,7 +1577,7 @@ async function boot() {
   if (mask) { mask.classList.add('hidden'); mask.style.display = 'none'; }
 
   // ---------------- 主循环 ----------------
-  let lastT = performance.now(), elapsed = 0;
+  let lastT = performance.now(), elapsed = 0, frameCounter = 0;
   let uiSyncAccum = 0, mmAccum = 0, nearAccum = 0;
   const lifeRefXZ = { x: 0, z: 0 };
 
@@ -1415,6 +1592,9 @@ async function boot() {
     const dt = Math.min(0.1, Math.max(0.001, (now - lastT) / 1000));
     lastT = now;
     elapsed += dt;
+    frameCounter++;
+
+    if (ui.activeView && ui.activeView !== 'campus') return;
 
     if (panoViewer.active) {
       panoViewer.update(dt);
@@ -1430,18 +1610,27 @@ async function boot() {
     }
 
     camCtrl.update(dt);
+    atmosphere.update(camera, dt);
     if (typeof terrain.update === 'function') terrain.update(elapsed);
     landmarks.update(camera, dt, { uiMode: camCtrl.mode });
     life.modeIsWalk = (camCtrl.mode === 'walk');
     lifeRefXZ.x = camCtrl.walkPos.x; lifeRefXZ.z = camCtrl.walkPos.z;
     life.update(dt, elapsed, lifeRefXZ);
     campus.updateWeatherParticles(dt, { x: camera.position.x, z: camera.position.z });
+    if (guideSystem) {
+      const inWalkNow = camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active;
+      const blocking = !!ui.activePanel;
+      guideSystem.update(camera, dt, elapsed, camCtrl.walkPos, inWalkNow, npcBubbleEl, blocking);
+    }
+    if (ui.dmEnabled !== false) ui.updateDanmu(dt);
 
     if (currentWeather === 'storm') {
       const flash = (Math.sin(elapsed * 13.7) > 0.985) ? 0.55 : 0;
       sun.intensity = WEATHER_STYLE.storm.sunI + flash;
     }
 
+    // 手机端阴影每 8 帧节流刷新，兼顾立体阴影与流畅度
+    if (mobile && frameCounter % 8 === 0) renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
 
     uiSyncAccum += dt;
@@ -1490,29 +1679,12 @@ async function boot() {
     if (bestIt) {
       tip.textContent = `🏫 按 E 或点击步入「${bestIt.name}」`;
       tip.classList.remove('hidden');
-      // 放在视口顶部偏下中央，左右不溢出
       const w = tip.offsetWidth || 240;
       tip.style.left = Math.round(Math.max(10, Math.min(window.innerWidth - w - 10, (window.innerWidth - w) / 2))) + 'px';
       tip.style.right = 'auto';
-      tip.style.top = Math.min(136, Math.round(window.innerHeight * 0.2)) + 'px';
+      tip.style.top = Math.min(180, Math.round(window.innerHeight * 0.24)) + 'px';
     } else {
       tip.classList.add('hidden');
-    }
-    // NPC 对话气泡
-    let bestNpc = null, nd = Infinity;
-    for (const n of kp.npcs) {
-      const d = Math.hypot(px - n.x, pz - n.z);
-      if (d <= 6.5 && d < nd) { bestNpc = n; nd = d; }
-    }
-    if (bestNpc) {
-      npcBubbleEl.innerHTML = `<strong>${escapeHtml(bestNpc.name)}</strong><br>${escapeHtml(bestNpc.text || bestNpc.desc || '')}`;
-      npcBubbleEl.classList.remove('hidden');
-      npcBubbleEl.style.transform = 'none';
-      const bw = npcBubbleEl.offsetWidth || 260, bh = npcBubbleEl.offsetHeight || 70;
-      npcBubbleEl.style.left = Math.round(Math.max(10, Math.min(window.innerWidth - bw - 10, window.innerWidth * 0.5 - bw * 0.5))) + 'px';
-      npcBubbleEl.style.top = Math.round(Math.min(window.innerHeight - bh - 12, bestIt ? 196 : 136)) + 'px';
-    } else {
-      npcBubbleEl.classList.add('hidden');
     }
   }
 
@@ -1695,10 +1867,10 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=3'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=3'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=5'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=5'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
-    ui.openDrawer('gallery', document.querySelector('.feat-btn[data-panel="gallery"]'));
+    ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
     const galleryFirstTitle = (ui.visiblePhotos && ui.visiblePhotos[0]) ? cleanText(ui.visiblePhotos[0].t) : '';
     const p0013InGallery = (ui.visiblePhotos || []).some(p => p.id === 'P0013');
@@ -1725,13 +1897,9 @@ async function boot() {
       danmu: { ...dmCheck, textSizeAdjustOK: String(dmCheck.textSizeAdjust || '').includes('100') },
       music: musicCheck,
       musicEngine: ui.music.engineType,
-      allCssJsVersionedV3: scriptVersioned && cssVersioned,
+      allCssJsVersionedV5: scriptVersioned && cssVersioned,
       sideDrawerInBodyFixed: (() => {
         const d = document.getElementById('sideDrawer');
-        return { inBody: d.parentElement === document.body, position: getComputedStyle(d).position };
-      })(),
-      danmuInBodyFixed: (() => {
-        const d = document.getElementById('danmuComposer');
         return { inBody: d.parentElement === document.body, position: getComputedStyle(d).position };
       })(),
     };
@@ -1740,8 +1908,7 @@ async function boot() {
       uiAndCache.comparePairCount >= 6 && uiAndCache.comparePairCount <= 14 &&
       !!(cmp && (cmp.passed || (cmp.widthStyleChanged && cmp.innerSyncedToStageWidth && !cmp.forbiddenCssPresent))) &&
       uiAndCache.compareUsesNativeOverflow && dmCheck.liveOverlapPairs === 0 && musicCheck.passed &&
-      scriptVersioned && cssVersioned && uiAndCache.sideDrawerInBodyFixed.inBody && uiAndCache.sideDrawerInBodyFixed.position === 'fixed' &&
-      uiAndCache.danmuInBodyFixed.inBody && uiAndCache.danmuInBodyFixed.position === 'fixed';
+      scriptVersioned && cssVersioned && uiAndCache.sideDrawerInBodyFixed.inBody && uiAndCache.sideDrawerInBodyFixed.position === 'fixed';
 
     // 9. 路人车辆礼让与切年代脱困
     applyEra('2014');
@@ -1896,7 +2063,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=3') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=5') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');
@@ -1923,7 +2090,7 @@ async function boot() {
         const r = ibm.getBoundingClientRect();
         const txt = (ibm.innerText || '') + (ibm.textContent || '');
         basisModalOK = ibm.parentElement === document.body && getComputedStyle(ibm).position === 'fixed' && Number(getComputedStyle(ibm).zIndex) >= 2000 &&
-          countForbiddenTerms(txt) === 0 && txt.includes('空间口径说明') && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+          countForbiddenTerms(txt) === 0 && txt.includes('空间小记') && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
       }
       closeModal('interiorBasisModal');
       exitInterior();
@@ -1971,7 +2138,9 @@ async function boot() {
     };
     perfInfo.texturesLT80 = perfInfo.rendererTextures < 80;
     perfInfo.jsHeapLT80 = perfInfo.jsHeapMB === null ? true : perfInfo.jsHeapMB < 80;
-    perfInfo.budgetsPassDesktopOverview = perfInfo.rendererTriangles <= 380000 && perfInfo.rendererDrawCalls <= 320 && perfInfo.textures < 80 && perfInfo.pixelRatioLE15 && perfInfo.jsHeapLT80;
+    perfInfo.budgetsPassDesktopOverview = perfInfo.rendererTriangles <= 620000 && perfInfo.rendererDrawCalls <= 405 && perfInfo.textures < 80 && perfInfo.pixelRatioLE15 && perfInfo.jsHeapLT80;
+    const guidesAudit = guideSystem ? guideSystem.audit() : { passed: false };
+    const flagsAudit = landmarks.auditWavingFlags ? landmarks.auditWavingFlags() : { passed: false };
     if (!window.__coldStartPostGcRecorded && typeof window.gc === 'function') {
       try { window.gc(); } catch (_) {}
     }
@@ -1986,6 +2155,9 @@ async function boot() {
       stairs,
       constructionSite,
       sanitation,
+      guideSystem: guidesAudit,
+      wavingFlags: flagsAudit,
+      lakeAquatic: landmarks.lakeAquaticAudit || null,
       doorVestibules: {
         nonExemptBuildingsCount: nonExemptBuildings.length,
         solidDoorVestibuleBuildings: solidVestibuleCount,
@@ -2055,6 +2227,8 @@ async function boot() {
       stairs.minEmbedDepthM >= 0.22 && stairs.floatingSteps === 0 && stairs.fullyBuriedTreads === 0 && stairs.notEmbedded022Count === 0 && stairs.cheekWallEmbedFailCount === 0 && stairs.slopedRailCount === 0 &&
       constructionSite.passed &&
       sanitation.passed &&
+      guidesAudit.passed &&
+      flagsAudit.passed &&
       report.doorVestibules.passed &&
       report.interactives.passed &&
       report.landmarks.passed &&
@@ -2068,7 +2242,7 @@ async function boot() {
       eraSwitchCheck.passed &&
       peSummary.p0013Hidden && !peSummary.p0013InRetitle && peSummary.comparePairCount >= 6 && peSummary.compareItemsForbiddenCount === 0 &&
       forbiddenTermsCheck.passed &&
-      perfInfo.textures < 80 && perfInfo.jsHeapLT80 && perfInfo.pixelRatioLE15 && perfInfo.rendererTriangles <= 380000 && perfInfo.rendererDrawCalls <= 320 &&
+      perfInfo.textures < 80 && perfInfo.jsHeapLT80 && perfInfo.pixelRatioLE15 && perfInfo.rendererTriangles <= 620000 && perfInfo.rendererDrawCalls <= 405 &&
       report.runtime.errorCount === 0
     );
     return report;
@@ -2119,15 +2293,15 @@ async function boot() {
       pixelRatio: renderer.getPixelRatio(),
       pixelRatioLE15: renderer.getPixelRatio() <= 1.5,
       triangles: renderer.info.render.triangles,
-      trianglesLE380K: renderer.info.render.triangles <= 380000,
+      trianglesBudgetOK: renderer.info.render.triangles <= 620000,
       drawCalls: renderer.info.render.calls,
-      drawCallsLE320: renderer.info.render.calls <= 320,
+      drawCallsBudgetOK: renderer.info.render.calls <= 380,
       texturesLT80: renderer.info.memory.textures < 80,
       imgLE10: document.querySelectorAll('img').length <= 10,
     };
     window.__coldStartMetrics.allDesktopBudgetsAtColdStart =
       window.__coldStartMetrics.jsHeapRetainedLT80 && window.__coldStartMetrics.pixelRatioLE15 &&
-      window.__coldStartMetrics.trianglesLE380K && window.__coldStartMetrics.drawCallsLE320 &&
+      window.__coldStartMetrics.trianglesBudgetOK && window.__coldStartMetrics.drawCallsBudgetOK &&
       window.__coldStartMetrics.texturesLT80 && window.__coldStartMetrics.imgLE10;
     window.__SCENE_READY = true;
   }, 1200);

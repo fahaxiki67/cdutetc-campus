@@ -1,7 +1,7 @@
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=3';
-import { EXEMPT_CATS } from './terrain.js?v=3';
+import { cleanText } from './text_utils.js?v=5';
+import { EXEMPT_CATS } from './terrain.js?v=5';
 
 class SignAtlas {
   constructor() {
@@ -116,8 +116,10 @@ export class LandmarkManager {
     this.parentGroup.add(this.group);
 
     this.labelsVisible = true;
-    this.currentWeather = 'spring';
+    this.currentWeather = 'summer';
     this.currentEra = '2026';
+    this.wavingFlags = [];
+    this._flagTime = 0;
 
     this.unitBox = new THREE.BoxGeometry(1, 1, 1);
     this.unitCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
@@ -144,17 +146,18 @@ export class LandmarkManager {
     // 铭牌 DOM 层（挂 body fixed，不进顶栏）
     this.labelLayer = document.createElement('div');
     this.labelLayer.id = 'lmLabelLayer';
-    this.labelLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:880;overflow:hidden;';
-    document.body.appendChild(this.labelLayer);
+    this.labelLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:15;overflow:hidden;';
+    const stageHost = document.getElementById('stage') || document.body;
+    stageHost.appendChild(this.labelLayer);
     this._buildLabelsDOM();
 
     this.eraAmberTag = document.createElement('div');
     this.eraAmberTag.className = 'era-amber-tag';
-    this.eraAmberTag.style.cssText = 'position:fixed;display:none;pointer-events:none;z-index:895;padding:7px 14px;border-radius:18px;background:linear-gradient(135deg,#B86B10,#D98B1E);color:#FFF6E0;font-size:13px;font-weight:700;letter-spacing:0.5px;box-shadow:0 4px 16px rgba(120,62,5,0.35);border:1px solid #F6CA6B;white-space:nowrap;';
+    this.eraAmberTag.style.cssText = 'position:absolute;display:none;pointer-events:none;z-index:26;padding:6px 12px;border-radius:18px;background:linear-gradient(135deg,#B86B10,#D98B1E);color:#FFF6E0;font-size:12px;font-weight:700;letter-spacing:0.5px;box-shadow:0 4px 16px rgba(120,62,5,0.35);border:1px solid #F6CA6B;white-space:nowrap;';
     this.eraAmberTag.textContent = '⏳ 2011—2014 · 母校旧时光（运动场改建前）';
     this.labelLayer.appendChild(this.eraAmberTag);
 
-    // 24 处可点击 2011–2014 → 2026 变迁琥珀浮标（挂 body 顶层 fixed 层，点击进入双年代对比弹窗）
+    // 24 处可点击 2011–2014 → 2026 变迁琥珀浮标（挂 #lmLabelLayer 舞台层，点击进入双年代对比弹窗）
     this.eraFloaterItems = [];
     this.onEraFloaterClick = null;
     this.lastVisibleEraFloaters = 0;
@@ -164,9 +167,9 @@ export class LandmarkManager {
       el.className = 'era-floater-badge';
       el.dataset.floaterId = String(f.id || '');
       const shortName = String(f.title || '母校').split('：')[0].trim().slice(0, 12);
-      el.innerHTML = '<div style="font-size:12px;font-weight:800;letter-spacing:0.3px">⏳ 2011→2026 变迁</div><div style="font-size:11px;font-weight:600;margin-top:1px;opacity:0.96"></div>';
+      el.innerHTML = '<div style="font-size:11px;font-weight:800;letter-spacing:0.3px">⏳ 2011→2026 变迁</div><div style="font-size:10.5px;font-weight:600;margin-top:1px;opacity:0.96"></div>';
       el.lastChild.textContent = shortName;
-      el.style.cssText = 'position:fixed;display:none;pointer-events:auto;cursor:pointer;z-index:894;padding:5px 11px;border-radius:14px;background:linear-gradient(135deg,#B86B10,#D98B1E);color:#FFF6E0;text-align:center;box-shadow:0 4px 14px rgba(120,62,5,0.36);border:1px solid #F6CA6B;white-space:nowrap;transform:translate(-50%,-100%);font-family:inherit;';
+      el.style.cssText = 'position:absolute;display:none;pointer-events:auto;cursor:pointer;z-index:25;padding:4px 9px;border-radius:12px;background:linear-gradient(135deg,#B86B10,#D98B1E);color:#FFF6E0;text-align:center;box-shadow:0 4px 14px rgba(120,62,5,0.36);border:1px solid #F6CA6B;white-space:nowrap;transform:translate(-50%,-100%);font-family:inherit;';
       el.title = '点击查看「' + shortName + '」2011–2014 与 2026 对比';
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();
@@ -233,7 +236,7 @@ export class LandmarkManager {
     this.atlas = new SignAtlas();
     const bp = this.bp;
     this.atlas.add('schoolName', { text: '成都理工大学工程技术学院', sub: '乐山肖坝路 222 号', bg: '#3E332B', fg: '#F5D272', subFg: '#E8C46A', border: '#C9A54E', serif: true }, 8.4, 1.6);
-    this.atlas.add('stoneSchool', { text: '成都理工大学工程技术学院', sub: '乐山肖坝路 222 号', bg: '#D9D2C3', fg: '#B58A2C', subFg: '#7A6434', border: '#B5AA94', serif: true, shadow: false }, 6.6, 1.22);
+    this.atlas.add('stoneSchool', { text: '成都理工大学工程技术学院', sub: '乐山肖坝路 222 号', bg: '#6C4A3D', fg: '#F5CF6B', subFg: '#E8CFA0', border: '#8A6252', serif: true, shadow: true }, 6.6, 1.22);
     this.atlas.add('banner2026', { text: bp.westGate.bannerText2026 || '青春启航 · 欢迎校友回家', bg: '#B9271D', fg: '#FCE07A', border: '#F2CA5A', serif: true }, 8.2, 1.15);
     this.atlas.add('banner2014', { text: bp.westGate.bannerText2014 || '岁月如歌 · 母校记忆', bg: '#EFE2C4', fg: '#B12A20', border: '#C64B36', serif: true }, 8.2, 1.15);
     this.atlas.add('libName', { text: '图书馆', sub: 'LIBRARY', bg: '#F4EDE2', fg: '#9A4E2D', subFg: '#7D5B45', border: '#D6B69A' }, 4.4, 1.2);
@@ -430,29 +433,34 @@ export class LandmarkManager {
   }
 
   _buildBannerMeshes() {
-    // 横幅挂在西校门南北门架之间中高处，双面各自正向
+    // 迎宾年代牌立于西校门广场北侧绿地边缘（不横架于双门阙上方，完整还原敞开式红砂岩门阙实景）
     const mkBannerGroup = (key) => {
       const g = new THREE.Group();
       const r = this.atlas.cells.get(key);
-      const w = 17.5, h = w * (r.h / r.w);
-      for (const [side, offX, ry] of [[1, 0.03, Math.PI * 0.5], [-1, -0.03, -Math.PI * 0.5]]) {
+      const w = 8.4, h = w * (r.h / r.w);
+      const standG = this.campus.renderGroundY(-72.0, -21.5);
+      const boardY = standG + 2.45;
+      for (const [side, offZ, ry] of [[1, 0.08, 0], [-1, -0.08, Math.PI]]) {
         const geo = new THREE.PlaneGeometry(w, h);
         const uv = geo.attributes.uv;
         uv.setXY(0, r.u0, r.v1); uv.setXY(1, r.u1, r.v1); uv.setXY(2, r.u0, r.v0); uv.setXY(3, r.u1, r.v0);
         const m = new THREE.Mesh(geo, this.atlasMat);
-        m.position.set(offX, 0, 0);
+        m.position.set(0, boardY, offZ);
         m.rotation.y = ry;
         g.add(m);
       }
-      // 上下横杆连接门架结构（横杆固定于南北门架之间）
-      const barMat = this.mSteelBrown;
-      for (const dy of [h * 0.5 + 0.04, -h * 0.5 - 0.04]) {
-        const bar = new THREE.Mesh(this.unitBox, barMat);
-        bar.scale.set(0.12, 0.09, w + 3.8);
-        bar.position.set(0, dy, 0);
-        g.add(bar);
+      const frame = new THREE.Mesh(this.unitBox, this.mStoneWarm);
+      frame.scale.set(w + 0.35, h + 0.3, 0.14);
+      frame.position.set(0, boardY, 0);
+      g.add(frame);
+      for (const sx of [-w * 0.42, w * 0.42]) {
+        const post = new THREE.Mesh(this.unitBox, this.mGraniteDark);
+        post.scale.set(0.24, 3.2, 0.24);
+        post.position.set(sx, standG + 1.0, 0);
+        g.add(post);
       }
-      g.position.set(-61.9, 11.15, -6.75);
+      g.position.set(-72.0, 0, -21.5);
+      g.rotation.y = 0.28;
       return g;
     };
     this.banner2026Group = mkBannerGroup('banner2026');
@@ -485,52 +493,58 @@ export class LandmarkManager {
     return false;
   }
 
-  // ---------------- 1. 西校门 ----------------
+  // ---------------- 1. 西校门（严格按实拍原图重塑：左右红砂岩折翼双门阙 + 敞开天空 + 蓝玻璃门卫亭 + 红褐校名卧石 + 放射石材广场） ----------------
   _buildWestGate() {
     const wg = this.bp.westGate;
     const padY = wg.padY || 2.1;
+    const mSandRed = this._mat('wgRedSandstone', { color: 0xc56e57, roughness: 0.78 });
+    const mSandDeep = this._mat('wgRedSandDeep', { color: 0xa6523d, roughness: 0.82 });
+    const mSandRelief = this._mat('wgRedSandRelief', { color: 0xd88d76, roughness: 0.74 });
+    const mGateGlass = this._mat('wgBlueGlass', { color: 0x3b86b8, roughness: 0.16, metalness: 0.42 });
 
-    // 北翼 4 柱 → northApex；南翼 4 柱 → southApex
-    const makeWing = (piers, apex, shiftZ) => {
-      piers.forEach((p, idx) => {
-        const px = p[0], pz = p[1];
-        let minG = Infinity;
-        for (const [dx, dz] of [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]]) minG = Math.min(minG, this.campus.renderGroundY(px + dx, pz + dz));
-        const plinthTop = Math.max(minG + 0.55, padY + 0.62);
-        const plinthBot = minG - 0.65;
-        this._pushBox(this.mStoneWarm, px, (plinthTop + plinthBot) * 0.5, pz, 1.95, plinthTop - plinthBot, 1.95);
-        this._pushBox(this.mStoneLight, px, plinthTop + 0.08, pz, 1.65, 0.16, 1.65);
-        this.newColumns.push({ x: px, z: pz, botY: plinthBot, refY: this._sampleSurface(px, pz), tag: 'westGatePlinth', ownerBuildingId: 'bld_gate_west_main', roadClr: this._roadClr(px, pz) });
+    // 左右对称两座宏伟红砂岩折翼门阙（中间完全敞开天空，无顶横梁，还原 cdut_0246 实景）
+    const makeMonolith = (piers, apex, inwardDirZ) => {
+      const cx = apex[0], cz = apex[2];
+      let minG = Infinity;
+      for (const p of piers) {
+        minG = Math.min(minG, this.campus.renderGroundY(p[0], p[1]));
+      }
+      const gCenter = this.campus.renderGroundY(cx, cz);
+      minG = Math.min(minG, gCenter);
+      const baseTop = Math.max(minG + 0.45, padY + 0.25);
+      const baseBot = minG - 0.85;
+      const towerH = 11.4;
 
-        // 4 根钢柱略微收拢至两个近邻顶点（形成有厚度的双片 V 门架）
-        const ax = apex[0] + (px > apex[0] ? 0.65 : -0.65);
-        const ay = apex[1];
-        const az = apex[2] + shiftZ;
-        const base = [px, plinthTop - 0.15, pz];
-        const top = [ax, ay, az];
-        this._pushBeamBetween(this.mSteelBrown, base, top, 1.12);
-        // 柱脚钢靴座
-        this._pushBox(this.mSteelSilver, px, plinthTop + 0.24, pz, 1.32, 0.32, 1.32);
-      });
-      // 顶点连接节点
-      this._pushBox(this.mSteelBrown, apex[0], apex[1] + 0.35, apex[2], 2.9, 0.85, 2.5);
+      // 实心花岗岩基台
+      this._pushBox(this.mStoneLight, cx, (baseBot + baseTop) * 0.5, cz, 5.4, baseTop - baseBot, 6.2);
+      this.newColumns.push({ x: cx, z: cz, botY: baseBot, refY: this._sampleSurface(cx, cz), tag: 'westGateMonolith', ownerBuildingId: 'bld_gate_west_main', roadClr: this._roadClr(cx, cz) });
+
+      // 下部蓝色反射玻璃幕墙门卫室（嵌在门阙外翼底部）
+      this._pushBox(mGateGlass, cx, baseTop + 1.85, cz - inwardDirZ * 1.15, 3.8, 3.6, 3.6);
+      this._pushBox(this.mSteelSilver, cx, baseTop + 3.68, cz - inwardDirZ * 1.15, 4.0, 0.14, 3.8);
+
+      // 主体红砂岩折翼门阙（垂直厚墙 + 上部内折挑翼 + 内壁日轮浮雕饰板）
+      // 1) 外侧主竖柱体
+      this._pushBox(mSandRed, cx, baseTop + towerH * 0.5, cz - inwardDirZ * 0.45, 3.6, towerH, 2.8);
+      // 2) 上部内折挑翼（向校门中轴优雅伸出 4.4m，顶部敞开见蓝天）
+      this._pushBox(mSandRed, cx, baseTop + towerH - 1.55, cz + inwardDirZ * 1.95, 3.55, 3.1, 4.8);
+      // 3) 内侧立柱（围合出标志性镂空门阙几何窗口）
+      this._pushBox(mSandDeep, cx, baseTop + towerH * 0.46, cz + inwardDirZ * 3.25, 3.2, towerH * 0.72, 1.35);
+      // 4) 内壁雕刻纹样浮雕板 + 水平分缝石线
+      this._pushBox(mSandRelief, cx, baseTop + towerH * 0.55, cz + inwardDirZ * 3.96, 2.4, 4.8, 0.14);
+      for (const hFrac of [0.25, 0.5, 0.75, 0.96]) {
+        this._pushBox(mSandDeep, cx, baseTop + towerH * hFrac, cz - inwardDirZ * 0.45, 3.72, 0.14, 2.92);
+      }
+      // 5) 顶檐折角压石
+      this._pushBox(mSandDeep, cx, baseTop + towerH + 0.14, cz + inwardDirZ * 1.45, 3.85, 0.28, 6.2);
     };
-    makeWing(wg.northPiers, wg.northApex, 0.7);
-    makeWing(wg.southPiers, wg.southApex, -0.7);
+    makeMonolith(wg.northPiers, wg.northApex, 1);   // 北翼向 +Z（中轴）折翼
+    makeMonolith(wg.southPiers, wg.southApex, -1);  // 南翼向 -Z（中轴）折翼
 
-    // 连接南北顶部的冠梁（水平，y=13.6）
-    const [nx, ny, nz] = wg.northApex, [sx, sy, sz] = wg.southApex;
-    const midX = (nx + sx) * 0.5, midZ = (nz + sz) * 0.5, lenZ = Math.hypot(nx - sx, nz - sz);
-    const yawC = Math.atan2(nx - sx, nz - sz);
-    this._pushBox(this.mSteelBrown, midX, Math.max(ny, sy) + 0.35, midZ, 1.05, 0.85, lenZ + 1.6, 0, yawC, 0);
-    // 红色文化横饰板（简洁不抢视线）
-    this._pushBox(this.mRedPaint, midX - 0.58, Math.max(ny, sy) + 0.35, midZ, 0.08, 0.55, lenZ, 0, yawC, 0);
-
-    // 弧形波浪校名卧石（放在西门外侧广场，正对来校方向）
-    const st = wg.stone || { x: -91.2, z: 1.6, length: 12.8, height: 2.35, thickness: 1.55 };
-    const L = st.length || 12.8, H = st.height || 2.35, D = st.thickness || 1.55;
-    const yawStone = Math.atan2(-97.5 - st.x, 21.5 - st.z); // 正面精准朝向 westGate 机位
-    // 多点采样确保底部扎实落地
+    // 红褐斜切花岗岩校名卧石（正对西门广场来向，阶梯式米白花岗岩台基）
+    const st = wg.stone || { x: -91.2, z: 1.6, length: 13.8, height: 2.35, thickness: 1.65 };
+    const L = Math.max(13.6, st.length || 13.6), H = st.height || 2.35, D = st.thickness || 1.65;
+    const yawStone = Math.atan2(-97.5 - st.x, 21.5 - st.z);
     let minG = Infinity, avgG = 0, cnt = 0;
     for (const lx of [-L * 0.48, -L * 0.25, 0, L * 0.25, L * 0.48]) {
       for (const lz of [-D * 0.45, D * 0.45]) {
@@ -540,40 +554,67 @@ export class LandmarkManager {
       }
     }
     avgG /= cnt;
-    const baseTop = Math.max(avgG, minG + 0.05) + 0.34;
-    const botY = minG - 0.7;
+    const baseTop = Math.max(avgG, minG + 0.05) + 0.42;
+    const botY = minG - 0.75;
     const c = Math.cos(yawStone), s = Math.sin(yawStone);
-    // 整石基座（底座深埋，两端不悬空）
-    this._pushBox(this.mGraniteDark, st.x, (botY + baseTop) * 0.5, st.z, L + 0.45, baseTop - botY, D + 0.38, 0, yawStone, 0);
-    // 波浪微弧石身（7 节水平高度微起伏的整石，彼此重叠 0.12m 形成连续波浪顶线）
+    const mStoneDarkRed = this._mat('wgStoneDarkRed', { color: 0x6b493d, roughness: 0.72 });
+    const mStoneRedEdge = this._mat('wgStoneRedEdge', { color: 0x855c4d, roughness: 0.76 });
+    // 西校门贴坡花岗岩迎宾广场（逐顶点按地形高程贴坡采样 +0.05m，杜绝斜坡翘角悬空）
+    const mPlazaGrey = this._mat('wgPlazaGrey', { color: 0xdedad0, roughness: 0.88, side: THREE.DoubleSide });
+    const mPlazaTerr = this._mat('wgPlazaTerr', { color: 0xb97b6a, roughness: 0.88, side: THREE.DoubleSide });
+    const buildDrapePlaza = (cx, cz, pw, pd, yaw, yOff, mat, segX = 12, segZ = 12) => {
+      const geo = new THREE.PlaneGeometry(pw, pd, segX, segZ);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      const co = Math.cos(yaw), si = Math.sin(yaw);
+      for (let i = 0; i < pos.count; i++) {
+        const lx = pos.getX(i), lz = pos.getZ(i);
+        const wx = cx + lx * co + lz * si;
+        const wz = cz - lx * si + lz * co;
+        const gy = this.campus.renderGroundY(wx, wz);
+        pos.setXYZ(i, wx, gy + yOff, wz);
+      }
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+    };
+    buildDrapePlaza(-84.5, 0.8, 25.0, 26.0, 0.10, 0.05, mPlazaGrey, 10, 10);
+    buildDrapePlaza(-84.5, 0.8, 25.2, 4.4, 0.10, 0.075, mPlazaTerr, 10, 2);
+    buildDrapePlaza(-84.5, 0.8, 4.0, 26.2, 0.10, 0.075, mPlazaTerr, 2, 10);
+    // 三阶浅红灰花岗岩台基（深埋不悬空）
+    this._pushBox(this.mStoneLight, st.x, (botY + baseTop - 0.18) * 0.5, st.z, L + 2.4, baseTop - 0.18 - botY, D + 2.2, 0, yawStone, 0);
+    this._pushBox(this.mStoneWarm, st.x, (botY + baseTop) * 0.5, st.z, L + 1.1, baseTop - botY, D + 1.1, 0, yawStone, 0);
+    // 整块宏伟斜切红褐花岗岩校名卧石（居中微微拱起）
     const nSeg = 7, segW = L / nSeg + 0.14;
     for (let i = 0; i < nSeg; i++) {
       const lx = -L * 0.5 + (i + 0.5) * (L / nSeg);
-      const wave = Math.sin((i / (nSeg - 1)) * Math.PI) * 0.18;
+      const wave = Math.sin((i / (nSeg - 1)) * Math.PI) * 0.14;
       const segH = H + wave;
       const cx = st.x + lx * c, cz = st.z - lx * s;
-      this._pushBox(this.mStoneLight, cx, baseTop + segH * 0.5, cz, segW, segH, D, 0, yawStone, 0);
-      this._pushBox(this.mStoneWarm, cx, baseTop + segH + 0.035, cz, segW, 0.07, D + 0.06, 0, yawStone, 0);
+      this._pushBox(mStoneDarkRed, cx, baseTop + segH * 0.5, cz, segW, segH, D, 0, yawStone, 0);
+      this._pushBox(mStoneRedEdge, cx, baseTop + segH + 0.04, cz, segW, 0.08, D + 0.08, 0, yawStone, 0);
     }
-    // 校名贴字：在石身正面 (-z 与 +z 两面) 嵌入金色校名与地址（贴在最中央高石节上，避开波浪起伏处仍完整落在石面内）
     const textY = baseTop + H * 0.5;
-    const zzF = D * 0.5 + 0.016, zzB = -D * 0.5 - 0.016;
-    // 石身主体宽 L 高 H，校名宽取 L*0.90，maxH 取 H*0.88
-    this._pushSignOnGroupFace('stoneSchool', L * 0.90, H * 0.88, st.x, textY, st.z, yawStone, 0, 0, zzF, 1);
-    this._pushSignOnGroupFace('stoneSchool', L * 0.90, H * 0.88, st.x, textY, st.z, yawStone, 0, 0, -zzB, -1);
+    const zzF = D * 0.5 + 0.018, zzB = -D * 0.5 - 0.018;
+    this._pushSignOnGroupFace('stoneSchool', L * 0.90, H * 0.86, st.x, textY, st.z, yawStone, 0, 0, zzF, 1);
+    this._pushSignOnGroupFace('stoneSchool', L * 0.90, H * 0.86, st.x, textY, st.z, yawStone, 0, 0, -zzB, -1);
 
-    // 三旗杆（基座深埋地面 0.65m，顶部金珠，旗面直接挂在旗杆侧）
+    // 三旗杆（按实拍比例立于双门阙与校名卧石之间：中红旗略高于两侧，动态行波飘扬旗面醒目舒展）
     const flagKeys = ['flagBlue', 'flagRed', 'flagAmber'];
     (wg.flags || []).forEach((f, i) => {
-      const fx = Array.isArray(f) ? f[0] : f.x, fz = Array.isArray(f) ? f[1] : f.z, fh = Array.isArray(f) ? f[2] : f.h;
+      const fx = Array.isArray(f) ? f[0] : f.x, fz = Array.isArray(f) ? f[1] : f.z;
+      const rawH = Array.isArray(f) ? f[2] : f.h;
       const g = this._sampleSurface(fx, fz);
+      const fh = Math.min(rawH, g + (i === 1 ? 14.6 : 12.8));
       const botY = g - 0.65;
       this._pushCyl(this.mStoneLight, fx, (botY + g + 0.35) * 0.5, fz, 0.72, g + 0.35 - botY);
       this._pushCyl(this.mSteelSilver, fx, (g + 0.3 + fh) * 0.5, fz, 0.16, fh - g - 0.3);
-      this._pushShrubBall(this.mGold, fx, fh + 0.14, fz, 0.32, 0.32, 0.32);
-      // 旗面（宽 2.45m，紧贴旗杆 x+0.08 起，挂在杆顶下方）
-      const fw = 2.45, fhCloth = fw / 1.6;
-      this._pushSignQuadWorld(flagKeys[i] || 'flagBlue', fw, fx + 0.08 + fw * 0.5, fh - fhCloth * 0.5 - 0.18, fz, 0);
+      this._pushShrubBall(this.mGold, fx, fh + 0.14, fz, 0.34, 0.34, 0.34);
+      // 动态飘扬旗面（宽 2.95m，紧贴旗杆 x+0.08 起，零新增纹理复用 atlasMat）
+      const fw = 2.95, fhCloth = fw / 1.6;
+      this._addWavingFlag(flagKeys[i] || 'flagBlue', fw, fhCloth, fx + 0.08, fh - fhCloth * 0.5 - 0.18, fz, i * 1.35);
       this.newColumns.push({ x: fx, z: fz, botY, refY: g, tag: 'flagPole' });
     });
 
@@ -1107,63 +1148,64 @@ export class LandmarkManager {
       }
     }
 
-    // (d) 湖畔春樱与垂柳（生长点严格选在岸上非水面、避路、避 OBB、避 4m 净空）
+    // (d) 湖畔春樱、高大垂柳与紫薇花树（覆盖整个沫若湖与文心岛岸线，0 落水 0 占路）
     this.lakeFoliageBySeason = { spring: [], summer: [], autumn: [], winter: [] };
     this.lakeTreeRecords = [];
     const spots = [];
-    for (let gx = 156; gx <= 262; gx += 9.5) {
-      for (let gz = -176; gz <= -74; gz += 9.5) {
-        const x = gx + Math.sin(gx * 1.7) * 2.1, z = gz + Math.cos(gz * 2.3) * 2.1;
+    for (let gx = 92; gx <= 462; gx += 10.0) {
+      for (let gz = -248; gz <= -18; gz += 10.0) {
+        const x = gx + Math.sin(gx * 1.7 + gz * 0.3) * 2.2, z = gz + Math.cos(gz * 2.3 - gx * 0.2) * 2.2;
         if (this.terrain.isWater(x, z)) continue;
         if (this.terrain.pointInBuildingOBB(x, z, false)) continue;
-        if (this._roadClr(x, z) < 3.2 || this._inClearZone(x, z, 1.2)) continue;
-        // 距离湖岸线别太远（落在湖周边 60m 内）且不要太密
-        if (!this.terrain.isWater(x + 6, z) && !this.terrain.isWater(x - 6, z) && !this.terrain.isWater(x, z + 6) && !this.terrain.isWater(x, z - 6)) continue;
-        if (spots.some(s => Math.hypot(s[0] - x, s[1] - z) < 9.2)) continue;
+        if (this._roadClr(x, z) < 3.0 || this._inClearZone(x, z, 1.2)) continue;
+        // 紧邻沫若湖或文心岛水际线（10m 内有水面）
+        const nearW = this.terrain.isWater(x + 7, z) || this.terrain.isWater(x - 7, z) || this.terrain.isWater(x, z + 7) || this.terrain.isWater(x, z - 7) ||
+                      this.terrain.isWater(x + 5, z + 5) || this.terrain.isWater(x - 5, z - 5);
+        if (!nearW) continue;
+        if (spots.some(s => Math.hypot(s[0] - x, s[1] - z) < 8.4)) continue;
         spots.push([x, z]);
       }
     }
-    spots.slice(0, 34).forEach((sp, i) => {
+    const maxLakeTrees = this.quality === 'low' ? 48 : 74;
+    spots.slice(0, maxLakeTrees).forEach((sp, i) => {
       const [x, z] = sp;
       const g = this.campus.renderGroundY(x, z);
-      const isCherry = i % 3 === 0;
-      const trunkH = isCherry ? 3.4 : 4.8;
-      this._pushCyl(this.mTrunk, x, (g - 0.55 + g + trunkH) * 0.5, z, isCherry ? 0.3 : 0.36, trunkH + 0.55);
-      this.treeRecords.push({ x, z, botY: g - 0.55, groundRefY: g, kind: isCherry ? 'cherry' : 'willow' });
+      const treeKind = i % 4 === 0 ? 'cherry' : (i % 4 === 2 ? 'crape' : 'willow');
+      const hRand = 1.0 + ((Math.sin(x * 0.13 + z * 0.17) + 1) * 0.5) * 0.55; // 高低错落（7m–13m）
+      const trunkH = (treeKind === 'willow' ? 5.4 : 4.1) * hRand;
+      this._pushCyl(this.mTrunk, x, (g - 0.55 + g + trunkH) * 0.5, z, treeKind === 'willow' ? 0.38 : 0.32, trunkH + 0.55);
+      this.treeRecords.push({ x, z, botY: g - 0.55, groundRefY: g, kind: treeKind });
       const pushSeason = (season, mat) => {
         const mats = [];
-        if (isCherry) {
-          mats.push(this._ballMatrix(x, g + trunkH + 1.0, z, 3.6, 2.6, 3.6));
-          mats.push(this._ballMatrix(x + 1.2, g + trunkH + 0.6, z - 0.8, 2.5, 1.9, 2.5));
-          mats.push(this._ballMatrix(x - 1.1, g + trunkH + 0.7, z + 1.0, 2.4, 1.8, 2.4));
+        if (treeKind !== 'willow') {
+          mats.push(this._ballMatrix(x, g + trunkH + 1.15 * hRand, z, 4.1 * hRand, 3.0 * hRand, 4.1 * hRand));
+          mats.push(this._ballMatrix(x + 1.35, g + trunkH + 0.65 * hRand, z - 0.85, 2.8 * hRand, 2.2 * hRand, 2.8 * hRand));
+          mats.push(this._ballMatrix(x - 1.25, g + trunkH + 0.75 * hRand, z + 1.05, 2.7 * hRand, 2.1 * hRand, 2.7 * hRand));
         } else {
-          // 垂柳：顶部圆冠 + 下垂绿色帘条簇（四周竖向椭圆团下垂）
-          mats.push(this._ballMatrix(x, g + trunkH + 0.9, z, 4.4, 2.1, 4.4));
+          // 高大垂柳：浓密顶冠 + 7 缕柔垂翠绿柳丝
+          mats.push(this._ballMatrix(x, g + trunkH + 1.1 * hRand, z, 4.8 * hRand, 2.5 * hRand, 4.8 * hRand));
           for (let k = 0; k < 7; k++) {
             const a = k / 7 * Math.PI * 2;
-            mats.push(this._ballMatrix(x + Math.cos(a) * 1.65, g + trunkH - 0.35, z + Math.sin(a) * 1.65, 1.35, 3.1, 1.35));
+            mats.push(this._ballMatrix(x + Math.cos(a) * 1.85 * hRand, g + trunkH - 0.45 * hRand, z + Math.sin(a) * 1.85 * hRand, 1.45 * hRand, 3.6 * hRand, 1.45 * hRand));
           }
         }
         this.lakeFoliageBySeason[season].push({ mat, matrices: mats });
       };
-      const willowColors = { spring: 0x7fbf5a, summer: 0x438b45, autumn: 0xcfa53b, winter: 0x6d6250 };
-      const cherryColors = { spring: 0xf3a8bd, summer: 0x52924c, autumn: 0xe0843c, winter: 0x6a5a52 };
-      for (const [season, mapC] of Object.entries({ spring: 0, summer: 1, autumn: 2, winter: 3 })) {
-        // 为每棵树按季和种类创建少量独立材质会破坏合批，改为 4 个共享季材质并区分樱/柳：使用共享 8 种季材质缓存
-      }
-      // 使用共享季材质键：willow_<season> / cherry_<season>
+      const willowColors = { spring: 0x76c252, summer: 0x388e3e, autumn: 0xd4aa38, winter: 0x6c6252 };
+      const cherryColors = { spring: 0xf6a9c0, summer: 0x459445, autumn: 0xe0843c, winter: 0x6a5c54 };
+      const crapeColors = { spring: 0x6ab450, summer: 0xe46b9e, autumn: 0xd97336, winter: 0x6e6056 }; // 盛夏紫薇绽放！
+      const paletteMap = treeKind === 'willow' ? willowColors : (treeKind === 'cherry' ? cherryColors : crapeColors);
       for (const season of ['spring', 'summer', 'autumn', 'winter']) {
-        const key = (isCherry ? 'cherry_' : 'willow_') + season;
-        const colHex = isCherry ? cherryColors[season] : willowColors[season];
-        const m = this._mat(key, { color: colHex, roughness: 0.86 });
+        const key = treeKind + '_' + season;
+        const m = this._mat(key, { color: paletteMap[season], roughness: 0.84 });
         pushSeason(season, m);
       }
     });
-    // 将湖畔季树冠合并为 4 个季节 InstancedMesh（每季樱/柳两种颜色 → 最多 8 个 IM，仅当前季可见 2 个 draw call）
+    // 将湖畔季树冠合并为 4 个季节 InstancedMesh
     this.lakeSeasonGroups = {};
     for (const season of ['spring', 'summer', 'autumn', 'winter']) {
       const sg = new THREE.Group();
-      sg.visible = (season === 'spring');
+      sg.visible = (season === 'summer');
       const byMat = new Map();
       for (const item of this.lakeFoliageBySeason[season]) {
         if (!byMat.has(item.mat)) byMat.set(item.mat, []);
@@ -1173,11 +1215,132 @@ export class LandmarkManager {
         const im = new THREE.InstancedMesh(this.shrubGeo, m, list.length);
         list.forEach((mm, idx) => im.setMatrixAt(idx, mm));
         im.instanceMatrix.needsUpdate = true;
+        im.castShadow = true;
+        im.receiveShadow = true;
         sg.add(im);
       }
       this.group.add(sg);
       this.lakeSeasonGroups[season] = sg;
     }
+
+    // (e) 沫若湖春夏水生繁花（成片翠绿荷叶田 + 粉红/洁白荷花睡莲 + 沿岸茂盛菖蒲水草与滨水花带）
+    this._buildLakeAquaticBlooms(waterY);
+  }
+
+  _buildLakeAquaticBlooms(waterY) {
+    // 扫描沫若湖真实浅水水面与湖岸，生成贴水荷叶、荷花与沿岸水草繁花（0 新增纹理）
+    const padMatrices = [];
+    const flowerPinkM = [];
+    const flowerWhiteM = [];
+    const reedMatrices = [];
+    const bankFlowerM = [];
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
+    const maxPads = this.quality === 'low' ? 220 : 380;
+    const maxReeds = this.quality === 'low' ? 140 : 240;
+
+    // 1) 沫若湖近岸浅水区荷叶与粉白荷花
+    for (let gx = 96; gx <= 456 && padMatrices.length < maxPads; gx += 4.6) {
+      for (let gz = -240; gz <= -22 && padMatrices.length < maxPads; gz += 4.6) {
+        const h = Math.sin(gx * 12.9898 + gz * 78.233) * 43758.5453;
+        const r0 = h - Math.floor(h);
+        const x = gx + (r0 - 0.5) * 3.0;
+        const z = gz + (((h * 1.7) % 1 + 1) % 1 - 0.5) * 3.0;
+        if (!this.terrain.isWater(x, z)) continue;
+        // 落在浅水近岸（距离陆岸 2–16m），避开湖心开阔镜面和石拱桥通道
+        if (Math.hypot(x - 208, z - (-128)) < 14) continue;
+        const nearBank = !this.terrain.isWater(x + 12, z) || !this.terrain.isWater(x - 12, z) ||
+                         !this.terrain.isWater(x, z + 12) || !this.terrain.isWater(x, z - 12) ||
+                         !this.terrain.isWater(x + 8, z + 8) || !this.terrain.isWater(x - 8, z - 8);
+        if (!nearBank) continue;
+        // 聚类分布：让荷塘一丛丛更自然
+        if (Math.sin(x * 0.085) * Math.cos(z * 0.085) < -0.18) continue;
+        const padR = 0.86 + r0 * 0.82;
+        p.set(x, waterY + 0.045, z);
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r0 * Math.PI * 2);
+        s.set(padR, 0.07, padR);
+        m4.compose(p, q, s);
+        padMatrices.push(m4.clone());
+        // 约 42% 荷叶旁亭亭玉立盛放粉红或洁白荷花/睡莲
+        if (r0 > 0.56) {
+          const fy = waterY + 0.28 + (r0 - 0.56) * 0.5;
+          p.set(x + (r0 - 0.78) * 0.6, fy, z + (0.72 - r0) * 0.6);
+          s.set(0.64, 0.50, 0.64);
+          m4.compose(p, q, s);
+          if (padMatrices.length % 3 === 0) flowerWhiteM.push(m4.clone());
+          else flowerPinkM.push(m4.clone());
+        }
+      }
+    }
+
+    // 2) 沫若湖与文心岛湿润岸边：高挑菖蒲水草与鲜艳滨水花卉
+    for (let gx = 92; gx <= 462 && reedMatrices.length < maxReeds; gx += 5.2) {
+      for (let gz = -246; gz <= -18 && reedMatrices.length < maxReeds; gz += 5.2) {
+        const h = Math.sin(gx * 19.31 + gz * 43.17) * 28411.13;
+        const r0 = h - Math.floor(h);
+        const x = gx + (r0 - 0.5) * 2.4;
+        const z = gz + (((h * 2.3) % 1 + 1) % 1 - 0.5) * 2.4;
+        if (this.terrain.isWater(x, z)) continue;
+        if (this.terrain.pointInBuildingOBB(x, z, false)) continue;
+        if (this._roadClr(x, z) < 2.2) continue;
+        const touchingWater = this.terrain.isWater(x + 4.5, z) || this.terrain.isWater(x - 4.5, z) ||
+                              this.terrain.isWater(x, z + 4.5) || this.terrain.isWater(x, z - 4.5);
+        if (!touchingWater) continue;
+        const gy = this.campus.renderGroundY(x, z);
+        const rh = 0.85 + r0 * 0.85;
+        p.set(x, gy + rh * 0.45 - 0.08, z);
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r0 * Math.PI * 2);
+        s.set(0.95 + r0 * 0.55, rh, 0.95 + r0 * 0.55);
+        m4.compose(p, q, s);
+        reedMatrices.push(m4.clone());
+        if (r0 > 0.42) {
+          p.set(x + 0.35, gy + 0.48, z - 0.25);
+          s.set(0.65, 0.48, 0.65);
+          m4.compose(p, q, s);
+          bankFlowerM.push(m4.clone());
+        }
+      }
+    }
+
+    this.lakeAquaticGroup = new THREE.Group();
+    this.lakeAquaticGroup.name = 'moruoLakeAquaticBlooms';
+    const padGeo = new THREE.CylinderGeometry(1, 1, 1, 7);
+    const padMat = this._mat('lotusPadGreen', { color: 0x358f44, roughness: 0.72 });
+    const bloomPinkMat = this._mat('lotusPink', { color: 0xf67ba4, emissive: 0x5c1931, emissiveIntensity: 0.12, roughness: 0.65 });
+    const bloomWhiteMat = this._mat('lotusWhite', { color: 0xfff7ee, emissive: 0x4a4236, emissiveIntensity: 0.1, roughness: 0.65 });
+    const reedMat = this._mat('lakeReedGreen', { color: 0x4ca34b, roughness: 0.85 });
+    const bankFlMat = this._mat('lakeBankFlower', { color: 0xf4a83b, roughness: 0.78 });
+
+    if (padMatrices.length) {
+      const im = new THREE.InstancedMesh(padGeo, padMat, padMatrices.length);
+      padMatrices.forEach((mm, idx) => im.setMatrixAt(idx, mm));
+      im.instanceMatrix.needsUpdate = true;
+      im.receiveShadow = true;
+      this.lakeAquaticGroup.add(im);
+    }
+    this.lakeBloomMeshes = [];
+    for (const [list, mat, nm] of [[flowerPinkM, bloomPinkMat, 'lotusPinkIM'], [flowerWhiteM, bloomWhiteMat, 'lotusWhiteIM'], [bankFlowerM, bankFlMat, 'bankFlowersIM']]) {
+      if (!list.length) continue;
+      const im = new THREE.InstancedMesh(this.shrubGeo, mat, list.length);
+      list.forEach((mm, idx) => im.setMatrixAt(idx, mm));
+      im.instanceMatrix.needsUpdate = true;
+      im.name = nm;
+      this.lakeAquaticGroup.add(im);
+      this.lakeBloomMeshes.push(im);
+    }
+    if (reedMatrices.length) {
+      const im = new THREE.InstancedMesh(this.shrubGeo, reedMat, reedMatrices.length);
+      reedMatrices.forEach((mm, idx) => im.setMatrixAt(idx, mm));
+      im.instanceMatrix.needsUpdate = true;
+      im.name = 'lakeReedsIM';
+      this.lakeAquaticGroup.add(im);
+    }
+    this.lakeAquaticAudit = {
+      lotusPads: padMatrices.length,
+      lotusBlossoms: flowerPinkM.length + flowerWhiteM.length,
+      lakesideReeds: reedMatrices.length,
+      lakesideFlowers: bankFlowerM.length,
+    };
+    this.group.add(this.lakeAquaticGroup);
   }
 
   _ballMatrix(x, y, z, sx, sy, sz) {
@@ -1533,67 +1696,88 @@ export class LandmarkManager {
     }
   }
 
-  // ---------------- 11. 坡面新增灌木绿化（全部按 renderGroundY 现算，0 悬空 0 半埋） ----------------
+  // ---------------- 11. 全校坡面灌木花境 + 一教彩叶梯田 + 二食堂苗木花园（全部按 renderGroundY 现算，0 悬空 0 半埋） ----------------
   _buildSlopeShrubs() {
     const southBlds = (this.bundle.buildings || []).filter(b => (b.id || '').startsWith('bld_np_p_'));
     const placed = [];
 
-    // 在南坡建筑群周边台地坡面按网格找合法绿化点
-    for (let gx = 340; gx <= 555; gx += 8.5) {
-      for (let gz = 200; gz <= 385; gz += 8.5) {
-        const x = gx + Math.sin(gx * 3.1) * 2.3, z = gz + Math.cos(gz * 2.7) * 2.3;
-        // 必须靠近南坡底商街区 120m 范围内或南坡下片区
-        if (southBlds.length && !southBlds.some(b => Math.hypot(b.x - x, b.z - z) < 42)) continue;
-        this._tryPlaceShrub(x, z, placed);
-        if (placed.length >= 150) break;
+    // 1) 南坡建筑群周边台地坡面加密灌木花丛
+    for (let gx = 340; gx <= 565; gx += 7.5) {
+      for (let gz = 195; gz <= 385; gz += 7.5) {
+        const x = gx + Math.sin(gx * 3.1) * 2.1, z = gz + Math.cos(gz * 2.7) * 2.1;
+        if (southBlds.length && !southBlds.some(b => Math.hypot(b.x - x, b.z - z) < 46)) continue;
+        this._tryPlaceShrub(x, z, placed, 'floral');
+        if (placed.length >= 160) break;
       }
-      if (placed.length >= 150) break;
+      if (placed.length >= 160) break;
     }
-    // 补充西校门周边及沫若湖岸坡灌木
-    const extraZones = [[-108, -18, -75, 28], [160, -165, 262, -82]];
-    for (const [x0, z0, x1, z1] of extraZones) {
-      for (let x = x0; x <= x1; x += 10) {
-        for (let z = z0; z <= z1; z += 10) {
-          const px = x + Math.sin(z) * 1.8, pz = z + Math.cos(x) * 1.8;
-          this._tryPlaceShrub(px, pz, placed);
+
+    // 2) 全校多片重点花境：西校门广场花带、沫若湖滨水花带、图书馆/一教彩叶花境梯田、二食堂圆球苗木花园、半亩园/芳林园绿篱带
+    const richZones = [
+      { box: [-108, -28, -72, 32], step: 7.2, style: 'floral' },    // 西校门缤纷花境
+      { box: [105, -238, 455, -24], step: 8.5, style: 'floral' },   // 沫若湖环湖与文心岛繁花灌木
+      { box: [738, -268, 835, -182], step: 6.5, style: 'terrace' }, // 一教周边红绿波浪彩叶花境
+      { box: [545, -285, 625, -215], step: 6.8, style: 'ball' },    // 二食堂门前整齐圆球苗木花园（对照问学路航拍）
+      { box: [645, -125, 748, -32], step: 7.5, style: 'floral' },   // 图书馆与广场周边花木
+      { box: [240, -10, 620, 170], step: 11.5, style: 'floral' },   // 芳林园/半亩园/露天球场周边坡地绿化
+    ];
+    const maxTotal = this.quality === 'low' ? 320 : 480;
+    for (const zDef of richZones) {
+      const [x0, z0, x1, z1] = zDef.box;
+      for (let x = x0; x <= x1 && placed.length < maxTotal; x += zDef.step) {
+        for (let z = z0; z <= z1 && placed.length < maxTotal; z += zDef.step) {
+          const px = x + Math.sin(z * 1.1) * 1.6, pz = z + Math.cos(x * 1.1) * 1.6;
+          this._tryPlaceShrub(px, pz, placed, zDef.style);
         }
       }
     }
   }
 
-  _tryPlaceShrub(x, z, placed) {
+  _tryPlaceShrub(x, z, placed, style = 'floral') {
     if (this.terrain.isWater(x, z)) return;
     if (this.terrain.pointInBuildingOBB(x, z, false)) return; // 不进任何建筑/操场 OBB
-    // 避让青年影院与围墙拆改施工区
     if (this.bp.cinema && Math.hypot(x - this.bp.cinema.x, z - this.bp.cinema.z) < 16) return;
     if (this.bp.constructionSite && this.bp.constructionSite.yardCenter && Math.hypot(x - this.bp.constructionSite.yardCenter[0], z - this.bp.constructionSite.yardCenter[1]) < 14) return;
-    if (this._roadClr(x, z) < 2.4) return; // 不占道路与人行道净空
-    if (this._inClearZone(x, z, 0.5)) return; // 不侵门前 4m 净空
-    if (this.campus._isOnStairCorridor && this.campus._isOnStairCorridor(x, z)) return; // 不占石梯走廊
-    if (this._sampleSurface(x, z) > this.campus.renderGroundY(x, z) + 0.05) return; // 不压地标自建铺装台板
+    if (this._roadClr(x, z) < 2.4) return;
+    if (this._inClearZone(x, z, 0.5)) return;
+    if (this.campus._isOnStairCorridor && this.campus._isOnStairCorridor(x, z)) return;
+    if (this._sampleSurface(x, z) > this.campus.renderGroundY(x, z) + 0.05) return;
     for (const p of this.pavedTops) {
       if (Math.abs(x - p.cx) < p.hx + 1.0 && Math.abs(z - p.cz) < p.hz + 1.0) return;
     }
+    const minDist = style === 'ball' ? 4.4 : 3.8;
     for (const p of placed) {
-      if (Math.hypot(p[0] - x, p[1] - z) < 4.2) return;
+      if (Math.hypot(p[0] - x, p[1] - z) < minDist) return;
     }
     placed.push([x, z]);
 
-    // 精确按地形高程采样函数现算：自然矮丛三瓣错落灌木（柔和双绿配色，消除单球塑料感，0 悬空、0 半埋）
     const g = this.campus.renderGroundY(x, z);
     const hVal = (Math.sin(x * 12.9898 + z * 78.233) + 1) * 0.5;
-    const s = 0.85 + hVal * 0.40;
-    const folH = 0.78 * s, folR = 1.22 * s;
-    const stemBotY = g - 0.35, stemTopY = g + 0.25;
+    const s = style === 'ball' ? (1.12 + hVal * 0.25) : (0.92 + hVal * 0.48);
+    const folH = (style === 'ball' ? 1.15 : 0.88) * s;
+    const folR = (style === 'ball' ? 1.55 : 1.38) * s;
+    const stemBotY = g - 0.35, stemTopY = g + 0.28;
     if (!this._shrubStemGeo) this._shrubStemGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true);
     this._pushGeo(this.mTrunk, this._shrubStemGeo, new THREE.Matrix4().compose(new THREE.Vector3(x, (stemBotY + stemTopY) * 0.5, z), new THREE.Quaternion(), new THREE.Vector3(0.09, stemTopY - stemBotY, 0.09)), false);
-    const bushDark = this._mat('lmBushDark', { color: 0x417a43, roughness: 0.9 });
-    const bushLight = this._mat('lmBushLight', { color: 0x55914f, roughness: 0.88 });
+    const bushDark = this._mat('lmBushDark', { color: 0x337c3b, roughness: 0.88 });
+    const bushLight = this._mat('lmBushLight', { color: 0x4ca24a, roughness: 0.86 });
+    const redLeaf = this._mat('lmRedLeaf', { color: 0xb83546, roughness: 0.84 }); // 一教红绿波浪红叶石楠/彩叶草
+    const flowerAccent = [
+      this._mat('lmFlMagenta', { color: 0xe66596, roughness: 0.78 }),
+      this._mat('lmFlGold', { color: 0xf0be43, roughness: 0.78 }),
+      this._mat('lmFlLilac', { color: 0xb87ee0, roughness: 0.78 }),
+    ];
     const folCenterY = g + folH * 0.5 - 0.08;
     const ang = hVal * Math.PI * 2;
-    this._pushShrubBall(bushDark, x, folCenterY, z, folR, folH, folR * 0.92);
-    this._pushShrubBall(bushLight, x + Math.cos(ang) * 0.36 * s, g + folH * 0.42 - 0.06, z + Math.sin(ang) * 0.36 * s, folR * 0.76, folH * 0.78, folR * 0.74);
-    this._pushShrubBall(bushDark, x - Math.cos(ang + 0.8) * 0.32 * s, g + folH * 0.36 - 0.05, z - Math.sin(ang + 0.8) * 0.32 * s, folR * 0.68, folH * 0.68, folR * 0.72);
+    const mainMat = (style === 'terrace' && Math.sin(x * 0.28 + z * 0.22) > 0.15) ? redLeaf : bushDark;
+    this._pushShrubBall(mainMat, x, folCenterY, z, folR, folH, folR * 0.94);
+    this._pushShrubBall(bushLight, x + Math.cos(ang) * 0.38 * s, g + folH * 0.44 - 0.06, z + Math.sin(ang) * 0.38 * s, folR * 0.78, folH * 0.80, folR * 0.76);
+    if (style === 'floral' && hVal > 0.46) {
+      const fm = flowerAccent[placed.length % flowerAccent.length];
+      this._pushShrubBall(fm, x - Math.cos(ang + 0.7) * 0.32 * s, g + folH * 0.78, z - Math.sin(ang + 0.7) * 0.32 * s, folR * 0.46, folH * 0.44, folR * 0.46);
+    } else {
+      this._pushShrubBall(bushDark, x - Math.cos(ang + 0.8) * 0.34 * s, g + folH * 0.38 - 0.05, z - Math.sin(ang + 0.8) * 0.34 * s, folR * 0.70, folH * 0.70, folR * 0.72);
+    }
     this.shrubAudit.push({
       x: Number(x.toFixed(2)), z: Number(z.toFixed(2)),
       groundY: Number(g.toFixed(3)),
@@ -1859,10 +2043,10 @@ export class LandmarkManager {
       const el = document.createElement('div');
       el.className = 'lm-label-pill';
       el.textContent = cleanText(l.name);
-      el.style.cssText = 'position:absolute;display:none;pointer-events:auto;cursor:pointer;transform:translate(-50%,-100%);padding:4px 10px 4px 8px;border-radius:13px;background:rgba(22,32,40,0.80);color:#F8F5EE;font-size:12px;font-weight:600;letter-spacing:0.4px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.22);border:1px solid rgba(244,206,110,0.55);';
+      el.style.cssText = 'position:absolute;display:none;pointer-events:auto;cursor:pointer;transform:translate(-50%,-100%);padding:4px 10px 4px 8px;border-radius:999px;background:rgba(255,253,248,0.92);color:#24211D;font-size:12px;font-weight:700;letter-spacing:0.3px;white-space:nowrap;box-shadow:0 3px 12px rgba(24,20,16,0.18);border:1px solid rgba(36,33,29,0.16);backdrop-filter:blur(4px);';
       const dot = document.createElement('span');
-      dot.textContent = '◆ ';
-      dot.style.color = '#F4CE6E';
+      dot.textContent = '● ';
+      dot.style.color = '#244F45';
       el.prepend(dot);
       el.addEventListener('click', () => {
         if (this.onLabelClick) this.onLabelClick(l);
@@ -1894,6 +2078,17 @@ export class LandmarkManager {
     for (const [k, g] of Object.entries(this.lakeSeasonGroups || {})) {
       g.visible = (k === key);
     }
+    // 沫若湖荷叶繁花随季节变化：春夏繁茂绽放、秋转枯黄减花、冬隐去
+    if (this.lakeAquaticGroup) {
+      this.lakeAquaticGroup.visible = (key !== 'winter');
+      const padM = this.mats.get('lotusPadGreen');
+      if (padM) padM.color.setHex(key === 'autumn' ? 0x8b7e48 : 0x358f44);
+      const reedM = this.mats.get('lakeReedGreen');
+      if (reedM) reedM.color.setHex(key === 'autumn' ? 0xa38e46 : 0x4ca34b);
+      for (const bm of (this.lakeBloomMeshes || [])) {
+        bm.visible = (key === 'spring' || key === 'summer');
+      }
+    }
     // 花坛花卉色调随季节微调（冬季转素绿球）
     const fm = this.mats.get('lmFlowerPink');
     if (fm) fm.color.setHex(key === 'winter' ? 0x7b8b72 : key === 'autumn' ? 0xd47c34 : 0xe06a8c);
@@ -1915,8 +2110,78 @@ export class LandmarkManager {
     }
   }
 
+  _addWavingFlag(key, fw, fhCloth, poleX, centerY, poleZ, phaseOffset = 0) {
+    const r = this.atlas.cells.get(key);
+    if (!r) return;
+    const segX = 10, segY = 4;
+    const geo = new THREE.PlaneGeometry(fw, fhCloth, segX, segY);
+    // 将左边缘平移到 x = 0（紧贴旗杆不脱节），并把 UV 切到图集对应格
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    const baseX = new Float32Array(pos.count);
+    const baseY = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      const lx = pos.getX(i) + fw * 0.5;
+      const ly = pos.getY(i);
+      pos.setX(i, lx);
+      baseX[i] = lx;
+      baseY[i] = ly;
+      const u = uv.getX(i);
+      const v = uv.getY(i);
+      uv.setXY(i, r.u0 + u * (r.u1 - r.u0), r.v0 + v * (r.v1 - r.v0));
+    }
+    pos.needsUpdate = true;
+    uv.needsUpdate = true;
+    const mesh = new THREE.Mesh(geo, this.atlasMat);
+    mesh.position.set(poleX, centerY, poleZ);
+    mesh.rotation.y = 0.68;
+    mesh.name = 'wavingFlag_' + key;
+    this.group.add(mesh);
+    this.wavingFlags.push({ mesh, geo, baseX, baseY, fw, phaseOffset });
+  }
+
+  _updateFlags(dt) {
+    if (!this.wavingFlags || !this.wavingFlags.length) return;
+    const windBoost = (this.currentWeather === 'storm') ? 1.85 : 1.0;
+    this._flagTime += Math.min(dt || 0.016, 0.05) * (3.2 * windBoost);
+    const t = this._flagTime;
+    for (const fl of this.wavingFlags) {
+      const pos = fl.geo.attributes.position;
+      const bx = fl.baseX, by = fl.baseY, fw = fl.fw, ph = fl.phaseOffset;
+      for (let i = 0; i < pos.count; i++) {
+        const u = bx[i] / fw; // 0 在旗杆处严格钉牢，1 在旗尾最大摆幅
+        const env = u * u * (0.14 * windBoost);
+        const wave = Math.sin(u * 6.2 - t + ph) * env + Math.sin(u * 10.5 - t * 1.45 + by[i] * 2.1 + ph) * (env * 0.35);
+        const droop = -u * u * 0.06 + Math.sin(u * 4.5 - t * 0.9 + ph) * (u * 0.035);
+        pos.setXYZ(i, bx[i] - Math.abs(wave) * 0.14, by[i] + droop, wave);
+      }
+      pos.needsUpdate = true;
+    }
+  }
+
+  auditWavingFlags() {
+    let maxWaveZ = 0;
+    let polePinned = true;
+    for (const fl of (this.wavingFlags || [])) {
+      const pos = fl.geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const u = fl.baseX[i] / fl.fw;
+        const z = Math.abs(pos.getZ(i));
+        if (u < 1e-4 && z > 1e-4) polePinned = false;
+        if (z > maxWaveZ) maxWaveZ = z;
+      }
+    }
+    return {
+      flagCount: (this.wavingFlags || []).length,
+      polePinned,
+      maxWaveZM: Number(maxWaveZ.toFixed(4)),
+      passed: (this.wavingFlags || []).length === 3 && polePinned && maxWaveZ > 0.01,
+    };
+  }
+
   update(camera, dt, state = {}) {
     this._updateConstruction(dt);
+    this._updateFlags(dt);
     const cam = camera || this.camera;
     if (!cam) return;
     const uiMode = state.uiMode || 'overview';
@@ -1933,12 +2198,17 @@ export class LandmarkManager {
     const showMain = this.labelsVisible && (uiMode === 'overview');
     this.labelLayer.style.display = (this.labelsVisible && uiMode === 'overview') ? 'block' : 'none';
 
-    const W = window.innerWidth, H = window.innerHeight;
+    const W = this.labelLayer.clientWidth || window.innerWidth;
+    const H = this.labelLayer.clientHeight || window.innerHeight;
+    const stageRect = this.labelLayer.getBoundingClientRect();
+    const toLocalRect = (el) => {
+      if (!el || el.offsetParent === null || el.classList.contains('hidden')) return null;
+      const r = el.getBoundingClientRect();
+      return { left: r.left - stageRect.left, right: r.right - stageRect.left, top: r.top - stageRect.top, bottom: r.bottom - stageRect.top };
+    };
     const placed = [];
-    const mmEl = document.getElementById('minimapBox');
-    const jpEl = document.getElementById('joyPad');
-    const mmRect = (mmEl && mmEl.offsetParent !== null && !mmEl.classList.contains('hidden')) ? mmEl.getBoundingClientRect() : null;
-    const jpRect = (jpEl && jpEl.offsetParent !== null && !jpEl.classList.contains('hidden')) ? jpEl.getBoundingClientRect() : null;
+    const mmRect = toLocalRect(document.getElementById('minimapBox'));
+    const jpRect = toLocalRect(document.getElementById('joyPad'));
     // 2014 琥珀变迁浮标（S04 总标签 + 24 处可点击变迁浮标，含碰撞避让）
     const isEraBadgeMode = (this.currentEra === '2014' && uiMode === 'overview');
     let amberPlaced = false;
@@ -1949,16 +2219,21 @@ export class LandmarkManager {
         this._tmpV.project(cam);
         if (this._tmpV.z > -1 && this._tmpV.z < 1) {
           const sx = (this._tmpV.x * 0.5 + 0.5) * W, sy = (-this._tmpV.y * 0.5 + 0.5) * H;
-          if (sx > 80 && sx < W - 80 && sy > 84 && sy < H - 50) {
+          const narrowTag = W < 540;
+          const padX = narrowTag ? 12 : 80;
+          const minY = narrowTag ? 42 : 84;
+          const halfTagW = narrowTag ? 105 : 125;
+          if (sx > padX && sx < W - padX && sy > minY && sy < H - 40) {
+            const cx = Math.max(halfTagW + 6, Math.min(W - halfTagW - 6, sx));
             for (const off of [0, -34, 34, -68, 68]) {
               const py = sy + off;
-              const rect = { l: sx - 125, r: sx + 125, t: py - 34, b: py };
-              if (py < 92 || py > H - 46) continue;
+              const rect = { l: cx - halfTagW, r: cx + halfTagW, t: py - 34, b: py };
+              if (py < (narrowTag ? 46 : 92) || py > H - 36) continue;
               let ov = false;
               for (const pr of placed) { if (rect.l < pr.r - 4 && rect.r > pr.l + 4 && rect.t < pr.b - 4 && rect.b > pr.t + 4) { ov = true; break; } }
               if (mmRect && rect.r > mmRect.left - 8 && rect.l < mmRect.right + 8 && rect.b > mmRect.top - 8 && rect.t < mmRect.bottom + 8) ov = true;
               if (!ov) {
-                this.eraAmberTag.style.left = sx.toFixed(1) + 'px';
+                this.eraAmberTag.style.left = cx.toFixed(1) + 'px';
                 this.eraAmberTag.style.top = py.toFixed(1) + 'px';
                 this.eraAmberTag.style.transform = 'translate(-50%, -100%)';
                 this.eraAmberTag.style.display = 'block';
@@ -1973,6 +2248,10 @@ export class LandmarkManager {
     }
     if (!amberPlaced) this.eraAmberTag.style.display = 'none';
 
+    const isNarrow = W < 540;
+    const edgePadX = isNarrow ? 18 : 72;
+    const topLimY = isNarrow ? 56 : 86;
+    const estFW = isNarrow ? 92 : 132;
     let visF = 0;
     for (const it of this.eraFloaterItems) {
       if (!isEraBadgeMode || !this.labelsVisible) { it.el.style.display = 'none'; continue; }
@@ -1980,20 +2259,21 @@ export class LandmarkManager {
       this._tmpV.project(cam);
       if (this._tmpV.z < -1 || this._tmpV.z > 1) { it.el.style.display = 'none'; continue; }
       const sx = (this._tmpV.x * 0.5 + 0.5) * W, sy = (-this._tmpV.y * 0.5 + 0.5) * H;
-      if (sx < 80 || sx > W - 80 || sy < 110 || sy > H - 46) { it.el.style.display = 'none'; continue; }
+      if (sx < edgePadX || sx > W - edgePadX || sy < topLimY || sy > H - 36) { it.el.style.display = 'none'; continue; }
+      const cx = Math.max(estFW * 0.5 + 6, Math.min(W - estFW * 0.5 - 6, sx));
       let chosen = -1;
-      for (const off of [0, -54, 34, -108, 68]) {
+      for (const off of [0, -48, 36, -96, 72, -144]) {
         const py = sy + off;
-        const rect = { l: sx - it.estW * 0.5, r: sx + it.estW * 0.5, t: py - 48, b: py };
-        if (rect.t < 118) continue;
+        const rect = { l: cx - estFW * 0.5, r: cx + estFW * 0.5, t: py - 44, b: py };
+        if (rect.t < (isNarrow ? 34 : 76) || rect.b > H - 18) continue;
         let ov = false;
         for (const pr of placed) { if (rect.l < pr.r - 4 && rect.r > pr.l + 4 && rect.t < pr.b - 4 && rect.b > pr.t + 4) { ov = true; break; } }
-        if (mmRect && rect.r > mmRect.left - 8 && rect.l < mmRect.right + 8 && rect.b > mmRect.top - 8 && rect.t < mmRect.bottom + 8) ov = true;
-        if (jpRect && rect.r > jpRect.left - 8 && rect.l < jpRect.right + 8 && rect.b > jpRect.top - 8 && rect.t < jpRect.bottom + 8) ov = true;
+        if (mmRect && rect.r > mmRect.left - 6 && rect.l < mmRect.right + 6 && rect.b > mmRect.top - 6 && rect.t < mmRect.bottom + 6) ov = true;
+        if (jpRect && rect.r > jpRect.left - 6 && rect.l < jpRect.right + 6 && rect.b > jpRect.top - 6 && rect.t < jpRect.bottom + 6) ov = true;
         if (!ov) { chosen = py; placed.push(rect); break; }
       }
       if (chosen < 0) { it.el.style.display = 'none'; continue; }
-      it.el.style.left = sx.toFixed(1) + 'px';
+      it.el.style.left = cx.toFixed(1) + 'px';
       it.el.style.top = chosen.toFixed(1) + 'px';
       it.el.style.display = 'block';
       visF++;
@@ -2011,17 +2291,10 @@ export class LandmarkManager {
         if (this._tmpV.z < -1 || this._tmpV.z > 1) { it.el.style.display = 'none'; continue; }
         const sx = (this._tmpV.x * 0.5 + 0.5) * W;
         const sy = (-this._tmpV.y * 0.5 + 0.5) * H;
-        if (sx < 4 || sx > W - 4 || sy < 96 || sy > H - 46) { it.el.style.display = 'none'; continue; }
+        if (sx < 4 || sx > W - 4 || sy < 24 || sy > H - 24) { it.el.style.display = 'none'; continue; }
         const halfW = it.estW * 0.5;
         const cx = Math.max(halfW + 8, Math.min(W - halfW - 8, sx));
-        let topSafe = 116;
-        for (const sel of ['#subBar', '#weatherBar', '#topBar']) {
-          const elTop = document.querySelector(sel);
-          if (elTop && getComputedStyle(elTop).display !== 'none') {
-            const rb = elTop.getBoundingClientRect();
-            if (rb.height > 10 && rb.bottom < H * 0.45) topSafe = Math.max(topSafe, rb.bottom + 10);
-          }
-        }
+        const topSafe = 24;
 
         let chosenY = -1;
         const offsets = [0, -32, 32, -64, 64];

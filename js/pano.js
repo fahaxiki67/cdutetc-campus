@@ -1,14 +1,16 @@
 // 360° 全景彩蛋查看器：读取 web_pano_pack.json 与双分辨率 WebP（桌面 2K / 手机 1K 省流），精确还原 yawAthDeg/pitchUpDeg 视角与热点跳转
 import * as THREE from 'three';
-import { isPortraitMobile } from './controls.js?v=3';
-import { cleanText } from './text_utils.js?v=3';
+import { isPortraitMobile } from './controls.js?v=5';
+import { cleanText } from './text_utils.js?v=5';
 
 export class PanoViewer {
   constructor(renderer, assetBase) {
     this.renderer = renderer;
     this.assetBase = assetBase; // .../web_ready_assets/
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(90, window.innerWidth / window.innerHeight, 0.1, 1200);
+    const st = document.getElementById('stage');
+    const sw = (st && st.clientWidth) || window.innerWidth, sh = (st && st.clientHeight) || window.innerHeight;
+    this.camera = new THREE.PerspectiveCamera(90, sw / Math.max(1, sh), 0.1, 1200);
     this.camera.position.set(0, 0, 0);
     this.geo = new THREE.SphereGeometry(500, 64, 40);
     this.mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide });
@@ -60,14 +62,15 @@ export class PanoViewer {
     });
     window.addEventListener('resize', () => {
       if (!this.active) return;
-      this.camera.aspect = window.innerWidth / window.innerHeight;
+      const st = document.getElementById('stage');
+      this.camera.aspect = ((st && st.clientWidth) || window.innerWidth) / Math.max(1, (st && st.clientHeight) || window.innerHeight);
       this.camera.updateProjectionMatrix();
     });
   }
 
   async open(initialPanoId = null) {
     if (!this.pack) {
-      const res = await fetch(this.assetBase + 'pano_webp/web_pano_pack.json?v=3');
+      const res = await fetch(this.assetBase + 'pano_webp/web_pano_pack.json?v=5');
       this.pack = await res.json();
     }
     const sel = document.getElementById('panoSceneSelect');
@@ -90,7 +93,8 @@ export class PanoViewer {
     this.active = true;
     this.quality = isPortraitMobile() ? '1k' : this.quality;
     document.getElementById('panoQualityBtn').textContent = this.quality === '2k' ? '2K 高清' : '1K 省流';
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    const st = document.getElementById('stage');
+    this.camera.aspect = ((st && st.clientWidth) || window.innerWidth) / Math.max(1, (st && st.clientHeight) || window.innerHeight);
     this.camera.updateProjectionMatrix();
     const targetId = initialPanoId || this.pack.scenes[0].id;
     this.loadScene(targetId);
@@ -102,10 +106,12 @@ export class PanoViewer {
     document.getElementById('panoUI').classList.add('hidden');
     document.getElementById('topBar').classList.remove('hidden');
     document.getElementById('subBar').classList.remove('hidden');
-    const uiExpanded = !!(window.__APP_STATE && window.__APP_STATE.ui && window.__APP_STATE.ui.dmExpanded);
-    document.getElementById('danmuComposer').classList.toggle('hidden', !uiExpanded);
+    document.getElementById('danmuComposer').classList.remove('hidden');
     document.getElementById('danmuLayer').classList.remove('hidden');
+    document.getElementById('joyPad').style.display = '';
     document.getElementById('joyPad').classList.remove('hidden');
+    document.getElementById('minimapBox').classList.remove('hidden');
+    document.getElementById('statusBar').classList.remove('hidden');
     if (!isPortraitMobile()) document.getElementById('minimapBox').classList.remove('hidden');
     document.getElementById('statusBar').classList.remove('hidden');
     document.getElementById('panoHotspotLayer').innerHTML = '';
@@ -146,7 +152,7 @@ export class PanoViewer {
   _loadTextureFor(s) {
     const rel = this.quality === '1k' ? s.files.webp1k : s.files.webp2k;
     // rel 相对于 web_ready_assets/
-    const url = this.assetBase + rel + (rel.includes('?') ? '&' : '?') + 'v=3';
+    const url = this.assetBase + rel + (rel.includes('?') ? '&' : '?') + 'v=5';
     this.mat.color.setHex(0x3a3f44);
     this.loader.load(url, (tex) => {
       if (!this.active || this.current !== s) { tex.dispose(); return; }
@@ -207,7 +213,8 @@ export class PanoViewer {
     this.camera.updateMatrixWorld();
 
     // 热点按钮投影到屏幕
-    const w = window.innerWidth, h = window.innerHeight;
+    const st = document.getElementById('stage');
+    const w = (st && st.clientWidth) || window.innerWidth, h = (st && st.clientHeight) || window.innerHeight;
     for (const hb of this.hsButtons) {
       const p = hb.dir.clone().multiplyScalar(120);
       const camSpace = p.clone().applyMatrix4(this.camera.matrixWorldInverse);

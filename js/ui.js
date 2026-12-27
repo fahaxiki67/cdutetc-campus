@@ -1,6 +1,6 @@
 // UI 与交互系统：313 张融合影集懒渲染、11 组今昔对照（overflow:hidden + style.width + ResizeObserver）、四轨弹幕、双曲真实音乐（含 WebAudio 兜底）、小地图、红章/校史长廊/路线
 import * as THREE from 'three';
-import { cleanText, cleanIntKey } from './text_utils.js?v=3';
+import { cleanText, cleanIntKey } from './text_utils.js?v=5';
 
 const SENSITIVE_WORDS = ['傻逼', '傻叉', '白痴', '弱智', '废物', '垃圾人', '滚蛋', '骗子', '赌博', '博彩', '代考', '代写论文', '色情', '裸体', '辱骂', '艹', '草泥马', 'tmd', 'sb', 'cnm'];
 
@@ -33,8 +33,12 @@ export class UISystem {
     this._prepareErrataData();
     this._prepareCompareItems();
     this.activePanel = null;
-    this.galleryShown = 7;
+    this.activeView = 'campus'; // campus | gallery | compare | timeline
+    this.galleryShown = 24;
     this.galleryFilter = 'all';
+    this.gallerySearch = '';
+    this.favIds = this._loadFavs();
+    this.showFavOnly = false;
     this.timelineFilter = 'all';
     this.cmpPairIndex = 0;
     this.unlockedStamps = new Set();
@@ -53,8 +57,8 @@ export class UISystem {
     this.music = {
       playing: false, muted: false, trackIdx: 0, useFallback: false,
       tracks: [
-        { name: '《起风了》', src: this.audioBase + '04_qifengle.mp3?v=3', bpm: 78, notes: [523.25, 587.33, 659.25, 783.99, 880, 783.99, 659.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 587.33, 392.0, 523.25] },
-        { name: '《把回忆拼好给你》', src: this.audioBase + '05_huiyi.mp3?v=3', bpm: 84, notes: [587.33, 659.25, 587.33, 523.25, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 523.25, 440.0, 293.66] },
+        { name: '《起风了》', src: this.audioBase + '04_qifengle.mp3?v=5', bpm: 78, notes: [523.25, 587.33, 659.25, 783.99, 880, 783.99, 659.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 587.33, 392.0, 523.25] },
+        { name: '《把回忆拼好给你》', src: this.audioBase + '05_huiyi.mp3?v=5', bpm: 84, notes: [587.33, 659.25, 587.33, 523.25, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 523.25, 440.0, 293.66] },
       ],
       audio: null, ctx: null, masterGain: null, noteTimer: null, notePos: 0,
       weixinBridgeListenerRegistered: true,
@@ -88,8 +92,8 @@ export class UISystem {
         t: title,
         bid: Object.prototype.hasOwnProperty.call(rebid, p.id) ? rebid[p.id] : p.bid,
         source: 'orig',
-        thumbUrl: this.thumbBase + encodeURIComponent(p.fn) + '?v=3',
-        fullUrl: this.photoBase + encodeURIComponent(p.fn) + '?v=3',
+        thumbUrl: this.thumbBase + encodeURIComponent(p.fn) + '?v=5',
+        fullUrl: this.photoBase + encodeURIComponent(p.fn) + '?v=5',
         isOldEra: p.era === '2000_2009',
         isSouthSlope: p.cat === 'south' || title.includes('南坡'),
       };
@@ -98,8 +102,8 @@ export class UISystem {
       ...p,
       t: cleanText(p.t || '校园记忆'),
       source: 'goldmine',
-      thumbUrl: this.goldmineThumbBase + encodeURIComponent(p.fn) + '?v=3',
-      fullUrl: this.goldminePhotoBase + encodeURIComponent(p.fn) + '?v=3',
+      thumbUrl: this.goldmineThumbBase + encodeURIComponent(p.fn) + '?v=5',
+      fullUrl: this.goldminePhotoBase + encodeURIComponent(p.fn) + '?v=5',
       isOldEra: !!p.isOldEra || p.era === '2000_2009',
       isSouthSlope: !!p.isSouthSlope || (p.t || '').includes('南坡'),
     }));
@@ -128,8 +132,8 @@ export class UISystem {
         note: cleanText(o.note || ''),
         oldLabel, newLabel: cleanText(newLabelRaw),
         oldYear: String(cp.old.year || ''), newYear: String(cp.new.year || ''),
-        oldUrl: oldP ? (this.photoBase + encodeURIComponent(oldP.fn) + '?v=3') : '',
-        newUrl: newP ? (this.photoBase + encodeURIComponent(newP.fn) + '?v=3') : '',
+        oldUrl: oldP ? (this.photoBase + encodeURIComponent(oldP.fn) + '?v=5') : '',
+        newUrl: newP ? (this.photoBase + encodeURIComponent(newP.fn) + '?v=5') : '',
       });
     }
     const shortMap = { cx_01: '西校门今昔', cx_02: '教学楼外廊', cx_03: '食堂空间', cx_04: '博物馆展厅' };
@@ -137,7 +141,7 @@ export class UISystem {
       const resUrl = (u) => {
         if (!u) return '';
         const abs = new URL(u, location.href).href;
-        return abs + (abs.includes('?') ? '&' : '?') + 'v=3';
+        return abs + (abs.includes('?') ? '&' : '?') + 'v=5';
       };
       items.push({
         id: ex.id,
@@ -282,7 +286,8 @@ export class UISystem {
   toggleMusicPlay() {
     this.music.playing = !this.music.playing;
     const btn = document.getElementById('musicPlayBtn');
-    btn.textContent = this.music.playing ? '⏸ 暂停' : '▶ 播放';
+    const tr = this.music.tracks[this.music.trackIdx];
+    btn.innerHTML = (this.music.playing ? '⏸ 暂停 · ' : '▶ 播放 · ') + `<span id="musicTrackName">${escapeHtml(tr.name)}</span>`;
     btn.classList.toggle('active', this.music.playing);
     if (!this.music.useFallback && this.music.audio) {
       this.music.audio.muted = this.music.muted;
@@ -330,54 +335,40 @@ export class UISystem {
     return tr.name;
   }
 
-  // ================= 弹幕四轨匀速防重叠（铁律 5） =================
-  positionDanmuComposer() {
-    const comp = document.getElementById('danmuComposer');
-    const btn = document.getElementById('dmToggleBtn');
-    if (!comp || !btn || comp.classList.contains('hidden')) return;
-    if (comp.parentElement !== document.body) document.body.appendChild(comp);
-    comp.style.position = 'fixed';
-    comp.style.zIndex = '2300';
-    comp.style.right = 'auto';
-    comp.style.bottom = 'auto';
-    const vw = window.innerWidth, vh = window.innerHeight;
-    const cw = Math.min(268, vw - 16);
-    comp.style.width = cw + 'px';
-    const r = btn.getBoundingClientRect();
-    const ch = comp.offsetHeight || 108;
-    let left = r.right - cw;
-    left = Math.max(8, Math.min(left, Math.max(8, vw - cw - 8)));
-    let top = r.bottom + 6;
-    if (top + ch > vh - 8) {
-      const above = r.top - ch - 6;
-      top = above >= 8 ? above : Math.max(8, vh - ch - 8);
-    }
-    top = Math.max(8, Math.min(top, Math.max(8, vh - ch - 8)));
-    comp.style.left = Math.round(left) + 'px';
-    comp.style.top = Math.round(top) + 'px';
+  // ================= 弹幕四轨匀速防重叠（外置底栏直接发送 + 飘屏开关） =================
+  _loadFavs() {
+    try { return new Set(JSON.parse(localStorage.getItem('cdutetc_fav_photos_v5') || '[]')); } catch (_) { return new Set(); }
+  }
+  _saveFavs() {
+    try { localStorage.setItem('cdutetc_fav_photos_v5', JSON.stringify(Array.from(this.favIds))); } catch (_) {}
   }
 
+  positionDanmuComposer() { /* 内嵌在画布下方外置底栏，无需浮动定位 */ }
+
   _initDanmu() {
-    const comp = document.getElementById('danmuComposer');
-    if (comp && comp.parentElement !== document.body) document.body.appendChild(comp);
-    if (comp) { comp.style.position = 'fixed'; comp.style.zIndex = '2300'; }
-    for (let i = 0; i < 8; i++) {
-      const d = this.dmPool[i % Math.max(1, this.dmPool.length)] || { text: '沫若湖畔的青春记忆', badge: '校友' };
-      this._spawnDanmu(d.text, '校友', d.badge, i % 4, 120 + i * 130);
-    }
-    document.getElementById('dmSendBtn').addEventListener('click', () => this.submitDanmu());
+    this.dmEnabled = true;
     this.dmExpanded = false;
-    document.getElementById('dmToggleBtn').addEventListener('click', () => {
-      this.dmExpanded = !this.dmExpanded;
-      if (this.dmExpanded && this.activePanel) this.closeDrawer();
-      document.getElementById('danmuComposer').classList.toggle('hidden', !this.dmExpanded);
-      document.getElementById('dmToggleBtn').classList.toggle('active', this.dmExpanded);
-      if (this.dmExpanded) this.positionDanmuComposer();
-    });
-    window.addEventListener('resize', () => { if (this.dmExpanded) this.positionDanmuComposer(); });
-    document.getElementById('dmText').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') this.submitDanmu();
-    });
+    for (let i = 0; i < 4; i++) {
+      const d = this.dmPool[i % Math.max(1, this.dmPool.length)] || { text: '沫若湖畔的青春记忆', badge: '校友' };
+      this._spawnDanmu(d.text, '校友', d.badge, i % 3, 240 + i * 260);
+    }
+    const sendBtn = document.getElementById('dmSendBtn');
+    if (sendBtn) sendBtn.addEventListener('click', () => this.submitDanmu());
+    const toggleBtn = document.getElementById('dmToggleBtn');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        this.dmEnabled = !this.dmEnabled;
+        toggleBtn.classList.toggle('active', this.dmEnabled);
+        toggleBtn.textContent = this.dmEnabled ? '弹幕 开' : '弹幕 关';
+        if (this.dmLayer) this.dmLayer.classList.toggle('hidden', !this.dmEnabled);
+      });
+    }
+    const dmTxt = document.getElementById('dmText');
+    if (dmTxt) {
+      dmTxt.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing) this.submitDanmu();
+      });
+    }
   }
 
   submitDanmu() {
@@ -519,7 +510,7 @@ export class UISystem {
     document.getElementById('mmToggleBase').addEventListener('click', () => {
       this.mmMode = this.mmMode === 'terrain' ? 'sat' : 'terrain';
       const src = this.mmMode === 'terrain' ? 'minimap_terrain.webp' : 'minimap_sat.webp';
-      document.getElementById('mmBgImg').src = this.assetBase + 'minimap/' + src + '?v=3';
+      document.getElementById('mmBgImg').src = this.assetBase + 'minimap/' + src + '?v=5';
       document.getElementById('mmToggleBase').textContent = this.mmMode === 'terrain' ? '切卫星' : '切纸墨';
     });
     document.getElementById('mmCollapseBtn').addEventListener('click', () => {
@@ -609,7 +600,35 @@ export class UISystem {
     }
   }
 
-  // ================= 抽屉与懒渲染面板 =================
+  // ================= 宽屏主视图切换 + 侧边轻抽屉 =================
+  switchView(viewName) {
+    if (viewName === 'pano') {
+      this.switchView('campus');
+      this.openPano();
+      return;
+    }
+    this.closeDrawer();
+    this.activeView = viewName || 'campus';
+    document.querySelectorAll('.main-tab[data-view]').forEach(b => {
+      b.classList.toggle('active', b.dataset.view === this.activeView);
+    });
+    for (const v of ['campus', 'gallery', 'compare', 'timeline']) {
+      const sec = document.getElementById('view-' + v);
+      if (sec) sec.classList.toggle('active', v === this.activeView);
+    }
+    if (this.roInstance && this.activeView !== 'compare') { this.roInstance.disconnect(); this.roInstance = null; }
+    if (this.activeView === 'gallery') {
+      this.galleryShown = 24;
+      this._renderGallery(document.getElementById('galleryViewBody'), true);
+    } else if (this.activeView === 'compare') {
+      this._renderCompare(document.getElementById('compareViewBody'), true);
+    } else if (this.activeView === 'timeline') {
+      this._renderTimeline(document.getElementById('timelineViewBody'), true);
+    } else if (this.onReturnCampus) {
+      this.onReturnCampus();
+    }
+  }
+
   _initDrawerEvents() {
     for (const id of ['sideDrawer', 'lightbox', 'npcBubble']) {
       const el = document.getElementById(id);
@@ -621,10 +640,48 @@ export class UISystem {
       btn.addEventListener('click', () => {
         const p = btn.dataset.panel;
         if (p === 'pano') { this.openPano(); return; }
+        if (p === 'gallery' || p === 'compare' || p === 'timeline') { this.switchView(p); return; }
         if (this.activePanel === p) this.closeDrawer();
         else this.openDrawer(p, btn);
       });
     });
+    document.querySelectorAll('.main-tab[data-view]').forEach(btn => {
+      btn.addEventListener('click', () => this.switchView(btn.dataset.view));
+    });
+    document.querySelectorAll('.back-campus-btn').forEach(btn => {
+      btn.addEventListener('click', () => this.switchView('campus'));
+    });
+    // 顶部搜索与收藏联动时光影集
+    const searchForm = document.getElementById('searchForm');
+    if (searchForm) {
+      searchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = (document.getElementById('searchInput') || {}).value || '';
+        this.gallerySearch = q.trim();
+        this.showFavOnly = false;
+        this.galleryFilter = 'all';
+        this.switchView('gallery');
+      });
+    }
+    const favBtn = document.getElementById('favNavBtn');
+    if (favBtn) {
+      favBtn.addEventListener('click', () => {
+        this.showFavOnly = !this.showFavOnly;
+        this.gallerySearch = '';
+        favBtn.textContent = this.showFavOnly ? `♥ 收藏 (${this.favIds.size})` : '♡ 收藏';
+        this.switchView('gallery');
+      });
+    }
+    // 暖纸 / 暗房风格切换
+    const themeBtn = document.getElementById('themeBtn');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', () => {
+        const cur = document.body.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        const next = cur === 'dark' ? 'light' : 'dark';
+        document.body.setAttribute('data-theme', next);
+        themeBtn.textContent = next === 'dark' ? '暖纸' : '暗房';
+      });
+    }
     document.getElementById('lightboxClose').addEventListener('click', () => this.closeLightbox());
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { this.closeLightbox(); this.closeDrawer(); } });
   }
@@ -632,59 +689,97 @@ export class UISystem {
   closeDrawer() {
     document.getElementById('sideDrawer').classList.add('hidden');
     document.getElementById('drawerBody').innerHTML = '';
-    document.querySelectorAll('.feat-btn').forEach(b => b.classList.remove('active'));
-    if (this.roInstance) { this.roInstance.disconnect(); this.roInstance = null; }
+    document.querySelectorAll('.feat-btn').forEach(b => { if (b.id !== 'btnLabels') b.classList.remove('active'); });
+    if (this.roInstance && this.activeView === 'campus') { this.roInstance.disconnect(); this.roInstance = null; }
     this.activePanel = null;
   }
 
   openDrawer(panel, triggerBtn = null) {
     this.closeDrawer();
-    this.dmExpanded = false;
-    const dmb = document.getElementById('dmToggleBtn'); if (dmb) dmb.classList.remove('active');
-    document.getElementById('danmuComposer').classList.add('hidden');
     this.activePanel = panel;
-    if (panel === 'gallery') { this.galleryShown = 7; this.galleryFilter = 'all'; }
+    if (panel === 'gallery') { this.galleryShown = 7; this.galleryFilter = 'all'; this.showFavOnly = false; this.gallerySearch = ''; }
     const sd = document.getElementById('sideDrawer');
     if (sd.parentElement !== document.body) document.body.appendChild(sd);
     sd.style.position = 'fixed';
     sd.style.zIndex = '2100';
     sd.classList.remove('hidden');
 
-    const btn = triggerBtn || document.querySelector(`.feat-btn[data-panel="${panel}"]`);
-    const isMobile = window.innerWidth < 860;
-    if (isMobile && btn) {
-      const r = btn.getBoundingClientRect();
-      const w = Math.min(window.innerWidth - 16, 380);
-      const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left));
-      const top = Math.max(56, Math.min(window.innerHeight - 240, r.bottom + 6));
-      sd.style.left = left + 'px';
-      sd.style.right = 'auto';
-      sd.style.width = w + 'px';
-      sd.style.top = top + 'px';
-      sd.style.bottom = 'auto';
-      sd.style.maxHeight = Math.max(180, window.innerHeight - top - 14) + 'px';
-    } else {
-      sd.style.left = 'auto';
-      sd.style.right = '16px';
-      sd.style.top = '122px';
-      sd.style.bottom = 'auto';
-      sd.style.width = '390px';
-      sd.style.maxHeight = Math.max(240, window.innerHeight - 140) + 'px';
-    }
-
     const titleMap = {
       gallery: '时光影集 · 校园记忆', compare: '今昔对照 · 岁月滑块', routes: '校园故事路线',
-      stamps: '校园记忆印章册（7 枚）', teleport: '快捷传送 · 校园导览', timeline: '成理校史长廊',
+      quests: '校园寻访任务 · 10 位校园向导',
+      stamps: '校园记忆印章册（7 枚）', teleport: '快捷传送与 6 处室内', timeline: '成理校史长廊',
     };
     document.getElementById('drawerTitle').textContent = titleMap[panel] || panel;
-    document.querySelectorAll('.feat-btn').forEach(b => b.classList.toggle('active', b.dataset.panel === panel));
+    document.querySelectorAll('.feat-btn[data-panel]').forEach(b => b.classList.toggle('active', b.dataset.panel === panel));
     const body = document.getElementById('drawerBody');
-    if (panel === 'gallery') this._renderGallery(body);
-    else if (panel === 'compare') this._renderCompare(body);
+    if (panel === 'gallery') this._renderGallery(body, false);
+    else if (panel === 'compare') this._renderCompare(body, false);
     else if (panel === 'routes') this._renderRoutes(body);
+    else if (panel === 'quests') this._renderQuests(body);
     else if (panel === 'stamps') this._renderStamps(body);
     else if (panel === 'teleport') this._renderTeleport(body);
-    else if (panel === 'timeline') this._renderTimeline(body);
+    else if (panel === 'timeline') this._renderTimeline(body, false);
+  }
+
+  openGalleryWithFilter(filterKey) {
+    this.galleryFilter = filterKey || 'all';
+    this.showFavOnly = false;
+    this.gallerySearch = '';
+    this.switchView('gallery');
+  }
+
+  _renderQuests(body) {
+    const gs = this.guideSystem;
+    if (!gs) { body.innerHTML = '<p style="font-size:12px;color:#6d6254">向导系统加载中…</p>'; return; }
+    const visCnt = gs.visited.size, total = gs.guides.length;
+    const done = gs.isMasterUnlocked();
+    const banner = document.createElement('div');
+    banner.className = 'quest-banner' + (done ? ' done' : '');
+    banner.innerHTML = done
+      ? `<strong>🏆 恭喜集齐 ${total}/${total} 位校园向导！</strong><br>已解锁限定金边红章「成理工程全校通」，可在「校友明信片」中盖章留念。`
+      : `<strong>🎒 校园寻访进度：${visCnt} / ${total}</strong><br>漫步走近楼前向导会转身挥手并分享校园彩蛋，集齐 ${total} 位解锁限定「成理工程全校通」金边明信片印章。`;
+    body.appendChild(banner);
+
+    if (gs.guideLineGroup && gs.guideLineGroup.visible) {
+      const clrBtn = document.createElement('button');
+      clrBtn.className = 'card-btn';
+      clrBtn.style.marginBottom = '8px';
+      clrBtn.textContent = '关闭当前金线指引';
+      clrBtn.addEventListener('click', () => { gs.clearGuidanceLine(); this._renderQuests(body); });
+      body.appendChild(clrBtn);
+    }
+
+    for (const gd of gs.guides) {
+      const n = gd.data;
+      const isVis = gs.visited.has(n.id);
+      const card = document.createElement('div');
+      card.className = 'quest-card' + (isVis ? ' visited' : '');
+      card.innerHTML = `
+        <div class="quest-card-top">
+          <strong style="font-size:13px;color:#7d241a">${escapeHtml(cleanText(n.name))}</strong>
+          <span class="quest-status">${isVis ? '✓ 已寻访' : '! 待寻访'}</span>
+        </div>
+        <div style="font-size:11px;color:#7a6a57;margin-bottom:4px">📍 ${escapeHtml(gd.profile.spotLabel || '')}</div>
+        <div style="font-size:12px;color:#4a3f32;line-height:1.5">${escapeHtml(cleanText(n.text || '').slice(0, 48))}</div>
+      `;
+      const bVisit = document.createElement('button');
+      bVisit.className = 'card-btn primary';
+      bVisit.textContent = isVis ? '再次拜访' : '前往拜访';
+      bVisit.addEventListener('click', () => {
+        this.closeDrawer();
+        if (this.onVisitGuide) this.onVisitGuide(n.id);
+      });
+      const bLine = document.createElement('button');
+      bLine.className = 'card-btn';
+      bLine.textContent = '✨ 金线指引';
+      bLine.addEventListener('click', () => {
+        this.closeDrawer();
+        if (this.onGuideLineTo) this.onGuideLineTo(n.id);
+      });
+      card.appendChild(bVisit);
+      card.appendChild(bLine);
+      body.appendChild(card);
+    }
   }
 
   _eraLabelZh(k) {
@@ -706,68 +801,99 @@ export class UISystem {
     return p.era === filterKey;
   }
 
-  _renderGallery(body) {
+  _renderGallery(body, isWide = false) {
+    if (!body) return;
     const photos = this.visiblePhotos || this.bundle.photos;
     const actualEras = [...new Set(photos.map(p => p.era))].filter(e => e && e !== '2000_2009');
     const filterKeys = ['all', 'old_era', 'south_slope', ...actualEras];
     const chipBar = document.createElement('div');
-    chipBar.className = 'chip-row';
+    chipBar.className = 'gal-filters';
     for (const fk of filterKeys) {
       const cnt = photos.filter(p => this._matchGalleryFilter(p, fk)).length;
       if (!cnt) continue;
       const b = document.createElement('button');
-      b.className = 'chip' + (this.galleryFilter === fk ? ' active' : '');
+      b.type = 'button';
+      b.className = 'chip' + (!this.showFavOnly && this.galleryFilter === fk ? ' active' : '');
       b.textContent = (this._eraLabelZh(fk) || fk) + ' (' + cnt + ')';
       b.addEventListener('click', () => {
-        this.galleryFilter = fk; this.galleryShown = 7;
-        this._renderGallery(body);
+        this.showFavOnly = false;
+        this.galleryFilter = fk;
+        this.galleryShown = isWide ? 24 : 7;
+        this._renderGallery(body, isWide);
       });
       chipBar.appendChild(b);
     }
     body.innerHTML = '';
     body.appendChild(chipBar);
     let list = photos.filter(p => this._matchGalleryFilter(p, this.galleryFilter));
+    if (this.showFavOnly) list = photos.filter(p => this.favIds.has(p.id));
+    if (this.gallerySearch) {
+      const terms = this.gallerySearch.toLowerCase().split(/\s+/).filter(Boolean);
+      list = list.filter(p => {
+        const hay = `${p.t || ''} ${p.y || ''} ${p.cat || ''} ${p.credit || ''}`.toLowerCase();
+        return terms.every(tm => hay.includes(tm));
+      });
+    }
     if (this.galleryFilter === 'south_slope' || this.galleryFilter === 'old_era') {
       list = [...list].sort((a, b) => (a.priorityRank || 500) - (b.priorityRank || 500));
     }
-    const wf = document.createElement('div');
-    wf.className = 'waterfall';
+    if (!list.length) {
+      const emp = document.createElement('p');
+      emp.style.cssText = 'text-align:center;color:var(--muted);padding:32px 0';
+      emp.textContent = this.showFavOnly ? '还没有收藏照片，点照片右上角 ♡ 即可收藏。' : '未找到匹配的老照片，换个关键词试试吧。';
+      body.appendChild(emp);
+      return;
+    }
+    const grid = document.createElement('div');
+    grid.className = isWide ? 'gal-grid-wide' : 'waterfall';
     const slice = list.slice(0, this.galleryShown);
     for (const p of slice) {
       const card = document.createElement('div');
-      card.className = 'wf-card';
+      card.className = 'gal-card';
+      const wrap = document.createElement('div');
+      wrap.className = 'gal-thumb-wrap';
       const img = document.createElement('img');
-      img.src = p.thumbUrl || (this.thumbBase + encodeURIComponent(p.fn) + '?v=3');
+      img.src = p.thumbUrl || (this.thumbBase + encodeURIComponent(p.fn) + '?v=5');
       img.loading = 'lazy';
       img.alt = cleanText(p.t || '校园照片');
-      img.width = 240;
-      img.height = Math.max(120, Math.round(240 * (p.h || 600) / (p.w || 900)));
+      wrap.appendChild(img);
+      const fav = document.createElement('button');
+      fav.type = 'button';
+      fav.className = 'gal-fav-btn' + (this.favIds.has(p.id) ? ' faved' : '');
+      fav.textContent = this.favIds.has(p.id) ? '♥' : '♡';
+      fav.title = '收藏这张照片';
+      fav.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (this.favIds.has(p.id)) this.favIds.delete(p.id); else this.favIds.add(p.id);
+        this._saveFavs();
+        fav.classList.toggle('faved', this.favIds.has(p.id));
+        fav.textContent = this.favIds.has(p.id) ? '♥' : '♡';
+      });
+      wrap.appendChild(fav);
       const meta = document.createElement('div');
-      meta.className = 'wf-meta';
+      meta.className = 'gal-meta';
       const yrRaw = String(p.y || '').trim();
       const hasNumYear = /^\d{4}$/.test(yrRaw);
-      const tag = document.createElement('span'); tag.className = 'wf-tag'; tag.textContent = hasNumYear ? (yrRaw + ' 年') : ((yrRaw && yrRaw !== 'undated') ? cleanText(yrRaw) : '年代未标注');
-      meta.appendChild(tag);
       const fullTitle = cleanText(p.t || '校园照片');
       const yrPrefix = hasNumYear ? (yrRaw + '年') : '';
-      meta.appendChild(document.createTextNode(yrPrefix && fullTitle.startsWith(yrPrefix) ? fullTitle.slice(yrPrefix.length) : fullTitle));
-      if (p.credit) {
-        const cr = document.createElement('span');
-        cr.className = 'wf-credit';
-        cr.textContent = p.credit;
-        meta.appendChild(cr);
-      }
-      card.appendChild(img); card.appendChild(meta);
+      const shortT = yrPrefix && fullTitle.startsWith(yrPrefix) ? fullTitle.slice(yrPrefix.length) : fullTitle;
+      meta.innerHTML = `<div class="gal-title">${hasNumYear ? `<span style="color:var(--warm);margin-right:5px">${yrRaw}年</span>` : ''}${escapeHtml(shortT)}</div>${p.credit ? `<div class="gal-credit">${escapeHtml(p.credit)}</div>` : ''}`;
+      card.appendChild(wrap);
+      card.appendChild(meta);
       card.addEventListener('click', () => this.openLightbox(p));
-      wf.appendChild(card);
+      grid.appendChild(card);
     }
-    body.appendChild(wf);
+    body.appendChild(grid);
     if (this.galleryShown < list.length) {
+      const moreWrap = document.createElement('div');
+      moreWrap.className = 'gal-more-wrap';
       const more = document.createElement('button');
-      more.className = 'wf-more-btn';
+      more.type = 'button';
+      more.className = 'card-btn primary';
       more.textContent = `加载更多（已显示 ${Math.min(this.galleryShown, list.length)} / ${list.length}）`;
-      more.addEventListener('click', () => { this.galleryShown += 8; this._renderGallery(body); });
-      body.appendChild(more);
+      more.addEventListener('click', () => { this.galleryShown += (isWide ? 24 : 8); this._renderGallery(body, isWide); });
+      moreWrap.appendChild(more);
+      body.appendChild(moreWrap);
     }
   }
 
@@ -775,8 +901,8 @@ export class UISystem {
     const lb = document.getElementById('lightbox');
     if (lb.parentElement !== document.body) document.body.appendChild(lb);
     lb.style.position = 'fixed';
-    lb.style.zIndex = '2600';
-    document.getElementById('lightboxImg').src = p.fullUrl || (this.photoBase + encodeURIComponent(p.fn) + '?v=3');
+    lb.style.zIndex = '5400';
+    document.getElementById('lightboxImg').src = p.fullUrl || (this.photoBase + encodeURIComponent(p.fn) + '?v=5');
     const b = p.bid ? this.bundle.buildings.find(x => x.id === p.bid) : null;
     const catZh = ({ old_era: '老时光珍藏', nature: '山水园林', sport: '运动青春', teach: '教学科研', south: '南坡记忆', museum: '核工业记忆', life: '校园生活', dorm: '宿舍岁月', lib: '图书馆', gate: '校门印记', surroundings: '校园周边' })[p.cat] || '';
     const lyRaw = String(p.y || '').trim();
@@ -794,58 +920,59 @@ export class UISystem {
     if (im) im.removeAttribute('src');
   }
 
-  // ================= 今昔对照滑块（铁律 4） =================
-  _renderCompare(body) {
+  // ================= 今昔对照滑块（原生 overflow:hidden + style.width + ResizeObserver） =================
+  _renderCompare(body, isWide = false) {
+    if (!body) return;
     const pairs = this.compareItems || [];
     if (!pairs.length) { body.textContent = '暂无对照数据'; return; }
     if (this.roInstance) { this.roInstance.disconnect(); this.roInstance = null; }
     const pair = pairs[this.cmpPairIndex % pairs.length];
     body.innerHTML = '';
 
+    const host = document.createElement('div');
+    if (isWide) host.className = 'cmp-wide-wrap';
+    body.appendChild(host);
+
     const chipBar = document.createElement('div');
-    chipBar.className = 'chip-row';
+    chipBar.className = 'cmp-chips';
     pairs.forEach((cp, idx) => {
       const b = document.createElement('button');
+      b.type = 'button';
       b.className = 'chip' + (idx === this.cmpPairIndex % pairs.length ? ' active' : '');
       b.textContent = cleanText(cp.chip);
-      b.addEventListener('click', () => { this.cmpPairIndex = idx; this._renderCompare(body); });
+      b.addEventListener('click', () => { this.cmpPairIndex = idx; this._renderCompare(body, isWide); });
       chipBar.appendChild(b);
     });
-    body.appendChild(chipBar);
+    host.appendChild(chipBar);
 
     const stage = document.createElement('div');
     stage.className = 'cmp-stage';
     stage.id = 'cmpStage';
     stage.innerHTML = `
-      <img class="cmp-img-base" id="cmpNewImg" alt="今貌" draggable="false">
+      <img class="cmp-new-img" id="cmpNewImg" alt="今貌" draggable="false">
       <div class="cmp-old-wrap" id="cmpOldWrap">
-        <img class="cmp-img-old" id="cmpOldImg" alt="旧影" draggable="false">
+        <img class="cmp-old-img" id="cmpOldImg" alt="旧影" draggable="false">
       </div>
       <div class="cmp-divider" id="cmpDivider"></div>
-      <div class="cmp-label old">${escapeHtml(cleanText(pair.oldYear || '旧影'))}</div>
-      <div class="cmp-label new">${escapeHtml(cleanText(pair.newYear || '今貌'))}</div>
+      <div class="cmp-label left">${escapeHtml(cleanText(pair.oldYear || '旧影'))}</div>
+      <div class="cmp-label right">${escapeHtml(cleanText(pair.newYear || '今貌'))}</div>
     `;
-    body.appendChild(stage);
-
-    const knob = document.createElement('div');
-    knob.className = 'cmp-knob';
-    knob.textContent = '↔';
-    document.getElementById('cmpDivider').appendChild(knob);
+    host.appendChild(stage);
 
     const range = document.createElement('input');
     range.type = 'range'; range.min = '0'; range.max = '100'; range.value = '50';
     range.className = 'cmp-range'; range.id = 'cmpRange';
-    body.appendChild(range);
+    host.appendChild(range);
 
     const cap = document.createElement('div');
     cap.className = 'cmp-caption';
-    cap.textContent = cleanText(`${pair.caption}　旧影：${pair.oldLabel || pair.oldYear}；今貌：${pair.newLabel || pair.newYear}。拖动滑块或直接在画面上左右滑动对比。`);
-    body.appendChild(cap);
+    cap.textContent = cleanText(`${pair.caption}　旧影：${pair.oldLabel || pair.oldYear}；今貌：${pair.newLabel || pair.newYear}`);
+    host.appendChild(cap);
     if (pair.note) {
       const nt = document.createElement('div');
       nt.className = 'cmp-note';
       nt.textContent = cleanText(pair.note);
-      body.appendChild(nt);
+      host.appendChild(nt);
     }
 
     const oldWrap = document.getElementById('cmpOldWrap');
@@ -877,7 +1004,7 @@ export class UISystem {
       applyPct(parseFloat(range.value));
     });
     window.addEventListener('pointermove', (e) => {
-      if (!dragging || this.activePanel !== 'compare') return;
+      if (!dragging || (this.activePanel !== 'compare' && this.activeView !== 'compare')) return;
       const rect = stage.getBoundingClientRect();
       const pct = (e.clientX - rect.left) / rect.width * 100;
       range.value = String(Math.round(Math.max(0, Math.min(100, pct))));
@@ -1021,7 +1148,8 @@ export class UISystem {
     }
   }
 
-  _renderTimeline(body) {
+  _renderTimeline(body, isWide = false) {
+    if (!body) return;
     const baseTl = ((this.cleanCopy && this.cleanCopy.timeline && this.cleanCopy.timeline.length) ? this.cleanCopy.timeline : (this.bundle.content.timeline || [])).map(x => ({ ...x, src: 'core' }));
     const gmTl = ((this.goldmineData && this.goldmineData.verifiedEvents) || []).map(x => ({ year: x.year, text: x.text, credit: x.credit, src: 'wechat' }));
     body.innerHTML = '';
@@ -1029,9 +1157,10 @@ export class UISystem {
     tabs.className = 'tl-tabs';
     for (const [k, label] of [['all', `全部校史 (${baseTl.length + gmTl.length})`], ['core', `核心大事 (${baseTl.length})`], ['wechat', `官微编年 (${gmTl.length})`]]) {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'chip' + (this.timelineFilter === k ? ' active' : '');
       btn.textContent = label;
-      btn.addEventListener('click', () => { this.timelineFilter = k; this._renderTimeline(body); });
+      btn.addEventListener('click', () => { this.timelineFilter = k; this._renderTimeline(body, isWide); });
       tabs.appendChild(btn);
     }
     body.appendChild(tabs);
@@ -1045,13 +1174,16 @@ export class UISystem {
     };
     let merged = this.timelineFilter === 'core' ? baseTl : (this.timelineFilter === 'wechat' ? gmTl : [...baseTl, ...gmTl]);
     merged = [...merged].sort((a, b) => sortKey(a.year).localeCompare(sortKey(b.year)));
+    const listWrap = document.createElement('div');
+    if (isWide) listWrap.className = 'tl-grid';
     for (const item of merged) {
       const d = document.createElement('div');
       d.className = 'tl-item';
-      const cr = item.credit ? `<span class="wf-credit">来源：${escapeHtml(item.credit)}</span>` : '';
+      const cr = item.credit ? `<div class="gal-credit">来源：${escapeHtml(item.credit)}</div>` : '';
       d.innerHTML = `<div class="tl-year">${escapeHtml(cleanText(item.year || ''))}</div><div class="tl-text">${escapeHtml(cleanText(item.text || ''))}${cr}</div>`;
-      body.appendChild(d);
+      listWrap.appendChild(d);
     }
+    body.appendChild(listWrap);
     const m = this.cleanCopy && this.cleanCopy.motto ? this.cleanCopy.motto : null;
     const d = document.createElement('div');
     d.className = 'info-card motto-card';

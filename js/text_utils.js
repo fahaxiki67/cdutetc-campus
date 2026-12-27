@@ -1,5 +1,5 @@
 // 前台校友文案清洗与 1:1 室内文案键映射（所有前端可见文本统一出口，确保工程内部词零外显）
-export const FORBIDDEN_TERMS = ['人工平场', '不取反', 'local原点', 'hallWidthM', '🔴待核', '已退役', '封库'];
+export const FORBIDDEN_TERMS = ['人工平场', '不取反', 'local原点', 'hallWidthM', '🔴待核', '已退役', '封库', '空间口径说明', '口径说明', '非工程施工测量'];
 
 // 数据空间 id -> alumni_copy_clean.json 键
 export const CLEAN_INT_KEY = {
