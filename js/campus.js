@@ -1,7 +1,7 @@
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、139 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=5';
+import { EXEMPT_CATS } from './terrain.js?v=6';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -83,7 +83,7 @@ export class CampusBuilder {
     const loadRepeat = (file, rx = 1, ry = 1) => {
       const key = file + '|' + rx + '|' + ry;
       if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
-      const tex = loader.load(base + 'textures/' + file + '?v=5');
+      const tex = loader.load(base + 'textures/' + file + '?v=6');
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -1047,7 +1047,7 @@ export class CampusBuilder {
       const skirtMat = this._getMat('plinthSkirt', { color: 0x9a9182, roughness: 0.92 });
       this._addBox(group, skirtMat, 0, baseY - drop * 0.5, 0, b.w + 0.24, drop + 0.1, b.d + 0.24);
 
-      const skipBody = (b.id === 'bld_gate_west_main');
+      const skipBody = (b.id === 'bld_gate_west_main' || b.id === 'bld_gate_south_main');
       if (!skipBody) {
         this._addBox(group, wallMat, 0, baseY + b.h * 0.5, 0, b.w, b.h, b.d);
         // 建筑底部微弱接触阴影底圈（Contact AO，消除楼体飘浮感）
@@ -1662,6 +1662,9 @@ export class CampusBuilder {
           const bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
           const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
           if (breachX !== null && Math.hypot(mx - breachX, mz - breachZ) < breachR) continue;
+          // 凡围墙穿行于任意车行道、南坡半坡校门卡口或西/东校门处，自动留出净空通道绝不横墙拦路
+          if (this._isNearRoad(mx, mz, 3.8)) continue;
+          if (Math.hypot(mx - 556.0, mz - 215.0) < 26.0) continue;
           let minGS = Infinity, maxGS = -Infinity;
           for (const tt of [t0, t0 + (t1 - t0) * 0.25, (t0 + t1) * 0.5, t0 + (t1 - t0) * 0.75, t1]) {
             const gx = x0 + (x1 - x0) * tt, gz = z0 + (z1 - z0) * tt;
@@ -1700,8 +1703,10 @@ export class CampusBuilder {
     const isClearOfObstacles = (x, z, selfBuffer) => {
       if (this.terrain.isWater(x, z)) return false;
       if (this.terrain.pointInBuildingOBB(x, z, false)) return false;
-      // 保护图书馆正面大台阶柱廊广场、青年影院正门广场与围墙拆改施工区不被行道树遮挡
+      // 保护图书馆正面大台阶柱廊广场、青年影院正门广场、围墙拆改施工区与南坡坡脚商铺/半坡双保安亭闸口不被行道树遮挡
       if (Math.abs(x - 703.5) < 15.0 && z > -68.0 && z < -51.0) return false;
+      if (Math.hypot(x - 556.0, z - 215.0) < 18.0) return false;
+      if (Math.abs(x - 555.0) < 16.0 && z > 250.0 && z < 302.0) return false;
       if (this.blueprints && this.blueprints.cinema && Math.abs(x - this.blueprints.cinema.x) < 15.0 && Math.abs(z - this.blueprints.cinema.z) < 16.0) return false;
       if (this.blueprints && this.blueprints.constructionSite && this.blueprints.constructionSite.yardCenter && Math.hypot(x - this.blueprints.constructionSite.yardCenter[0], z - this.blueprints.constructionSite.yardCenter[1]) < 15.0) return false;
       if (this._isNearRoad(x, z, selfBuffer)) return false;
@@ -2143,7 +2148,8 @@ export class CampusBuilder {
         }
       }
       for (const p of pts) {
-        if (this.terrain.pointInBuildingOBB(p[0], p[1], true)) obbHits++;
+        const hb = this.terrain.pointInBuildingOBB(p[0], p[1], true);
+        if (hb && hb.cat !== 'gate') obbHits++;
         if (this.terrain.isWater(p[0], p[1])) waterHits++;
       }
       const gGold = new THREE.BufferGeometry();

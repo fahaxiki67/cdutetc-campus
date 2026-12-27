@@ -1,17 +1,17 @@
 // 成理工程 · 时光影集 v5 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋）
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=5';
-import { CampusBuilder } from './campus.js?v=5';
-import { CameraController, isPortraitMobile } from './controls.js?v=5';
-import { InteriorManager } from './interiors.js?v=5';
-import { CampusLife } from './life.js?v=5';
-import { PanoViewer } from './pano.js?v=5';
-import { LandmarkManager } from './landmarks.js?v=5';
-import { UISystem, escapeHtml } from './ui.js?v=5';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=5';
-import { CampusAtmosphere } from './atmosphere.js?v=5';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=5';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=5';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=6';
+import { CampusBuilder } from './campus.js?v=6';
+import { CameraController, isPortraitMobile } from './controls.js?v=6';
+import { InteriorManager } from './interiors.js?v=6';
+import { CampusLife } from './life.js?v=6';
+import { PanoViewer } from './pano.js?v=6';
+import { LandmarkManager } from './landmarks.js?v=6';
+import { UISystem, escapeHtml } from './ui.js?v=6';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=6';
+import { CampusAtmosphere } from './atmosphere.js?v=6';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=6';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=6';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -40,7 +40,7 @@ window.addEventListener('unhandledrejection', (e) => {
 
 function v2Url(u) {
   const s = String(u);
-  return s + (s.includes('?') ? '&' : '?') + 'v=5';
+  return s + (s.includes('?') ? '&' : '?') + 'v=6';
 }
 
 async function fetchJSON(u) {
@@ -160,7 +160,7 @@ async function boot() {
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=5，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=6，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -648,7 +648,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=5" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=6" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -999,7 +999,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=5'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=6'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1344,7 +1344,7 @@ async function boot() {
     onVisitGuide: (id) => visitGuideById(id),
     onGuideLineTo: (id) => {
       ui.switchView('campus');
-      const fromXZ = camCtrl.mode === 'walk' ? camCtrl.walkPos : { x: 521, z: 306 };
+      const fromXZ = camCtrl.mode === 'walk' ? camCtrl.walkPos : { x: 555, z: 294 };
       const t = guideSystem.showGuidanceTo(id, fromXZ);
       if (t) {
         const el = document.getElementById('stHint');
@@ -1396,12 +1396,12 @@ async function boot() {
   if (walkExitBtn) walkExitBtn.addEventListener('click', () => switchMode('overview'));
 
   const WALK_SPOT_MAP = {
-    nanpo:     { x: 521.0, z: 306.0, yaw: 0.08 },
+    nanpo:     { x: 555.0, z: 294.0, yaw: 0.0 },
     west_gate: { x: -52.0, z: -7.0,  yaw: -1.45 },
     lake:      { x: 141.0, z: -83.0, yaw: -0.82 },
-    library:   { x: 696.0, z: -49.0, yaw: 0.05 },
-    t1:        { x: 789.0, z: -214.0, yaw: 0.05 },
-    track:     { x: 793.0, z: 118.0, yaw: -1.42 },
+    library:   { x: 696.0, z: -54.0, yaw: 0.05 },
+    t1:        { x: 797.0, z: -215.0, yaw: 0.05 },
+    track:     { x: 822.0, z: 160.0, yaw: -1.42 },
   };
   document.querySelectorAll('#walkSpots [data-wspot]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1784,7 +1784,8 @@ async function boot() {
           const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
           denseChecked++;
 
-          if (terrain.pointInBuildingOBB(x, z, true)) denseOBBHits++;
+          const hbR = terrain.pointInBuildingOBB(x, z, true);
+          if (hbR && hbR.cat !== 'gate') denseOBBHits++;
           if (terrain.isWater(x, z)) denseWaterHits++;
         }
       }
@@ -1867,8 +1868,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=5'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=5'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=6'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=6'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -1897,7 +1898,7 @@ async function boot() {
       danmu: { ...dmCheck, textSizeAdjustOK: String(dmCheck.textSizeAdjust || '').includes('100') },
       music: musicCheck,
       musicEngine: ui.music.engineType,
-      allCssJsVersionedV5: scriptVersioned && cssVersioned,
+      allCssJsVersionedV6: scriptVersioned && cssVersioned,
       sideDrawerInBodyFixed: (() => {
         const d = document.getElementById('sideDrawer');
         return { inBody: d.parentElement === document.body, position: getComputedStyle(d).position };
@@ -2063,7 +2064,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=5') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=6') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');
@@ -2141,6 +2142,76 @@ async function boot() {
     perfInfo.budgetsPassDesktopOverview = perfInfo.rendererTriangles <= 620000 && perfInfo.rendererDrawCalls <= 405 && perfInfo.textures < 80 && perfInfo.pixelRatioLE15 && perfInfo.jsHeapLT80;
     const guidesAudit = guideSystem ? guideSystem.audit() : { passed: false };
     const flagsAudit = landmarks.auditWavingFlags ? landmarks.auditWavingFlags() : { passed: false };
+    // 14b. 全校路网零穿楼、零落水与四通八达单连通硬断言（v6 新增永久护栏）
+    const roadLayoutAudit = (() => {
+      const roads = bundle.roads || [];
+      let roadBldHits = 0, roadWaterHits = 0;
+      const hitPairs = [];
+      for (const r of roads) {
+        const pts = r.points || [];
+        const hw = (r.w || 6) * 0.45;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const ax = pts[i][0], az = pts[i][2], bx = pts[i + 1][0], bz = pts[i + 1][2];
+          const segL = Math.hypot(bx - ax, bz - az);
+          if (segL < 1e-4) continue;
+          const nx = -(bz - az) / segL, nz = (bx - ax) / segL;
+          const steps = Math.max(1, Math.ceil(segL / 2.0));
+          for (let k = 0; k <= steps; k++) {
+            const t = k / steps;
+            const cx = ax + (bx - ax) * t, cz = az + (bz - az) * t;
+            for (const off of [0, -hw, hw]) {
+              const px = cx + nx * off, pz = cz + nz * off;
+              if (terrain.isWater(px, pz)) roadWaterHits++;
+              const hb = terrain.pointInBuildingOBB(px, pz, true);
+              if (hb && hb.cat !== 'gate') {
+                roadBldHits++;
+                if (hitPairs.length < 8) hitPairs.push(r.id + '->' + hb.id);
+              }
+            }
+          }
+        }
+      }
+      // 路网单一连通分量检验
+      const segDist = (px, pz, ax, az, bx, bz) => {
+        const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz;
+        if (l2 < 1e-6) return Math.hypot(px - ax, pz - az);
+        const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / l2));
+        return Math.hypot(px - (ax + t * vx), pz - (az + t * vz));
+      };
+      const adj = roads.map(() => []);
+      for (let i = 0; i < roads.length; i++) {
+        const p1 = roads[i].points || [];
+        for (let j = i + 1; j < roads.length; j++) {
+          const p2 = roads[j].points || [];
+          let linked = false;
+          for (let a = 0; a < p1.length && !linked; a++) {
+            for (let b = 0; b < p2.length - 1; b++) {
+              if (segDist(p1[a][0], p1[a][2], p2[b][0], p2[b][2], p2[b + 1][0], p2[b + 1][2]) <= 6.0) { linked = true; break; }
+            }
+          }
+          if (linked) { adj[i].push(j); adj[j].push(i); }
+        }
+      }
+      const vis = new Set();
+      let comps = 0;
+      for (let i = 0; i < roads.length; i++) {
+        if (vis.has(i)) continue;
+        comps++;
+        const st = [i]; vis.add(i);
+        while (st.length) {
+          const u = st.pop();
+          for (const v of adj[u]) { if (!vis.has(v)) { vis.add(v); st.push(v); } }
+        }
+      }
+      return {
+        roadCount: roads.length,
+        roadBuildingHits: roadBldHits,
+        roadWaterHits,
+        connectedComponents: comps,
+        hitSamples: hitPairs,
+        passed: roads.length >= 12 && roadBldHits === 0 && roadWaterHits === 0 && comps === 1,
+      };
+    })();
     if (!window.__coldStartPostGcRecorded && typeof window.gc === 'function') {
       try { window.gc(); } catch (_) {}
     }
@@ -2157,6 +2228,7 @@ async function boot() {
       sanitation,
       guideSystem: guidesAudit,
       wavingFlags: flagsAudit,
+      roadLayoutAudit,
       lakeAquatic: landmarks.lakeAquaticAudit || null,
       doorVestibules: {
         nonExemptBuildingsCount: nonExemptBuildings.length,
@@ -2229,6 +2301,7 @@ async function boot() {
       sanitation.passed &&
       guidesAudit.passed &&
       flagsAudit.passed &&
+      roadLayoutAudit.passed &&
       report.doorVestibules.passed &&
       report.interactives.passed &&
       report.landmarks.passed &&

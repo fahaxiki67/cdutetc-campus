@@ -1,6 +1,6 @@
 // 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=5';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=6';
 
 export function isPortraitMobile() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -274,12 +274,12 @@ export class CameraController {
       this.camera.fov = 60;
       this.camera.updateProjectionMatrix();
       this.camera.rotation.order = 'YXZ';
-      // 默认出生点锁定南坡下面 / 南门口（面向礼士路与好汉坡上山方向），还原 2011–2014 校友从南坡爬坡上学路线
-      let px = (opts.x !== undefined) ? opts.x : 521.0;
-      let pz = (opts.z !== undefined) ? opts.z : 306.0;
-      let startYaw = (opts.yaw !== undefined && opts.yaw !== null) ? opts.yaw : 0.08;
+      // 默认出生点锁定南坡坡脚商业口（正对两侧超市商铺与半坡双保安亭/栅栏抬杆/刷卡雨棚闸机，一路直爬礼士路大坡上山）
+      let px = (opts.x !== undefined) ? opts.x : 555.0;
+      let pz = (opts.z !== undefined) ? opts.z : 294.0;
+      let startYaw = (opts.yaw !== undefined && opts.yaw !== null) ? opts.yaw : 0.0;
       if (this.terrain.pointInBuildingOBB(px, pz, true) || this.terrain.isWater(px, pz)) {
-        px = 521.0; pz = 301.0;
+        px = 555.0; pz = 292.0;
       }
       const gy = this.getWalkSurfaceY(px, pz);
       this.walkPos.set(px, gy + this.walkEyeHeight, pz);
@@ -426,7 +426,8 @@ export class CameraController {
       const d = (s / 8) * maxDist;
       const sx = this.walkPos.x - fx * d * cosP;
       const sz = this.walkPos.z - fz * d * cosP;
-      if (this.terrain.pointInBuildingOBB(sx, sz, true) || (this.campus && this.campus.pointInVestibuleOBB && this.campus.pointInVestibuleOBB(sx, sz))) {
+      const hbCam = this.terrain.pointInBuildingOBB(sx, sz, true);
+      if ((hbCam && hbCam.cat !== 'gate') || (this.campus && this.campus.pointInVestibuleOBB && this.campus.pointInVestibuleOBB(sx, sz))) {
         safeDist = Math.max(0.75, ((s - 1) / 8) * maxDist);
         break;
       }
@@ -611,7 +612,8 @@ export class CameraController {
 
   _tryMoveHorizontal(mx, mz) {
     const tryPos = (x, z) => {
-      if (this.terrain.pointInBuildingOBB(x, z, true)) return false; // 不穿非豁免实体房建
+      const hb = this.terrain.pointInBuildingOBB(x, z, true);
+      if (hb && hb.cat !== 'gate') return false; // 校门门洞可自由穿行，其余非豁免实体房建严防穿墙
       if (this.campus && this.campus.pointInVestibuleOBB && this.campus.pointInVestibuleOBB(x, z)) return false; // 不穿过门斗玻璃与门垛
       if (this.terrain.isWater(x, z)) return false;                   // 不踩进湖面
       // 围墙阻挡（防走出校界豁口/穿墙）：距围墙线段 <0.5m 则挡
