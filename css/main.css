@@ -544,6 +544,30 @@ button:hover { border-color: var(--accent); }
   position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
   background: rgba(25,22,18,.74); color: #efe6d6; font-size: 11.5px; padding: 6px 14px; border-radius: 999px; white-space: nowrap;
 }
+.pano-status {
+  position: absolute; left: 50%; top: 56%; transform: translate(-50%,-50%);
+  z-index: 55; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  pointer-events: none; max-width: calc(100% - 32px);
+}
+.pano-loading-pill {
+  display: inline-flex; align-items: center; gap: 9px;
+  background: rgba(25,22,18,.84); color: #f6efe2; border: 1px solid rgba(255,216,138,.42);
+  border-radius: 999px; padding: 9px 18px; font-size: 13.5px; font-weight: 700;
+  box-shadow: 0 8px 26px rgba(0,0,0,.32); backdrop-filter: blur(8px); white-space: nowrap;
+}
+.pano-spinner {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid rgba(255,216,138,.32); border-top-color: #ffd88a;
+  animation: panoSpin .8s linear infinite; flex-shrink: 0;
+}
+@keyframes panoSpin { to { transform: rotate(360deg); } }
+.pano-retry-btn {
+  pointer-events: auto; cursor: pointer;
+  background: rgba(169,50,38,.94); color: #fff8ef; border: 1.5px solid rgba(255,244,226,.78);
+  border-radius: 999px; padding: 10px 20px; font-size: 13.5px; font-weight: 700;
+  box-shadow: 0 10px 28px rgba(0,0,0,.38); backdrop-filter: blur(8px);
+}
+.pano-retry-btn:hover { background: #bf392b; }
 
 /* 页脚 */
 .site-footer {

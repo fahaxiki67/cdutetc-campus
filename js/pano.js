@@ -1,7 +1,7 @@
 // 360° 全景彩蛋查看器：读取 web_pano_pack.json 与双分辨率 WebP（桌面 2K / 手机 1K 省流），精确还原 yawAthDeg/pitchUpDeg 视角与热点跳转
 import * as THREE from 'three';
-import { isPortraitMobile } from './controls.js?v=14';
-import { cleanText } from './text_utils.js?v=14';
+import { isPortraitMobile } from './controls.js?v=15';
+import { cleanText } from './text_utils.js?v=15';
 
 export class PanoViewer {
   constructor(renderer, assetBase) {
@@ -18,6 +18,8 @@ export class PanoViewer {
     this.scene.add(this.sphere);
     this.loader = new THREE.TextureLoader();
     this.currentTex = null;
+    this.currentTexSceneId = null;
+    this.currentTexTier = null;
     this.pack = null;
     this.current = null;
     this.quality = isPortraitMobile() ? '1k' : '2k';
@@ -27,6 +29,13 @@ export class PanoViewer {
     this.lx = 0; this.ly = 0;
     this.active = false;
     this.hsButtons = [];
+    this.loadTimeoutMs = 12000;
+    this._loadSeq = 0;
+    this._retryNonce = 0;
+    this._timers = new Set();
+    this._pendingTextures = new Set();
+    this._packAbort = null;
+    this._initialPanoId = null;
     this._bind();
   }
 
@@ -53,13 +62,30 @@ export class PanoViewer {
 
     document.getElementById('panoExitBtn').addEventListener('click', () => this.close());
     document.getElementById('panoQualityBtn').addEventListener('click', () => {
+      if (isPortraitMobile()) {
+        this.quality = '1k';
+        this._syncQualityBtn();
+        return;
+      }
       this.quality = this.quality === '2k' ? '1k' : '2k';
-      document.getElementById('panoQualityBtn').textContent = this.quality === '2k' ? '2K 高清' : '1K 省流';
+      this._syncQualityBtn();
       if (this.current) this._loadTextureFor(this.current);
     });
     document.getElementById('panoSceneSelect').addEventListener('change', (e) => {
       if (e.target.value) this.loadScene(e.target.value);
     });
+    const retryBtn = document.getElementById('panoRetryBtn');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!this.active) return;
+        if (!this.pack) {
+          this.open(this._initialPanoId);
+        } else if (this.current) {
+          this._loadTextureFor(this.current, { manualRetry: true });
+        }
+      });
+    }
     window.addEventListener('resize', () => {
       if (!this.active) return;
       const st = document.getElementById('stage');
@@ -68,19 +94,108 @@ export class PanoViewer {
     });
   }
 
+  _clearTimers() {
+    for (const id of this._timers) clearTimeout(id);
+    this._timers.clear();
+  }
+
+  _addTimer(fn, ms) {
+    const id = setTimeout(() => {
+      this._timers.delete(id);
+      fn();
+    }, ms);
+    this._timers.add(id);
+    return id;
+  }
+
+  _abortPackFetch() {
+    if (this._packAbort) {
+      try { this._packAbort.abort(); } catch (_) {}
+      this._packAbort = null;
+    }
+  }
+
+  _disposePendingTextures() {
+    for (const tex of this._pendingTextures) {
+      if (tex && tex !== this.currentTex) {
+        try { tex.dispose(); } catch (_) {}
+      }
+    }
+    this._pendingTextures.clear();
+  }
+
+  _showLoading(msg = '全景加载中…') {
+    const box = document.getElementById('panoStatus');
+    const pill = document.getElementById('panoLoadingPill');
+    const txt = document.getElementById('panoLoadingText');
+    const retryBtn = document.getElementById('panoRetryBtn');
+    if (txt) txt.textContent = msg;
+    if (pill) pill.classList.remove('hidden');
+    if (retryBtn) retryBtn.classList.add('hidden');
+    if (box) box.classList.remove('hidden');
+  }
+
+  _showError(msg = '全景图加载失败，点这里重试') {
+    const box = document.getElementById('panoStatus');
+    const pill = document.getElementById('panoLoadingPill');
+    const retryBtn = document.getElementById('panoRetryBtn');
+    if (pill) pill.classList.add('hidden');
+    if (retryBtn) {
+      retryBtn.textContent = msg;
+      retryBtn.classList.remove('hidden');
+    }
+    if (box) box.classList.remove('hidden');
+  }
+
+  _hideStatus() {
+    const box = document.getElementById('panoStatus');
+    const pill = document.getElementById('panoLoadingPill');
+    const retryBtn = document.getElementById('panoRetryBtn');
+    if (pill) pill.classList.add('hidden');
+    if (retryBtn) retryBtn.classList.add('hidden');
+    if (box) box.classList.add('hidden');
+  }
+
+  async _fetchPackWithRetry() {
+    const baseUrl = this.assetBase + 'pano_webp/web_pano_pack.json?v=15';
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!this.active) return null;
+      const url = attempt > 0 ? `${baseUrl}&retry=${attempt}&t=${Date.now()}` : baseUrl;
+      this._abortPackFetch();
+      const ctrl = new AbortController();
+      this._packAbort = ctrl;
+      const timer = this._addTimer(() => ctrl.abort(), this.loadTimeoutMs);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(timer);
+        this._timers.delete(timer);
+        if (this._packAbort === ctrl) this._packAbort = null;
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!this.active) return null;
+        return data;
+      } catch (err) {
+        clearTimeout(timer);
+        this._timers.delete(timer);
+        if (this._packAbort === ctrl) this._packAbort = null;
+        if (!this.active) return null;
+        lastErr = err;
+        console.error(`[PanoViewer] 全景配置加载失败 (第${attempt + 1}次): ${url}`, err);
+        if (attempt === 0) {
+          await new Promise((resolve) => this._addTimer(resolve, 400));
+        }
+      }
+    }
+    throw lastErr || new Error('pano pack load failed');
+  }
+
   async open(initialPanoId = null) {
-    if (!this.pack) {
-      const res = await fetch(this.assetBase + 'pano_webp/web_pano_pack.json?v=14');
-      this.pack = await res.json();
-    }
-    const sel = document.getElementById('panoSceneSelect');
-    sel.innerHTML = '';
-    for (const s of this.pack.scenes) {
-      const opt = document.createElement('option');
-      opt.value = s.id;
-      opt.textContent = (s.isEasterEgg ? '彩蛋 · ' : '') + cleanText(s.sceneName) + (s.isIndoor ? '（室内）' : '');
-      sel.appendChild(opt);
-    }
+    this._initialPanoId = initialPanoId;
+    this._loadSeq++;
+    this._clearTimers();
+    this._abortPackFetch();
+    this._disposePendingTextures();
     document.getElementById('panoUI').classList.remove('hidden');
     document.getElementById('topBar').classList.add('hidden');
     document.getElementById('subBar').classList.add('hidden');
@@ -92,10 +207,37 @@ export class PanoViewer {
 
     this.active = true;
     this.quality = isPortraitMobile() ? '1k' : this.quality;
-    document.getElementById('panoQualityBtn').textContent = this.quality === '2k' ? '2K 高清' : '1K 省流';
+    this._syncQualityBtn();
     const st = document.getElementById('stage');
     this.camera.aspect = ((st && st.clientWidth) || window.innerWidth) / Math.max(1, (st && st.clientHeight) || window.innerHeight);
     this.camera.updateProjectionMatrix();
+
+    if (!this.currentTex) {
+      this.mat.color.setHex(0x2c3036);
+      this.mat.needsUpdate = true;
+    }
+    this._showLoading('全景加载中…');
+
+    if (!this.pack) {
+      try {
+        const pack = await this._fetchPackWithRetry();
+        if (!this.active || !pack) return;
+        this.pack = pack;
+      } catch (_) {
+        if (!this.active) return;
+        this._showError('全景图加载失败，点这里重试');
+        return;
+      }
+    }
+
+    const sel = document.getElementById('panoSceneSelect');
+    sel.innerHTML = '';
+    for (const s of this.pack.scenes) {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = (s.isEasterEgg ? '彩蛋 · ' : '') + cleanText(s.sceneName) + (s.isIndoor ? '（室内）' : '');
+      sel.appendChild(opt);
+    }
     const targetId = initialPanoId || this.pack.scenes[0].id;
     this.loadScene(targetId);
   }
@@ -103,6 +245,11 @@ export class PanoViewer {
   close() {
     if (!this.active) return;
     this.active = false;
+    this._loadSeq++;
+    this._clearTimers();
+    this._abortPackFetch();
+    this._disposePendingTextures();
+    this._hideStatus();
     document.getElementById('panoUI').classList.add('hidden');
     document.getElementById('topBar').classList.remove('hidden');
     document.getElementById('subBar').classList.remove('hidden');
@@ -117,7 +264,12 @@ export class PanoViewer {
     document.getElementById('panoHotspotLayer').innerHTML = '';
     this.hsButtons = [];
     if (this.currentTex) { this.currentTex.dispose(); this.currentTex = null; }
-    this.mat.map = null; this.mat.needsUpdate = true;
+    this.currentTexSceneId = null;
+    this.currentTexTier = null;
+    this.current = null;
+    this.mat.map = null;
+    this.mat.color.setHex(0xffffff);
+    this.mat.needsUpdate = true;
     // 退出全景后恢复标准全景模式（camCtrl 从 'pano' 切回 overview，恢复 OrbitControls 交互）
     if (window.__APP_STATE && typeof window.__APP_STATE.switchMode === 'function') {
       window.__APP_STATE.switchMode('overview');
@@ -132,6 +284,8 @@ export class PanoViewer {
   }
 
   loadScene(panoId) {
+    if (!this.pack || !Array.isArray(this.pack.scenes)) return;
+    if (isPortraitMobile()) this.quality = '1k';
     this._syncQualityBtn();
     const s = this.pack.scenes.find(x => String(x.id) === String(panoId));
     if (!s) return;
@@ -149,25 +303,173 @@ export class PanoViewer {
     this._rebuildHotspots(s);
   }
 
-  _loadTextureFor(s) {
-    const rel = this.quality === '1k' ? s.files.webp1k : s.files.webp2k;
-    // rel 相对于 web_ready_assets/
-    const url = this.assetBase + rel + (rel.includes('?') ? '&' : '?') + 'v=9';
-    this.mat.color.setHex(0x3a3f44);
-    this.loader.load(url, (tex) => {
-      if (!this.active || this.current !== s) { tex.dispose(); return; }
-      tex.colorSpace = THREE.SRGBColorSpace;
-      // 关键：球面 BackSide 从内部观察会产生水平镜像，翻转纹理 u 采样坐标消除镜像（文字正向可读）
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.repeat.x = -1;
-      tex.offset.x = 1;
-      tex.needsUpdate = true;
-      if (this.currentTex) this.currentTex.dispose();
-      this.currentTex = tex;
-      this.mat.map = tex;
-      this.mat.color.setHex(0xffffff);
+  _buildTexUrl(rel, attempt = 0, bustCache = false) {
+    const base = this.assetBase + rel + (rel.includes('?') ? '&' : '?') + 'v=15';
+    return (attempt > 0 || bustCache) ? `${base}&retry=${++this._retryNonce}` : base;
+  }
+
+  _applyTexture(tex, sceneObj, tier) {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    // 关键：球面 BackSide 从内部观察会产生水平镜像，翻转纹理 u 采样坐标消除镜像（文字正向可读）
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.repeat.x = -1;
+    tex.offset.x = 1;
+    tex.needsUpdate = true;
+    const prevTex = this.currentTex;
+    this.currentTex = tex;
+    this.currentTexSceneId = String(sceneObj.id);
+    this.currentTexTier = tier;
+    this.mat.map = tex;
+    this.mat.color.setHex(0xffffff);
+    this.mat.needsUpdate = true;
+    if (prevTex && prevTex !== tex) prevTex.dispose();
+  }
+
+  _loadSingleTexture(rel, seq, sceneObj, tier, onSuccess, onFail, attempt = 0, bustCache = false) {
+    if (!this.active || seq !== this._loadSeq || this.current !== sceneObj) return;
+    const url = this._buildTexUrl(rel, attempt, bustCache);
+    let settled = false;
+    let pendingTex = null;
+
+    const finishFail = (reason) => {
+      if (pendingTex) {
+        this._pendingTextures.delete(pendingTex);
+        if (pendingTex !== this.currentTex) {
+          try { pendingTex.dispose(); } catch (_) {}
+        }
+        pendingTex = null;
+      }
+      console.error(`[PanoViewer] 全景图加载失败 (${tier}, 第${attempt + 1}次): ${url}`, reason);
+      if (!this.active || seq !== this._loadSeq || this.current !== sceneObj) return;
+      if (attempt < 1) {
+        this._addTimer(() => {
+          if (!this.active || seq !== this._loadSeq || this.current !== sceneObj) return;
+          this._loadSingleTexture(rel, seq, sceneObj, tier, onSuccess, onFail, attempt + 1, true);
+        }, 400);
+        return;
+      }
+      onFail(url, reason);
+    };
+
+    const timer = this._addTimer(() => {
+      if (settled) return;
+      settled = true;
+      finishFail(`timeout (${this.loadTimeoutMs}ms)`);
+    }, this.loadTimeoutMs);
+
+    pendingTex = this.loader.load(
+      url,
+      (tex) => {
+        clearTimeout(timer);
+        this._timers.delete(timer);
+        this._pendingTextures.delete(tex);
+        if (pendingTex && pendingTex !== tex) this._pendingTextures.delete(pendingTex);
+        pendingTex = null;
+        if (settled || !this.active || seq !== this._loadSeq || this.current !== sceneObj) {
+          tex.dispose();
+          return;
+        }
+        settled = true;
+        onSuccess(tex, url);
+      },
+      undefined,
+      (err) => {
+        clearTimeout(timer);
+        this._timers.delete(timer);
+        if (settled) return;
+        settled = true;
+        if (!this.active || seq !== this._loadSeq || this.current !== sceneObj) {
+          if (pendingTex) {
+            this._pendingTextures.delete(pendingTex);
+            if (pendingTex !== this.currentTex) {
+              try { pendingTex.dispose(); } catch (_) {}
+            }
+            pendingTex = null;
+          }
+          return;
+        }
+        finishFail(err || 'load_error');
+      }
+    );
+    if (pendingTex && !settled) this._pendingTextures.add(pendingTex);
+  }
+
+  _loadTextureFor(s, opts = {}) {
+    const seq = ++this._loadSeq;
+    this._clearTimers();
+    this._disposePendingTextures();
+
+    const portrait = isPortraitMobile();
+    if (portrait) {
+      this.quality = '1k';
+      this._syncQualityBtn();
+    }
+    const want2k = !portrait && this.quality === '2k' && !!(s.files && s.files.webp2k);
+    const rel1k = s.files && s.files.webp1k;
+    const rel2k = s.files && s.files.webp2k;
+
+    // 切换场景时保留上一场景画面，不清空、不涂黑；仅在首次尚无纹理时使用深色衬底配合清晰加载提示
+    if (!this.currentTex) {
+      this.mat.color.setHex(0x2c3036);
       this.mat.needsUpdate = true;
-    });
+    }
+
+    const sameScene1kReady = !opts.manualRetry && this.currentTex &&
+      this.currentTexSceneId === String(s.id) && this.currentTexTier === '1k';
+
+    // 若桌面端当前场景已显示 1K，用户手动切到 2K，保留 1K 画面并直接升级 2K
+    if (sameScene1kReady && want2k) {
+      this._showLoading('全景加载中…');
+      this._loadSingleTexture(
+        rel2k, seq, s, '2k',
+        (tex2k) => {
+          if (!this.active || seq !== this._loadSeq || this.current !== s) { tex2k.dispose(); return; }
+          this._applyTexture(tex2k, s, '2k');
+          this._hideStatus();
+        },
+        () => {
+          if (!this.active || seq !== this._loadSeq || this.current !== s) return;
+          this._showError('全景图加载失败，点这里重试');
+        }
+      );
+      return;
+    }
+
+    this._showLoading('全景加载中…');
+    const firstRel = rel1k || rel2k;
+    const firstTier = rel1k ? '1k' : '2k';
+
+    // 第一段：先加载 1K 快速显示；桌面 2K 模式下成功后再于后台无缝替换 2K
+    const forceBust = !!opts.manualRetry;
+    this._loadSingleTexture(
+      firstRel, seq, s, firstTier,
+      (tex1k) => {
+        if (!this.active || seq !== this._loadSeq || this.current !== s) { tex1k.dispose(); return; }
+        this._applyTexture(tex1k, s, firstTier);
+        this._hideStatus();
+
+        if (want2k && firstTier === '1k' && rel2k) {
+          this._loadSingleTexture(
+            rel2k, seq, s, '2k',
+            (tex2k) => {
+              if (!this.active || seq !== this._loadSeq || this.current !== s) { tex2k.dispose(); return; }
+              this._applyTexture(tex2k, s, '2k');
+            },
+            () => {
+              // 1K 已正常呈现，2K 后台升级失败仅保留 1K 画面且已在 console 输出失败 URL，不涂黑画面
+            },
+            0,
+            forceBust
+          );
+        }
+      },
+      () => {
+        if (!this.active || seq !== this._loadSeq || this.current !== s) return;
+        this._showError('全景图加载失败，点这里重试');
+      },
+      0,
+      forceBust
+    );
   }
 
   _rebuildHotspots(s) {
