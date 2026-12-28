@@ -1,7 +1,7 @@
-// 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、139 处深嵌实心玻璃门斗
+// 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=7';
+import { EXEMPT_CATS } from './terrain.js?v=8';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -44,6 +44,8 @@ export class CampusBuilder {
     this.landingSlabsAudit = [];
     this.cheekWallsAudit = [];
     this.walkableExtraSteps = [];
+    this.decks = [];
+    this.barriers = [];
     this.stairStepInstances = [];
     this.railMatrices = [];
     this.stringerMatrices = [];
@@ -83,7 +85,7 @@ export class CampusBuilder {
     const loadRepeat = (file, rx = 1, ry = 1) => {
       const key = file + '|' + rx + '|' + ry;
       if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
-      const tex = loader.load(base + 'textures/' + file + '?v=7');
+      const tex = loader.load(base + 'textures/' + file + '?v=8');
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -99,42 +101,45 @@ export class CampusBuilder {
       terrazzo: loadRepeat('terrazzo_floor.webp', 1, 1),
       wood: loadRepeat('wood_desk.webp', 1, 1),
     };
-    // 清透浅蓝反光玻璃窗贴图（窄窗套＋明亮天光斜反光＋纤细窗棂＋窗台微阴影，告别生硬像素格子）
+    // 共用一块窗样。上部气窗、深色窗洞、左右收边与窗台分层，窗格明暗由实例色控制。
     const wcv = document.createElement('canvas');
-    wcv.width = 128; wcv.height = 128;
+    wcv.width = 192; wcv.height = 144;
     const wc = wcv.getContext('2d');
-    wc.fillStyle = '#F5EFE2';
-    wc.fillRect(0, 0, 128, 128);
-    // 顶部微凹窗套阴影
-    wc.fillStyle = 'rgba(55,45,32,0.22)';
-    wc.fillRect(6, 5, 116, 108);
-    const grad = wc.createLinearGradient(8, 8, 118, 116);
-    grad.addColorStop(0, '#4E8EBF');
-    grad.addColorStop(0.45, '#7EC0E8');
-    grad.addColorStop(0.75, '#4A83B0');
-    grad.addColorStop(1, '#2E5B80');
-    wc.fillStyle = grad;
-    wc.fillRect(8, 8, 112, 104);
-    // 斜向柔和晴空反光带
-    wc.fillStyle = 'rgba(235,248,255,0.34)';
-    wc.beginPath(); wc.moveTo(18, 112); wc.lineTo(64, 8); wc.lineTo(86, 8); wc.lineTo(40, 112); wc.closePath(); wc.fill();
-    wc.fillStyle = 'rgba(255,255,255,0.18)';
-    wc.beginPath(); wc.moveTo(74, 112); wc.lineTo(106, 8); wc.lineTo(116, 8); wc.lineTo(84, 112); wc.closePath(); wc.fill();
-    // 室内隐约柔暖帘影
-    wc.fillStyle = 'rgba(252,244,225,0.14)';
-    wc.fillRect(10, 10, 22, 100);
-    // 纤细铝白十字窗棂
-    wc.fillStyle = '#F2EFE9';
-    wc.fillRect(62, 8, 4, 104);
-    wc.fillRect(8, 38, 112, 3.5);
-    // 窗台亮边与下缘微影
-    wc.fillStyle = '#FAF6ED'; wc.fillRect(2, 112, 124, 9);
-    wc.fillStyle = 'rgba(60,45,30,0.18)'; wc.fillRect(4, 121, 120, 5);
+    const rect=(fill,x,y,w,h)=>{wc.fillStyle=fill;wc.fillRect(x,y,w,h);};
+    rect('#827869',0,0,192,144);
+    rect('#efe9da',0,0,192,137);
+    rect('#3a4140',4,3,184,130);
+    const grad=wc.createLinearGradient(0,8,0,130);
+    for(const [t,c] of [[0,'#22323c'],[.13,'#7490a1'],[.28,'#a2beca'],[.62,'#6c8794'],[1,'#405869']])grad.addColorStop(t,c);
+    rect(grad,8,7,176,123);
+    rect('rgba(18,28,36,.38)',8,7,176,10);
+    for(const x of [9,141]) {
+      rect('rgba(224,216,184,.12)',x,40,41,89);
+      for(let i=0;i<5;i++)rect('rgba(234,228,209,.1)',x+7*i,40,3,89);
+    }
+    for(const x of [6,64,125,183]){
+      rect('#2c3942',x-2,6,6,125);
+      rect('#dadbd3',x,6,2.2,125);
+    }
+    for(const y of [6,36,130]) {
+      rect('#28373c',7,y,178,5);
+      rect('#e2e3da',7,y,178,2.4);
+    }
+    rect('#fbf6e9',0,134,192,6);
     const wtex = new THREE.CanvasTexture(wcv);
     wtex.colorSpace = THREE.SRGBColorSpace;
     wtex.anisotropy = 4;
     this.windowTex = wtex;
 
+    // 校内坡屋面沿屋脊方向铺瓦，端头三角面保持横向纹理。
+    const tile=this.geoPool.roofPrism.clone();
+    const tv=tile.attributes.position;
+    for(let i=0;i<tv.count;i++){
+      const axis=i<12?tv.getZ(i):tv.getX(i);
+      tile.attributes.uv.setXY(i,(axis+.5)*(i<12?8:3),tv.getY(i)*2.75);
+    }
+    this.geoPool.tileRoof=tile;
+    this.tileMat=this._getMat('tileRoof',{map:loadRepeat('roof_red_tile.webp'),color:0xf3dbcd,roughness:.92});
     // 停车场车位线贴图（1 张纹理全校园停车场共享）
     const pcv = document.createElement('canvas');
     pcv.width = 256; pcv.height = 256;
@@ -231,7 +236,7 @@ export class CampusBuilder {
       -0.5, 0, -0.5, -0.5, 0, 0.5, 0, 1, 0.5,
       -0.5, 0, -0.5, 0, 1, 0.5, 0, 1, -0.5,
       0.5, 0, 0.5, 0.5, 0, -0.5, 0, 1, -0.5,
-      0.5, 0, -0.5, 0, 1, -0.5, 0, 1, 0.5,
+      0.5, 0, 0.5, 0, 1, -0.5, 0, 1, 0.5,
       -0.5, 0, 0.5, 0.5, 0, 0.5, 0, 1, 0.5,
       0.5, 0, -0.5, -0.5, 0, -0.5, 0, 1, -0.5,
       -0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5,
@@ -246,7 +251,7 @@ export class CampusBuilder {
   }
 
   _getFacadeMaterial(wcHex, cat) {
-    const c = new THREE.Color(wcHex || '#D8D2C4');
+    const c = new THREE.Color(wcHex || '#D8D2C4').convertLinearToSRGB();
     // 色彩量化合并材质桶（控制材质总数与 draw calls）
     const qr = Math.min(255, Math.round(c.r * 255 / 10) * 10);
     const qg = Math.min(255, Math.round(c.g * 255 / 10) * 10);
@@ -254,7 +259,17 @@ export class CampusBuilder {
     const hex = '#' + [qr, qg, qb].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
     const key = 'facade_' + hex;
     if (this.materialCache.has(key)) return this.materialCache.get(key);
-    const mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86, metalness: 0.02 });
+    const mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9, vertexColors: true });
+    if (!this.geoPool.facade) {
+      const geo = this.geoPool.unitBox.clone();
+      const pos = geo.attributes.position, shades=[];
+      for(let i=0;i<pos.count;i++){
+        const t=pos.getY(i)>0?1:.73;
+        shades.push(t,t,t*.99);
+      }
+      geo.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));
+      this.geoPool.facade=geo;
+    }
     mat.userData.baseColorHex = hex;
     this.materialCache.set(key, mat);
     this.eraTintMaterials.push(mat);
@@ -310,7 +325,8 @@ export class CampusBuilder {
   _flushStaticBatches() {
     for (const bucket of this._staticBoxBuckets.values()) {
       if (!bucket.matrices.length) continue;
-      const im = new THREE.InstancedMesh(this.geoPool.unitBox, bucket.mat, bucket.matrices.length);
+      const geo=bucket.mat.userData.baseColorHex?this.geoPool.facade:this.geoPool.unitBox;
+      const im = new THREE.InstancedMesh(geo, bucket.mat, bucket.matrices.length);
       bucket.matrices.forEach((m, i) => im.setMatrixAt(i, m));
       im.instanceMatrix.needsUpdate = true;
       im.castShadow = true;
@@ -412,7 +428,23 @@ export class CampusBuilder {
 
     let b = this._roadGeoBuckets.get(bucketKey);
     if (!b) { b = { pos: [], uv: [] }; this._roadGeoBuckets.set(bucketKey, b); }
+    // 西物大道穿过迎宾广场时沿用同一组铺装坐标，路面三角形和步行采高保持一致。
+    const plazaYaw=this.blueprints.westGate.yaw;
+    const co=Math.cos(plazaYaw),si=Math.sin(plazaYaw);
     const pushTri = (p1, p2, p3) => {
+      if (bucketKey==='normal' && p1.x<52 && p1.z>-60 && p1.z<22) {
+        const x=(p1.x+p2.x+p3.x)/3-4, z=(p1.z+p2.z+p3.z)/3+16;
+        if(Math.abs(x*co-z*si)<31.5 && Math.abs(x*si+z*co)<22.5){
+          if(!this._roadGeoBuckets.has('gatePaving'))this._roadGeoBuckets.set('gatePaving',{pos:[],uv:[]});
+          const apron=this._roadGeoBuckets.get('gatePaving');
+          for(const p of [p1,p2,p3]){
+            const dx=p.x-4,dz=p.z+16;
+            apron.pos.push(p.x,p.y,p.z);
+            apron.uv.push((dx*co-dz*si+31.5)/4.8,(dx*si+dz*co+22.5)/4.8);
+          }
+          return;
+        }
+      }
       b.pos.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z);
       b.uv.push(p1.x * 0.14, p1.z * 0.14, p2.x * 0.14, p2.z * 0.14, p3.x * 0.14, p3.z * 0.14);
     };
@@ -450,7 +482,7 @@ export class CampusBuilder {
     const curbMatrices = [];
 
     this.bundle.roads.forEach((r, rIdx) => {
-      const bucketKey = r.id === 'road_xiaoba_main' ? 'xiaoba' : 'normal';
+      const bucketKey = r.id === 'road_ext_xiaoba' ? 'xiaoba' : 'normal';
       // 微错缝高差（≤8cm）消除交叉路口共面闪烁，标线统一按全局最高路面 +0.03m 计算
       const baseLiftM = 0.22 + (rIdx % 16) * 0.004;
       this._makeSmoothRoadRibbon(r.points, r.w, bucketKey, baseLiftM);
@@ -463,7 +495,7 @@ export class CampusBuilder {
         if (segLen < 0.6) continue;
         const yaw = Math.atan2(x1 - x0, z1 - z0);
         const nx = -(z1 - z0) / segLen, nz = (x1 - x0) / segLen;
-        const placeCurb = (r.w >= 10.5 || r.id === 'road_xiaoba_main');
+        const placeCurb = (r.w >= 10.5 || r.id === 'road_ext_xiaoba');
         const subN = placeCurb ? Math.max(1, Math.ceil(segLen / 13)) : 0;
         for (let k = 0; k < subN; k++) {
           const tm = (k + 0.5) / subN;
@@ -488,7 +520,7 @@ export class CampusBuilder {
       }
     });
 
-    // 合并道路为 2 个网格（普通沥青与肖坝路各 1 个 draw call）
+    // 道路按沥青、肖坝路、入口铺地分组。
     for (const [key, b] of this._roadGeoBuckets.entries()) {
       if (!b.pos.length) continue;
       const geo = new THREE.BufferGeometry();
@@ -496,8 +528,8 @@ export class CampusBuilder {
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
       geo.computeVertexNormals();
       const mat = new THREE.MeshStandardMaterial({
-        map: this.sharedTex.asphalt,
-        color: key === 'xiaoba' ? 0xdde2e8 : 0xf2f0ea,
+        map: key==='gatePaving'?this.sharedTex.plaza:this.sharedTex.asphalt,
+        color: key==='gatePaving'?0xfffcf5:(key === 'xiaoba' ? 0xdde2e8 : 0xf2f0ea),
         roughness: 0.86, metalness: 0.02, side: THREE.DoubleSide,
       });
       const mesh = new THREE.Mesh(geo, mat);
@@ -521,6 +553,20 @@ export class CampusBuilder {
     this._buildParkingLots();
   }
 
+  deckAt(x, z) {
+    if (x < 0 || x > 480 || z > 0 || z < -400) return null;
+    return this.decks.find(d => this.terrain.pointInOBB(x, z, d.cx, d.cz, d.w, d.depth, d.rot));
+  }
+
+  blocksWalk(x, z) {
+    return this.barriers.some(([ax, az, bx, bz, r]) => {
+      if (x < Math.min(ax,bx)-r || x > Math.max(ax,bx)+r || z < Math.min(az,bz)-r || z > Math.max(az,bz)+r) return false;
+      const dx=bx-ax, dz=bz-az;
+      const t=Math.max(0, Math.min(1, ((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz || 1)));
+      return Math.hypot(x-ax-t*dx,z-az-t*dz) < r;
+    });
+  }
+
   _buildSouthSlopeSidewalks() {
     const lishi = (this.bundle.roads || []).find(r => r.id === 'road_campus_lishi' || r.hasSidewalk);
     if (!lishi || !lishi.points || lishi.points.length < 2) return;
@@ -542,13 +588,11 @@ export class CampusBuilder {
       const nx = -uz, nz = ux;
       const yaw = Math.atan2(ux, uz);
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-      const subN = Math.max(1, Math.ceil(segL / 3.8));
+      const subN = Math.max(1, Math.ceil(segL / 1.1));
       const subL = segL / subN;
       for (let k = 0; k < subN; k++) {
         const tm = (k + 0.5) / subN;
         const cx = x0 + (x1 - x0) * tm, cz = z0 + (z1 - z0) * tm;
-        // 在南校门卡口 (558.5, 102) 处留净空给保安亭与遮雨刷卡闸机
-        if (Math.hypot(cx - 558.5, cz - 102.0) < 5.2) continue;
         const roadY = this.roadHeightAt(cx, cz);
         const baseRoadY = roadY !== null ? roadY : this.terrain.sampleTerrainMeshY(cx, cz);
         for (const side of [-1, 1]) {
@@ -559,6 +603,7 @@ export class CampusBuilder {
           const botY = Math.min(gEdge, baseRoadY) - 0.65;
           pos.set(sx, (topY + botY) * 0.5, sz);
           scl.set(swW, Math.max(0.45, topY - botY), subL + 0.16);
+          this.walkableExtraSteps.push({cx:sx,cz:sz,topY:topY+.05,depth:subL+.16,w:swW,rot:yaw});
           swMats.push(new THREE.Matrix4().compose(pos, q, scl));
           // 每段加一道浅灰花岗岩微台阶压棱与内侧路缘石，还原“两边带一点高度台阶”的步台手感
           pos.set(sx, topY + 0.025, sz);
@@ -789,8 +834,8 @@ export class CampusBuilder {
     cv.width = 1024; cv.height = 640;
     const ctx = cv.getContext('2d');
     // 外环红色塑胶、内场绿茵
-    ctx.fillStyle = '#B54634'; ctx.fillRect(0, 0, 1024, 640);
-    const cx = 512, cy = 320, straightHalf = 210, outerR = 248;
+    ctx.fillStyle = '#a34e46'; ctx.fillRect(0, 0, 1024, 640);
+    const cx = 512, cy = 320, straightHalf = 201, outerR = 289;
     const ringPath = (r, sh) => {
       ctx.beginPath();
       ctx.arc(cx - sh, cy, r, Math.PI * 0.5, Math.PI * 1.5);
@@ -799,9 +844,9 @@ export class CampusBuilder {
       ctx.closePath();
     };
     ringPath(outerR, straightHalf);
-    ctx.fillStyle = '#B54634'; ctx.fill();
+    ctx.fillStyle = '#a34e46'; ctx.fill();
     // 内场草皮
-    const innerR = outerR - 6 * 28; // 6 条跑道，比例按 1:20.4 缩放
+    const innerR = outerR - 6 * 9; // 内场宽度与跑道分道线分别控制
     ringPath(innerR, straightHalf);
     ctx.fillStyle = '#3C8A52'; ctx.fill();
     // 草皮深浅条纹
@@ -811,13 +856,13 @@ export class CampusBuilder {
     for (let i = -12; i < 12; i += 2) ctx.fillRect(cx + i * 34, 0, 34, 640);
     ctx.restore();
     // 跑道分道白线
-    ctx.strokeStyle = '#F8F5EC'; ctx.lineWidth = 3.2;
+    ctx.strokeStyle = '#F8F5EC'; ctx.lineWidth = 1.45;
     for (let l = 0; l <= 6; l++) {
-      ringPath(outerR - l * 28, straightHalf); ctx.stroke();
+      ringPath(outerR - l * 9, straightHalf); ctx.stroke();
     }
     // 内场足球场白线
-    const fw = 560, fh = 330, fx = cx - fw / 2, fy = cy - fh / 2;
-    ctx.strokeStyle = '#F8F5EC'; ctx.lineWidth = 4;
+    const fw = 642, fh = 372, fx = cx - fw / 2, fy = cy - fh / 2;
+    ctx.strokeStyle = '#F8F5EC'; ctx.lineWidth = 2.3;
     ctx.strokeRect(fx, fy, fw, fh);
     ctx.beginPath(); ctx.moveTo(cx, fy); ctx.lineTo(cx, fy + fh); ctx.stroke();
     ctx.beginPath(); ctx.arc(cx, cy, 52, 0, Math.PI * 2); ctx.stroke();
@@ -948,11 +993,14 @@ export class CampusBuilder {
         wc = '#f1efe9';
         rc = '#6d7884';
       }
+      if (b.id==='bld_museum') wc='#e9c581';
+      if (b.cat==='teaching') wc=b.id==='bld_t1'?'#f4dca5':'#efd494';
+      if (b.cat==='dormitory' && !isOutsideBg) wc=b.id.startsWith('bld_fl')?'#e9c99b':'#f3dba4';
       const fh = st.fh || (b.floors ? (b.h / b.floors) : fhDefault);
       const baseY = baseYFor(b);
 
       if (EXEMPT_CATS.has(b.cat)) {
-        // 露天/场地豁免类（不挂门斗，另由 doorVestibuleCompleteForNonExempt 只统计非豁免 138 栋）
+        // 露天/场地豁免类（不挂门斗，另由 doorVestibuleCompleteForNonExempt 只统计非豁免房屋）
         if (b.cat === 'sports_ground' || b.cat === 'open_paved' || b.cat === 'parking') {
           if (b.id === 'bld_rink_s04') {
             this.s04Group = new THREE.Group();
@@ -1124,9 +1172,9 @@ export class CampusBuilder {
       // 深埋基础裙边（基础顶 padTop，底深包至 foundationDropM 以下 1.2m）
       const drop = Math.max(1.2, (b.foundationDropM || 0.8) + 0.6);
       const skirtMat = this._getMat('plinthSkirt', { color: 0x9a9182, roughness: 0.92 });
-      this._addBox(group, skirtMat, 0, baseY - drop * 0.5, 0, b.w + 0.24, drop + 0.1, b.d + 0.24);
+      if (b.cat !== 'gate') this._addBox(group, skirtMat, 0, baseY - drop * 0.5, 0, b.w + 0.24, drop + 0.1, b.d + 0.24);
 
-      const skipBody = (b.id === 'bld_gate_west_main' || b.id === 'bld_gate_south_main');
+      const skipBody = b.cat === 'gate' || b.cat === 'monument';
       if (!skipBody) {
         this._addBox(group, wallMat, 0, baseY + b.h * 0.5, 0, b.w, b.h, b.d);
         // 建筑底部微弱接触阴影底圈（Contact AO，消除楼体飘浮感）
@@ -1145,9 +1193,7 @@ export class CampusBuilder {
           this._addBox(group, teachMold, 0, baseY + b.h - 0.38, 0, b.w + 0.22, 0.26, b.d + 0.22);
           this._addBox(group, teachMold, 0, baseY + 4.0, 0, b.w + 0.18, 0.22, b.d + 0.18);
         }
-        if (b.id === 'bld_canteen2') {
-          // 复用建筑本体材质池避免新增 draw call，已通过明红坡屋顶还原问学路航拍二四食堂特色
-        }
+
         // 屋面女儿墙压顶（平顶类）
         const rt = b.rt || st.rt || 'flat';
         const isGable = rt === 'gable' || rt === 'sawtooth_gable' || rt === 'gable_metal';
@@ -1158,7 +1204,8 @@ export class CampusBuilder {
             const sx = prismRot === 0 ? b.w + 0.7 : b.d + 0.7;
             const sz = prismRot === 0 ? b.d + 0.7 : b.w + 0.7;
             const rh = Math.min(3.4, Math.max(1.2, (prismRot === 0 ? b.d : b.w) * 0.17));
-            this._addGeoInstance(this.geoPool.roofPrism, rMat, 0, baseY + b.h - 0.05, 0, sx, rh, sz, prismRot, group);
+            const tiled=!isOutsideBg && rt==='gable';
+            this._addGeoInstance(tiled?this.geoPool.tileRoof:this.geoPool.roofPrism,tiled?this.tileMat:rMat, 0, baseY + b.h - 0.05, 0, sx, rh, sz, prismRot, group);
             if (rt !== 'membrane') {
               // 记录雪帽（挂 winterSnow 父组统一控制）
               this.snowItems.push({ type: 'prism', wx: b.x, wy: baseY + b.h + 0.09, wz: b.z, rotY: (b.rot || 0) + prismRot, sx: sx * 0.996, sy: rh * 0.992, sz: sz * 0.996 });
@@ -1166,6 +1213,19 @@ export class CampusBuilder {
           } else {
             const slabH = b.cat === 'open_paved' ? 0.4 : 0.35;
             this._addBox(group, rMat, 0, baseY + b.h + slabH * 0.5 - 0.05, 0, b.w + 0.36, slabH, b.d + 0.36);
+            if(!isOutsideBg && ['teaching','dormitory'].includes(b.cat)){
+              const cap=this._getMat('roofEdge',{color:0xd7c7ad,roughness:.84});
+              const line=this._getMat('roofJoint',{color:0x75453a,roughness:.9});
+              const y=baseY+b.h+.51;
+              for(const side of [-1,1]){
+                this._addBox(group,cap,side*(b.w/2-.11),y,0,.26,.49,b.d+.12);
+                this._addBox(group,cap,0,y,side*(b.d/2-.11),b.w-.28,.49,.26);
+              }
+              const deep=b.d>b.w, span=Math.max(b.w,b.d), cross=Math.min(b.w,b.d)-.45;
+              for(let j=-span/2+5;j<span/2-1;j+=5){
+                this._addBox(group,line,deep?0:j,y-.175,deep?j:0,deep?cross:.07,.086,deep ? .07 : cross);
+              }
+            }
             if (b.id === 'bld_lib') {
               // 图书馆深灰大坡顶＋采光天窗（对照 2019 图书馆航拍）
               const libSkylight = this._getMat('libSkylightGlass', { color: 0x5c96be, roughness: 0.2, metalness: 0.35 });
@@ -1184,7 +1244,7 @@ export class CampusBuilder {
 
         // 4 面窗列（按真实面宽独立排布、跳过一层门斗帽区 4.6m 与图书馆中庭幕墙区）
         const caps = this._doorCapsByBid.get(b.id) || [];
-        const flCount = Math.max(1, Math.min(12, Math.round(b.h / fh)));
+        const flCount = !isOutsideBg && b.floors>0 ? b.floors : Math.max(1, Math.min(12, Math.round(b.h / fh)));
         const floorStep = b.h / flCount;
         const winH = Math.min(1.95, Math.max(1.2, floorStep * 0.54));
         const faces = [
@@ -1199,6 +1259,7 @@ export class CampusBuilder {
           if (usableHalf < 1.2) continue;
           const bays = Math.max(1, Math.floor((usableHalf * 2) / bayPitch));
           const pitch = (usableHalf * 2) / bays;
+          if (b.id === 'bld_track_stand' && f.sign<0 && f.axis==='z') continue;
           for (let fl = 0; fl < flCount; fl++) {
             const wy = baseY + fl * floorStep + Math.min(0.95, floorStep * 0.28) + winH * 0.5;
             if (wy + winH * 0.5 > baseY + b.h - 0.45) continue;
@@ -1216,16 +1277,23 @@ export class CampusBuilder {
               if (nearCap) continue;
               // 图书馆正立面中庭玻璃幕墙区不排普通方窗
               if (b.id === 'bld_lib' && f.axis === 'z' && f.sign === 1 && Math.abs(u) < 11.4 && wy > baseY + 4.5) continue;
+              if(b.id==='bld_t1' && f.axis==='x' && f.sign===1 && Math.abs(u)<4.7)continue;
               // 车站正立面大玻璃幕与门头区由地标统一建，保留两侧窗列但避让正门上中庭
               if (b.id === 'bld_station_main' && f.axis === 'x' && f.sign === -1 && Math.abs(u) < 14 && wy < baseY + 10.5) continue;
               const winW = Math.min(2.35, pitch * 0.64);
               this._addWindowInstance(group, lx, wy, lz, winW + 0.28, winH + 0.32, f.ry);
+              if (!isOutsideBg && b.h>=8 && f.spanHalf>=f.faceHalf && b.cat!=='sports_venue' &&
+                  (b.cat!=='dormitory'||['bld_bmy_nw','bld_cxy_m','bld_fl_court'].includes(b.id))){
+                const sill=this._getMat('sillStone',{color:0xe0d6bf,roughness:.86});
+                const lip=this._getFaceCulledBoxGeo('windowLip',['py','ny','pz','px','nx']);
+                this._addGeoInstance(lip,sill,lx,wy-winH*.5-.15,lz,winW+.39,.115,.41,f.ry,group);
+              }
             }
           }
         }
       }
 
-      // 全部非豁免建筑：按 doorVestibuleCapsV2 生成深嵌实心玻璃门斗（含西校门平移门卫接待室）
+      // 全部非豁免建筑：按 doorVestibuleCapsV2 生成深嵌实心玻璃门斗（校门与卧石另建实体）
       for (const cap of (this._doorCapsByBid.get(b.id) || [])) {
         this._buildSolidDoorVestibule(group, b, st, cap);
       }
@@ -1244,17 +1312,24 @@ export class CampusBuilder {
 
   _flushWindows() {
     if (!this.windowMatrices.length) return;
-    const mat = new THREE.MeshStandardMaterial({ map: this.windowTex, roughness: 0.38, metalness: 0.12 });
+    const mat = new THREE.MeshStandardMaterial({ map:this.windowTex,roughness:.42,metalness:.06,emissiveMap:this.windowTex,emissive:0xffffff,emissiveIntensity:.11 });
     this.windowMat = mat;
     const im = new THREE.InstancedMesh(this.geoPool.quadXY, mat, this.windowMatrices.length);
-    this.windowMatrices.forEach((m, i) => im.setMatrixAt(i, m));
+    const tint = new THREE.Color();
+    this.windowMatrices.forEach((m, i) => {
+      im.setMatrixAt(i, m);
+      const e=m.elements;
+      const n=Math.sin(e[12]*12.91+e[13]*21.7+e[14]*4.53);
+      const v=.92+.19*n;
+      im.setColorAt(i,tint.setRGB(v,n>.89?v*.945:v,n>.89?v*.82:v*1.025));
+    });
     im.instanceMatrix.needsUpdate = true;
     im.receiveShadow = true;
     im.name = 'facadeWindowQuadsInstanced';
     this.group.add(im);
   }
 
-  // 139 个实心深嵌门斗：内退玻璃门 + 金属竖梃横梃 + 门把手 + 实心侧墙/挑檐 + 落地台阶 + 顶底过渡板 + 竖直实心侧护墙
+  // 133 个实心深嵌门斗：内退玻璃门 + 金属竖梃横梃 + 门把手 + 实心侧墙/挑檐 + 落地台阶 + 顶底过渡板 + 竖直实心侧护墙
   _buildSolidDoorVestibule(bg, b, st, cap) {
     const dg = new THREE.Group();
     let lxCenter = cap.lx;
@@ -1473,18 +1548,8 @@ export class CampusBuilder {
         const gs = [cwFp.minG, cwFp.maxG];
         // 该段内台阶顶标高
         const segMidIdx = clamp(Math.floor(((zc - zStart) / Math.max(0.1, runLen)) * nSteps), 0, nSteps - 1);
-        const stepApproxTop = prevTop; // 兜底
-        const treadTopHere = (() => {
-          // 与上面同式计算该级近似顶高
-          const t = (segMidIdx + 1) / nSteps;
-          if (isLibMain) {
-            const lin = lerpNum(padRelY - 0.04, padRelY - 0.16 - 0.02 * nSteps, t);
-            const wMid = localToWorld(0, zc);
-            return Math.max(wMid.y + this.renderGroundY(wMid.x, wMid.z) - padRelY + 0.04, lin);
-          }
-          const wMid = localToWorld(0, zc);
-          return Math.max(this.renderGroundY(wMid.x, wMid.z) + 0.045, padRelY - 0.065 * (segMidIdx + 1));
-        })();
+        // 直接取本门实际生成的踏步标高，localToWorld 只提供 XZ。
+        const treadTopHere = this.stairStepsAudit[this.stairStepsAudit.length-nSteps+segMidIdx].topY;
         const wallTop = Math.max(treadTopHere, Math.min(...gs) + 0.25) + 0.88;
         const wallBot = cwFp.minG - 0.60;
         const wcW = localToWorld(s * sideOff, zc);
@@ -1525,7 +1590,8 @@ export class CampusBuilder {
       const rx = -uz, rz = ux;
       const w = Math.max(2.5, st.w || 5);
       const yaw = Math.atan2(dx, dz);
-      const nSteps = Math.max(4, Math.min(260, Math.round(L / 0.44)));
+      const gateStair=st.id==='st_gate_steps';
+      const nSteps = gateStair?5:Math.max(4, Math.min(260, Math.round(L / 0.44)));
       const segDepth = L / nSteps + 0.06;
       const raw = [];
 
@@ -1535,7 +1601,8 @@ export class CampusBuilder {
         const fpSt = this._footprintMinMaxG(cx, cz, w, segDepth, yaw, 4);
         const gMin = fpSt.minG, gMax = fpSt.maxG, gC = fpSt.gC;
         const linY = st.startTopY + (st.endTopY - st.startTopY) * tm;
-        const topY = Math.max(gC + 0.065, Math.min(gMax, linY + 0.08), gMin + 0.05);
+        const topY = gateStair ? Math.max(gC+.108,linY+.09) :
+          Math.max(gC + 0.065, Math.min(gMax, linY + 0.08), gMin + 0.05);
         // 旋转矩形全包围盒最低地面下深扎 0.42m（硬指标 ≥0.22m）
         const botY = gMin - 0.42;
         raw.push({ cx, cz, topY, botY });
@@ -1585,7 +1652,7 @@ export class CampusBuilder {
           const gA = this.renderGroundY(ax, az), gB = this.renderGroundY(bx, bz), gM = this.renderGroundY(mx, mz);
           const cwFpSt = this._footprintMinMaxG(mx, mz, 0.38, segL, segYaw, 4);
           const wallBot = Math.min(cwFpSt.minG, gA, gB, gM) - 0.60;
-          const wallTop = Math.max(a.topY, bR.topY) + 0.88;
+          const wallTop = Math.max(a.topY, bR.topY) + (gateStair ? .05 : .88);
           const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, segYaw, 0));
           this.stringerMatrices.push(new THREE.Matrix4().compose(new THREE.Vector3(mx, (wallTop + wallBot) * 0.5, mz), q, new THREE.Vector3(0.38, wallTop - wallBot, segL)));
           // 顶部水平压顶板（保持水平不俯仰）
@@ -1593,6 +1660,7 @@ export class CampusBuilder {
           this.cheekWallsAudit.push({ cx: mx, cz: mz, botY: wallBot, topY: wallTop, w: 0.38, depth: segL, rot: segYaw, pitch: 0, roll: 0 });
         }
         // 竖直石柱栏杆点缀立柱（全部竖直！）供 stairHandrailInstances 计数与视觉节奏
+        if(gateStair)continue;
         const postEvery = Math.max(6, Math.round(nSteps / 7));
         for (let i = 0; i < nSteps; i += postEvery) {
           const r = raw[i];
@@ -1703,14 +1771,22 @@ export class CampusBuilder {
           const cx = x0 + (x1 - x0) * tm, cz = z0 + (z1 - z0) * tm;
           const gA = this.terrain.sampleTerrainMeshY(ax, az), gB = this.terrain.sampleTerrainMeshY(bx, bz);
           const gC = this.terrain.sampleTerrainMeshY(cx, cz);
-          const botY = Math.min(gA, gB, gC) - 1.4;
-          const topY = Math.max(y0 + (y1 - y0) * tm, gA, gB, gC) + 0.4;
+          const sideX = 3.5*(z1-z0)/segL, sideZ = -3.5*(x1-x0)/segL;
+          const left = this.terrain.sampleTerrainMeshY(cx+sideX,cz+sideZ);
+          const right = this.terrain.sampleTerrainMeshY(cx-sideX,cz-sideZ);
+          const botY = Math.min(gA,gB,gC,left,right)-.65;
+          // 横断面只用于判定坡势，避免把 3.5 m 外的山头直接拉成墙顶。
+          const reveal = Math.min(.54, .13 + .16 * Math.abs(left-right));
+          const topY = (gA+gB)*.5 + reveal;
+          this.barriers.push([ax,az,bx,bz,.6]);
           const yaw = Math.atan2(bx - ax, bz - az);
-          rwMatrices.push(new THREE.Matrix4().compose(
+          const cut = new THREE.Matrix4().compose(
             new THREE.Vector3(cx, (topY + botY) * 0.5, cz),
             new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)),
-            new THREE.Vector3(0.7, topY - botY, segL / subN + 0.4)
-          ));
+            new THREE.Vector3(0.56, topY - botY, segL / subN + 0.14)
+          );
+          cut.elements[9] = (gB-gA)*(1+.14/(segL/subN));
+          rwMatrices.push(cut);
         }
       }
     }
@@ -1724,8 +1800,8 @@ export class CampusBuilder {
     }
 
     // 围墙顺坡闭环、相邻子段搭接 0.22m 消除豁口；在围墙拆改施工区保留真实拆改缺口
-    const wallMat = this._getMat('perimeterWall', { color: 0xe2d9c7, roughness: 0.88 });
-    const capMat = this._getMat('perimeterCap', { color: 0x9b4a3a, roughness: 0.8 });
+    const wallMat = this._getMat('perimeterWall', { color: 0xc3bcaa, roughness: 0.88 });
+    const capMat = this._getMat('perimeterCap', { color: 0x865244, roughness: 0.8 });
     const cSite = (this.blueprints && this.blueprints.constructionSite) || null;
     const breachX = cSite && cSite.wallBreachCenter ? cSite.wallBreachCenter[0] : null;
     const breachZ = cSite && cSite.wallBreachCenter ? cSite.wallBreachCenter[1] : null;
@@ -1743,27 +1819,22 @@ export class CampusBuilder {
           const ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0;
           const bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
           const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
-          if (breachX !== null && Math.hypot(mx - breachX, mz - breachZ) < breachR) continue;
-          // 凡围墙穿行于任意车行道、五八五医院上方南校门卡口或西/东校门处，自动留出净空通道绝不横墙拦路
-          if (this._isNearRoad(mx, mz, 3.8)) continue;
-          if (Math.hypot(mx - 558.5, mz - 102.0) < 15.5) continue;
-          if (Math.hypot(mx - 986.0, mz - 26.0) < 11.5) continue;
-          if (Math.hypot(mx - (-64.0), mz - (-6.0)) < 28.0) continue;
-          let minGS = Infinity, maxGS = -Infinity;
-          for (const tt of [t0, t0 + (t1 - t0) * 0.25, (t0 + t1) * 0.5, t0 + (t1 - t0) * 0.75, t1]) {
-            const gx = x0 + (x1 - x0) * tt, gz = z0 + (z1 - z0) * tt;
-            const gy = this.terrain.sampleTerrainMeshY(gx, gz);
-            minGS = Math.min(minGS, gy); maxGS = Math.max(maxGS, gy);
-          }
-          const bot = minGS - 1.2;
-          const top = maxGS + 2.35;
-          const yaw = Math.atan2(bx - ax, bz - az);
-          const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0));
-          const subLen = Math.hypot(bx - ax, bz - az) + 0.22;
-          wallM.push(new THREE.Matrix4().compose(new THREE.Vector3((ax + bx) * 0.5, (top + bot) * 0.5, (az + bz) * 0.5), q, new THREE.Vector3(0.32, top - bot, subLen)));
-          capM.push(new THREE.Matrix4().compose(new THREE.Vector3((ax + bx) * 0.5, top + 0.08, (az + bz) * 0.5), q, new THREE.Vector3(0.42, 0.16, subLen)));
+          this.barriers.push([ax,az,bx,bz,.5]);
+          const temporary = breachX !== null && Math.hypot(mx - breachX, mz - breachZ) < breachR;
+          // 一条顺坡压顶，两端共享同一地表采样。矩阵第 3 列的 Y 值是沿墙长的高差。
+          const ya=this.terrain.sampleTerrainMeshY(ax,az), yb=this.terrain.sampleTerrainMeshY(bx,bz);
+          const span=Math.hypot(bx-ax,bz-az), subLen=span+.22;
+          const height=temporary?1.25:2.35, top=(ya+yb)*.5+height;
+          const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.atan2(bx-ax,bz-az),0));
+          const panel=(w,h,at)=>{
+            const m=new THREE.Matrix4().compose(new THREE.Vector3(mx,at,mz),q,new THREE.Vector3(w,h,subLen));
+            m.elements[9]=(yb-ya)*subLen/span;
+            return m;
+          };
+          (temporary?capM:wallM).push(panel(.32,height+1.2,top-(height+1.2)*.5));
+          capM.push(panel(.42,.16,top+.08));
           if (k === 0 && i % 2 === 0) {
-            pillarM.push(new THREE.Matrix4().compose(new THREE.Vector3(ax, (top + bot) * 0.5 + 0.1, az), q, new THREE.Vector3(0.5, top - bot + 0.2, 0.5)));
+            pillarM.push(new THREE.Matrix4().compose(new THREE.Vector3(ax, ya+(height-1.0)*.5, az), q, new THREE.Vector3(.5, height+1.4, .5)));
           }
         }
       }
@@ -1785,8 +1856,18 @@ export class CampusBuilder {
   _buildTreesAndLamps() {
     const clearZones = (this.kp.doorClearanceZones4m || []).map(z => ({ x: z.x, z: z.z, r: (z.radiusM || 4) + 0.8 }));
     const isClearOfObstacles = (x, z, selfBuffer) => {
+      if (this.terrain.pointInOBB(x,z,665,-334,67,42,.568)) return false;
+      if (this.terrain.pointInOBB(x,z,569,-240,108,57,.537)) return false;
+      if (x>786 && x<816 && z>-244 && z<-203) return false;
+      if (x>183 && x<247 && z>-152 && z<-105) return false;
+      if (this.terrain.houseObbs.some(b=>b.zone==='campus' && Math.abs(x-b.x)<b.w+b.d &&
+        this.terrain.pointInOBB(x,z,b.x,b.z,b.w+7,b.d+7,b.rot))) return false;
       if (this.terrain.isWater(x, z)) return false;
       if (this.terrain.pointInBuildingOBB(x, z, false)) return false;
+      if (this.terrain.pointInOBB(x,z,4,-16,60,57,-.55)) return false;
+      if (this.terrain.pointInOBB(x,z,558,131,30,68,-.08)) return false;
+      if (this.terrain.pointInOBB(x,z,993,31,52,63,1.155)) return false;
+      if (x>665 && x<851 && z>-121 && z<-49) return false;
       // 保护图书馆正面大台阶柱廊广场、青年影院正门广场、围墙拆改施工区、五八五医院与医院上方南校门闸口、南坡斜街商铺不被行道树遮挡
       if (Math.abs(x - 703.5) < 15.0 && z > -68.0 && z < -51.0) return false;
       if (Math.hypot(x - 558.5, z - 102.0) < 17.5) return false;
@@ -1898,7 +1979,7 @@ export class CampusBuilder {
         const x = fz.x0 + rand() * (fz.x1 - fz.x0);
         const z = fz.z0 + rand() * (fz.z1 - fz.z0);
         // 保护西校门卧石与前广场视野开阔
-        if (Math.hypot(x - (-85), z - 0) < 38) continue;
+        if (Math.hypot(x-4,z+16)<30) continue;
         if (campusPolyT.length >= 3 && z > -250 && !this.terrain.pointInPoly(x, z, campusPolyT) && rand() < 0.72) continue;
         if (!isClearOfObstacles(x, z, 3.0)) continue;
         if (hasNearTree(x, z, fz.minD)) continue;
@@ -1935,6 +2016,16 @@ export class CampusBuilder {
       });
     }
 
+    // 两侧开阔地补小乔木，逐点退让道路、点位、入口、墙体和建筑。
+    const verge=[[673,-57],[681,-56],[727,-57],[734,-57],[746,-56],[778,-55],
+      [795,-191],[795,-200],[795,-248],[795,-258],[570,143],[571,155],[571,167],[568,118],
+      [531,142],[531,152],[802,23],[803,32],[803,41],[804,50]];
+    for(const [x,z] of verge){
+      if(this.terrain.isWater(x,z)||this.terrain.pointInBuildingOBB(x,z,false)
+        ||this._isNearRoad(x,z,1.65)||this.blocksWalk(x,z)||hasNearTree(x,z,5.8)
+        ||clearZones.some(c=>Math.hypot(c.x-x,c.z-z)<c.r+1.25))continue;
+      pushTree({x,z,scale:1.05+.13*Math.sin(x+z),hMult:1.17,kind:'broad',cherry:0});
+    }
     // 树干下埋地面下 0.70m（按精确渲染地面与道路高），同步写回 tp.y 彻底杜绝树冠 NaN
     this.treePositions = treePts.map(tp => {
       const gy = this.renderGroundY(tp.x, tp.z);
@@ -1964,9 +2055,23 @@ export class CampusBuilder {
     const spirePts = treePts.filter(t => t.kind === 'spire');
     const crownGeo = this._makeSoftCrownGeometry();
     const spireGeo = this._makeSpireCrownGeometry();
+    // 冠层上部受光，底层更深。不同叶簇共用同一份顶点颜色。
+    for(const geo of [crownGeo,spireGeo]){
+      const pos=geo.attributes.position, shades=[];
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+        const h=geo===crownGeo?y*.5+.5:y;
+        const patch=Math.sin(13*x+7*y-9*z);
+        const v=.52+.62*h+.11*patch;
+        shades.push(v*(.88+h*.23),v,v*(1.08-.22*h));
+        const scale=1+.087*patch;
+        pos.setXYZ(i,x*scale,y,z*scale);
+      }
+      geo.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));
+    }
     const palette = {
       spring: ['#6db859', '#4fa347', '#89ca65', '#f6afc7', '#f7c8d8', '#3c8e42'],
-      summer: ['#2d7c36', '#3d9442', '#52ab4d', '#6ac058', '#e56f9d', '#246830'], // 盛夏浓荫＋亮粉紫薇花树点缀！
+      summer: ['#4a7552','#638a4d','#6f984f','#86a358','#bb7882','#3e7256'], // 盛夏浓荫＋亮粉紫薇花树点缀！
       autumn: ['#d98c2b', '#c65028', '#e7ad3a', '#4b8c42', '#d76f2a', '#b53f24'],
       winter: ['#6e675c', '#7c7468', '#635c52', '#3f6443', '#756d61', '#36583b'], // 冬日常青香樟穿插落叶枯枝
     };
@@ -1974,7 +2079,7 @@ export class CampusBuilder {
     for (const season of seasonKeys) {
       const grp = new THREE.Group();
       grp.name = 'canopySet_' + season;
-      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84, flatShading: false });
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, vertexColors:true });
       const col = new THREE.Color();
       const arr = palette[season];
 
@@ -1982,17 +2087,17 @@ export class CampusBuilder {
         const imB = new THREE.InstancedMesh(crownGeo, mat, broadPts.length);
         broadPts.forEach((tp, i) => {
           const hm = tp.hMult || 1.0;
-          const rad = 2.95 * tp.scale;
+          const rad = (2.52+.25*Math.sin(i*3.2))*tp.scale;
           const yLift = (season === 'winter' ? 3.55 : 4.15) * hm;
           const gy = Number.isFinite(tp.y) ? tp.y : this.renderGroundY(tp.x, tp.z);
           p3.set(tp.x, gy + yLift * tp.scale, tp.z);
-          s3.set(rad, rad * (0.86 + (i % 3) * 0.08), rad);
+          s3.set(rad, rad*(.83+(i%5)*.08),rad*(.82+(i%7)*.046));
           q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (i * 1.618) % (Math.PI * 2));
           m4.compose(p3, q, s3);
           imB.setMatrixAt(i, m4);
           let pickIdx = i % 4;
           if (season === 'spring' && tp.cherry === 1) pickIdx = (i % 2) + 3;
-          else if (season === 'summer' && tp.cherry === 2) pickIdx = 4; // 盛夏紫薇/繁花树
+          else if (season === 'summer' && tp.cherry === 2 && i%9===0) pickIdx = 4; // 盛夏紫薇/繁花树
           else if (season === 'winter' && i % 5 === 0) pickIdx = 3; // 常青香樟
           col.set(arr[pickIdx % arr.length]);
           imB.setColorAt(i, col);
@@ -2010,8 +2115,8 @@ export class CampusBuilder {
         const imS = new THREE.InstancedMesh(spireGeo, mat, spirePts.length);
         spirePts.forEach((tp, i) => {
           const hm = tp.hMult || 1.0;
-          const rad = 2.45 * tp.scale;
-          const crownH = 6.2 * tp.scale * hm;
+          const rad = 2.16 * tp.scale;
+          const crownH = (5.2+.77*Math.sin(i*3.2)) * tp.scale * hm;
           const gy = Number.isFinite(tp.y) ? tp.y : this.renderGroundY(tp.x, tp.z);
           p3.set(tp.x, gy + 3.2 * tp.scale * hm, tp.z);
           s3.set(rad, crownH, rad);
@@ -2045,8 +2150,9 @@ export class CampusBuilder {
       for (const s of (this.landingSlabsAudit || [])) {
         if (Math.abs(lx - s.cx) < (s.w || 4) * 0.5 + 2.2 && Math.abs(lz - s.cz) < (s.depth || 2) * 0.5 + 2.2) return true;
       }
-      // 图书馆正面大台阶专属净空保护（防任何路灯落在大台阶前缘）
+      // 图书馆正面大台阶与五八五医院/南校门卡口专属净空保护（防任何路灯落在大台阶或医院招牌正前方）
       if (Math.abs(lx - 703.5) < 7.5 && lz > -65.5 && lz < -53.0) return true;
+      if (Math.hypot(lx - 549.0, lz - 128.0) < 9.5 || Math.hypot(lx - 558.5, lz - 102.0) < 10.5) return true;
       if (cSiteRef && cSiteRef.yardCenter && Math.hypot(lx - cSiteRef.yardCenter[0], lz - cSiteRef.yardCenter[1]) < 12) return true;
       return false;
     };
@@ -2065,7 +2171,7 @@ export class CampusBuilder {
         const bx = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * t, bz = pts[j][2] + (pts[j + 1][2] - pts[j][2]) * t;
         const nx = -(pts[j + 1][2] - pts[j][2]) / sl, nz = (pts[j + 1][0] - pts[j][0]) / sl;
         const side = (idxK % 2 === 0) ? 1 : -1;
-        const off = r.w * 0.5 + 1.15;
+        const off = r.id === 'road_campus_lishi' ? (r.w * 0.5 + 2.55) : (r.w * 0.5 + 1.15);
         const lx = bx + nx * side * off, lz = bz + nz * side * off;
         if (this.terrain.isWater(lx, lz)) continue;
         if (this.terrain.pointInBuildingOBB(lx, lz, true)) continue;
@@ -2157,10 +2263,12 @@ export class CampusBuilder {
   }
 
   _makeSpireCrownGeometry() {
-    // 双层高耸水杉/松柏树冠（仅 24 三角面/棵，拉出山地森林天际线高度层次）
+    // 水杉树冠分层收分，底层收口
     const parts = [
-      { y: 0.28, rBot: 1.0, rTop: 0.22, h: 0.58 },
-      { y: 0.72, rBot: 0.72, rTop: 0.03, h: 0.56 },
+      { y: .096, rBot:.12,rTop:.84,h:.22 },
+      { y: .343, rBot:.84,rTop:.69,h:.28 },
+      { y: .595, rBot:.69,rTop:.45,h:.225 },
+      { y: .848, rBot:.45,rTop:.016,h:.283 },
     ];
     const posArr = [], normArr = [];
     for (const pt of parts) {
@@ -2397,7 +2505,7 @@ export class CampusBuilder {
       const tmp = new THREE.Color();
       for (let i = 0; i < this.mainStandSeatIM.count; i++) {
         if (is2014) tmp.copy(col2014);
-        else tmp.set(colors[i % colors.length]);
+        else tmp.set(colors[this.mainStandSeatIM.userData.zones[i] % colors.length]);
         this.mainStandSeatIM.setColorAt(i, tmp);
       }
       if (this.mainStandSeatIM.instanceColor) this.mainStandSeatIM.instanceColor.needsUpdate = true;

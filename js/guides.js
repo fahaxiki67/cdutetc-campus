@@ -1,6 +1,6 @@
 // 10 位校园楼前向导 + RPG 寻访彩蛋任务系统（转身挥手、头顶状态标、60s 防骚扰冷却、3D 金线指引与全校通限定印章）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=7';
+import { cleanText } from './text_utils.js?v=8';
 
 const STORAGE_KEY = 'cdutetc_visited_guides_v4';
 const COOLDOWN_MS = 60000;
@@ -13,25 +13,28 @@ export const EXTRA_GUIDE_SPOTS = [
     id: 'npc_west_gate',
     name: '西校门迎宾学长',
     text: '“欢迎回到肖坝路 222 号！从西校门走进来，切到 2014 年还能重温当年校门横幅与青葱岁月。”',
-    linkedBuildingId: 'bld_gate_west',
-    x: -47.2,
-    z: -13.4,
+    pinnedClean: true,
+    linkedBuildingId: 'bld_gate_west_main',
+    x: 11,
+    z: -42,
     facingRad: 0.35,
   },
   {
     id: 'npc_t1',
     name: '第一教学楼辅导员',
     text: '“爬完好汉坡气喘吁吁赶早八的日子还记得吗？阶梯教室黑板前的粉笔字还没擦，进去坐一会儿吧。”',
+    pinnedClean: true,
     linkedBuildingId: 'bld_t1',
-    x: 784.5,
-    z: -224.8,
+    x: 794,
+    z: -211,
     facingRad: -0.55,
   },
   {
     id: 'npc_cinema',
     name: '青年影院放映员',
     text: '“迎新晚会和周末电影都在图书馆东侧这栋礼堂里！推门进去看看熟悉的绛红座椅吧。”',
-    linkedBuildingId: 'bld_lib',
+    pinnedClean: true,
+    linkedBuildingId: 'bld_cinema',
     x: 774.2,
     z: -67.5,
     facingRad: 0.15,

@@ -1,6 +1,6 @@
 // UI 与交互系统：313 张融合影集懒渲染、11 组今昔对照（overflow:hidden + style.width + ResizeObserver）、四轨弹幕、双曲真实音乐（含 WebAudio 兜底）、小地图、红章/校史长廊/路线
 import * as THREE from 'three';
-import { cleanText, cleanIntKey } from './text_utils.js?v=7';
+import { cleanText, cleanIntKey } from './text_utils.js?v=8';
 
 const SENSITIVE_WORDS = ['傻逼', '傻叉', '白痴', '弱智', '废物', '垃圾人', '滚蛋', '骗子', '赌博', '博彩', '代考', '代写论文', '色情', '裸体', '辱骂', '艹', '草泥马', 'tmd', 'sb', 'cnm'];
 
@@ -57,8 +57,8 @@ export class UISystem {
     this.music = {
       playing: false, muted: false, trackIdx: 0, useFallback: false,
       tracks: [
-        { name: '《起风了》', src: this.audioBase + '04_qifengle.mp3?v=7', bpm: 78, notes: [523.25, 587.33, 659.25, 783.99, 880, 783.99, 659.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 587.33, 392.0, 523.25] },
-        { name: '《把回忆拼好给你》', src: this.audioBase + '05_huiyi.mp3?v=7', bpm: 84, notes: [587.33, 659.25, 587.33, 523.25, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 523.25, 440.0, 293.66] },
+        { name: '《起风了》', src: this.audioBase + '04_qifengle.mp3?v=8', bpm: 78, notes: [523.25, 587.33, 659.25, 783.99, 880, 783.99, 659.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 587.33, 392.0, 523.25] },
+        { name: '《把回忆拼好给你》', src: this.audioBase + '05_huiyi.mp3?v=8', bpm: 84, notes: [587.33, 659.25, 587.33, 523.25, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 523.25, 440.0, 293.66] },
       ],
       audio: null, ctx: null, masterGain: null, noteTimer: null, notePos: 0,
       weixinBridgeListenerRegistered: true,
@@ -92,8 +92,8 @@ export class UISystem {
         t: title,
         bid: Object.prototype.hasOwnProperty.call(rebid, p.id) ? rebid[p.id] : p.bid,
         source: 'orig',
-        thumbUrl: this.thumbBase + encodeURIComponent(p.fn) + '?v=7',
-        fullUrl: this.photoBase + encodeURIComponent(p.fn) + '?v=7',
+        thumbUrl: this.thumbBase + encodeURIComponent(p.fn) + '?v=8',
+        fullUrl: this.photoBase + encodeURIComponent(p.fn) + '?v=8',
         isOldEra: p.era === '2000_2009',
         isSouthSlope: p.cat === 'south' || title.includes('南坡'),
       };
@@ -101,9 +101,10 @@ export class UISystem {
     const gmVisible = ((this.goldmineData && this.goldmineData.photos) || []).map(p => ({
       ...p,
       t: cleanText(p.t || '校园记忆'),
+      bid: ['GM065','GM066','GM067','GM068'].includes(p.id) ? 'bld_cinema' : p.bid,
       source: 'goldmine',
-      thumbUrl: this.goldmineThumbBase + encodeURIComponent(p.fn) + '?v=7',
-      fullUrl: this.goldminePhotoBase + encodeURIComponent(p.fn) + '?v=7',
+      thumbUrl: this.goldmineThumbBase + encodeURIComponent(p.fn) + '?v=8',
+      fullUrl: this.goldminePhotoBase + encodeURIComponent(p.fn) + '?v=8',
       isOldEra: !!p.isOldEra || p.era === '2000_2009',
       isSouthSlope: !!p.isSouthSlope || (p.t || '').includes('南坡'),
     }));
@@ -132,8 +133,8 @@ export class UISystem {
         note: cleanText(o.note || ''),
         oldLabel, newLabel: cleanText(newLabelRaw),
         oldYear: String(cp.old.year || ''), newYear: String(cp.new.year || ''),
-        oldUrl: oldP ? (this.photoBase + encodeURIComponent(oldP.fn) + '?v=7') : '',
-        newUrl: newP ? (this.photoBase + encodeURIComponent(newP.fn) + '?v=7') : '',
+        oldUrl: oldP ? (this.photoBase + encodeURIComponent(oldP.fn) + '?v=8') : '',
+        newUrl: newP ? (this.photoBase + encodeURIComponent(newP.fn) + '?v=8') : '',
       });
     }
     const shortMap = { cx_01: '西校门今昔', cx_02: '教学楼外廊', cx_03: '食堂空间', cx_04: '博物馆展厅' };
@@ -141,7 +142,7 @@ export class UISystem {
       const resUrl = (u) => {
         if (!u) return '';
         const abs = new URL(u, location.href).href;
-        return abs + (abs.includes('?') ? '&' : '?') + 'v=7';
+        return abs + (abs.includes('?') ? '&' : '?') + 'v=8';
       };
       items.push({
         id: ex.id,
@@ -161,7 +162,7 @@ export class UISystem {
 
   _initMusic() {
     const audio = new Audio();
-    audio.preload = 'metadata';
+    audio.preload = 'none';
     audio.volume = 0.56;
     audio.src = this.music.tracks[0].src;
     audio.addEventListener('ended', () => {
@@ -510,7 +511,7 @@ export class UISystem {
     document.getElementById('mmToggleBase').addEventListener('click', () => {
       this.mmMode = this.mmMode === 'terrain' ? 'sat' : 'terrain';
       const src = this.mmMode === 'terrain' ? 'minimap_terrain.webp' : 'minimap_sat.webp';
-      document.getElementById('mmBgImg').src = this.assetBase + 'minimap/' + src + '?v=7';
+      document.getElementById('mmBgImg').src = this.assetBase + 'minimap/' + src + '?v=8';
       document.getElementById('mmToggleBase').textContent = this.mmMode === 'terrain' ? '切卫星' : '切纸墨';
     });
     document.getElementById('mmCollapseBtn').addEventListener('click', () => {
@@ -564,7 +565,8 @@ export class UISystem {
     box.classList.remove('hidden');
   }
 
-  drawMinimap(camPos, walkPos, mode) {
+  drawMinimap(camera, walkPos, mode, target) {
+    const camPos = camera.position;
     const c = this.mmCtx, m = this.mmMeta;
     if (!c || !m) return;
     c.clearRect(0, 0, m.widthPx, m.heightPx);
@@ -590,14 +592,15 @@ export class UISystem {
       c.beginPath(); c.arc(px, py, 7, 0, Math.PI * 2); c.fill();
       c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
     }
-    // 当前位置
-    const pos = (mode === 'walk' && walkPos) ? walkPos : camPos;
-    if (pos) {
-      const [px, py] = toPx(pos.x, pos.z);
-      c.fillStyle = '#1f9d63';
-      c.strokeStyle = '#ffffff'; c.lineWidth = 4;
-      c.beginPath(); c.arc(px, py, 13, 0, Math.PI * 2); c.fill(); c.stroke();
-    }
+    const outside = camPos.x<m.minX || camPos.x>m.maxX || camPos.z<m.minZ || camPos.z>m.maxZ;
+    const pos = mode==='walk' ? walkPos : (outside ? target : camPos);
+    const [x,y] = toPx(pos.x,pos.z);
+    const e = camera.matrixWorld.elements;
+    c.save();
+    c.fillStyle='#733528'; c.font='bold 42px sans-serif'; c.fillText('↑ 北',m.widthPx-114,55);
+    c.translate(x,y); c.rotate(Math.atan2(-e[8],e[10]));
+    c.beginPath(); c.moveTo(0,-34); c.lineTo(19,21); c.lineTo(0,13); c.lineTo(-19,21); c.closePath();
+    c.fillStyle='#ab3024'; c.strokeStyle='#fff'; c.lineWidth=5; c.fill(); c.stroke(); c.restore();
   }
 
   // ================= 宽屏主视图切换 + 侧边轻抽屉 =================
@@ -853,7 +856,7 @@ export class UISystem {
       const wrap = document.createElement('div');
       wrap.className = 'gal-thumb-wrap';
       const img = document.createElement('img');
-      img.src = p.thumbUrl || (this.thumbBase + encodeURIComponent(p.fn) + '?v=7');
+      img.src = p.thumbUrl || (this.thumbBase + encodeURIComponent(p.fn) + '?v=8');
       img.loading = 'lazy';
       img.alt = cleanText(p.t || '校园照片');
       wrap.appendChild(img);
@@ -902,8 +905,8 @@ export class UISystem {
     if (lb.parentElement !== document.body) document.body.appendChild(lb);
     lb.style.position = 'fixed';
     lb.style.zIndex = '5400';
-    document.getElementById('lightboxImg').src = p.fullUrl || (this.photoBase + encodeURIComponent(p.fn) + '?v=7');
-    const b = p.bid ? this.bundle.buildings.find(x => x.id === p.bid) : null;
+    document.getElementById('lightboxImg').src = p.fullUrl || (this.photoBase + encodeURIComponent(p.fn) + '?v=8');
+    const b = p.bid ? this.terrain.allObbs.find(x => x.id === p.bid) : null;
     const catZh = ({ old_era: '老时光珍藏', nature: '山水园林', sport: '运动青春', teach: '教学科研', south: '南坡记忆', museum: '核工业记忆', life: '校园生活', dorm: '宿舍岁月', lib: '图书馆', gate: '校门印记', surroundings: '校园周边' })[p.cat] || '';
     const lyRaw = String(p.y || '').trim();
     const lyText = /^\d{4}$/.test(lyRaw) ? (lyRaw + ' 年 · ') : ((lyRaw && lyRaw !== 'undated') ? (cleanText(lyRaw) + ' · ') : '年代未标注 · ');

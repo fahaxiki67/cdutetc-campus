@@ -1,7 +1,7 @@
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=7';
-import { EXEMPT_CATS } from './terrain.js?v=7';
+import { cleanText } from './text_utils.js?v=8';
+import { EXEMPT_CATS } from './terrain.js?v=8';
 
 class SignAtlas {
   constructor() {
@@ -181,9 +181,11 @@ export class LandmarkManager {
 
     // 依次构建
     this._buildWestGate();
+    this._buildEastGateAndHall();
     this._buildLibrary();
     this._buildMuseum();
     this._buildTeachingSigns();
+    this._buildFacadeDetails();
     this._buildCinema();
     this._buildSportsStands();
     this._buildLake();
@@ -236,13 +238,19 @@ export class LandmarkManager {
   _initSignAtlas() {
     this.atlas = new SignAtlas();
     const bp = this.bp;
+    for (const [id,text] of Object.entries({canteen2:'第二、四食堂',canteen_chenxi:'第一食堂',fl_e_h3:'第五食堂',bmy_nw:'半亩园',fl_court:'芳林园',cxy_m:'晨曦园'})) {
+      this.atlas.add(id,{text,bg:'#794331',fg:'#FFF0CA',border:'#DEB880',pw:228,ph:62},4,1);
+    }
+    this.atlas.add('eastGate', {text:'东校门',bg:'#81392D',fg:'#FFEDC1'}, 3, .9);
+    this.atlas.add('conference', {text:'会议中心',bg:'#833F32',fg:'#FFEECD'},4,.9);
     this.atlas.add('schoolName', { text: '成都理工大学工程技术学院', sub: '乐山肖坝路 222 号', bg: '#3E332B', fg: '#F5D272', subFg: '#E8C46A', border: '#C9A54E', serif: true }, 8.4, 1.6);
-    this.atlas.add('stoneSchool', { text: '成都理工大学工程技术学院', sub: '乐山肖坝路 222 号', bg: '#6C4A3D', fg: '#F5CF6B', subFg: '#E8CFA0', border: '#8A6252', serif: true, shadow: true }, 6.6, 1.22);
+    this.atlas.add('stoneSchool', { text: '成都理工大学工程技术学院', pw:640, ph:80, bg: '#6C4A3D', fg: '#F5CF6B', subFg: '#E8CFA0', border: '#8A6252', serif: true, shadow: true }, 6.6, 1.22);
     this.atlas.add('banner2026', { text: bp.westGate.bannerText2026 || '青春启航 · 欢迎校友回家', bg: '#B9271D', fg: '#FCE07A', border: '#F2CA5A', serif: true }, 8.2, 1.15);
     this.atlas.add('banner2014', { text: bp.westGate.bannerText2014 || '岁月如歌 · 母校记忆', bg: '#EFE2C4', fg: '#B12A20', border: '#C64B36', serif: true }, 8.2, 1.15);
     this.atlas.add('libName', { text: '图书馆', sub: 'LIBRARY', bg: '#F4EDE2', fg: '#9A4E2D', subFg: '#7D5B45', border: '#D6B69A' }, 4.4, 1.2);
-    this.atlas.add('libStone', { text: '圖書館', bg: '#DDD6C6', fg: '#8C5B1C', serif: true, padX: 40 }, 2.4, 1.0);
+    this.atlas.add('libStone', { text: '館 書 圖', bg: 'transparent', fg: '#DF3526', serif: true, padX: 8 }, 2.4, 1.0);
     this.atlas.add('musName', { text: bp.museum.nameZh, sub: bp.museum.nameEn, bg: '#E9E2D4', fg: '#2C343B', subFg: '#4D5863', border: '#C9BEA9' }, 7.6, 1.25);
+    this.atlas.add('museumTower',{lines:Array.from('中国核聚变博物馆'),pw:160,ph:504,bg:'#843831',fg:'#F1CA71'},1,4);
     this.atlas.add('steleFace', { lines: ['全国重点', '文物保护', '单位'], sub: '中国核聚变博物馆旧址', bg: '#383A3D', fg: '#E8C566', subFg: '#D8BD7A' }, 1.05, 1.55);
     this.atlas.add('steleSub', { text: '首座受控核聚变实验装置旧址', bg: '#383A3D', fg: '#E8C566' }, 3.4, 0.5);
 
@@ -295,17 +303,17 @@ export class LandmarkManager {
     this.atlasTex = new THREE.CanvasTexture(this.atlas.canvas);
     this.atlasTex.colorSpace = THREE.SRGBColorSpace;
     this.atlasTex.anisotropy = 4;
-    this.atlasMat = new THREE.MeshBasicMaterial({ map: this.atlasTex, side: THREE.DoubleSide });
+    this.atlasMat = new THREE.MeshBasicMaterial({ map: this.atlasTex, side: THREE.DoubleSide, alphaTest: .39 });
     this.signBatch = { pos: [], uv: [], idx: [], count: 0 };
   }
 
   // ---------- 基础批处理工具 ----------
   _pushGeo(mat, geo, matrix, trackRail = false) {
-    const key = mat.uuid + '_' + (geo === this.unitBox ? 'b' : geo === this.unitCyl ? 'c' : geo === this.unitHex ? 'h' : geo === this.unitCone6 ? 'k' : 's');
+    const key = mat.uuid + '_' + geo.uuid;
     let b = this.buckets.get(key);
     if (!b) { b = { mat, geo, mats: [], trackRail: trackRail && geo === this.unitBox }; this.buckets.set(key, b); }
     b.mats.push(matrix);
-    if (b.trackRail) this.landmarkRailQuats.push(matrix);
+    if (trackRail && geo === this.unitBox) this.landmarkRailQuats.push(matrix);
   }
 
   // 局部欧拉（rx 俯仰, ry 偏航, rz 滚转）+ 建筑朝向 yawB 的全局四元数变换
@@ -402,12 +410,25 @@ export class LandmarkManager {
   }
 
   _flushAllBatches() {
-    for (const b of this.buckets.values()) {
+    // 不透明哑光构件按几何体共用白色材质，原色逐实例传入。保留玻璃、贴图及金属反射。
+    const shared = new Map();
+    for (const [key,b] of this.buckets) {
+      const m=b.mat;
+      if (['lotusPadGreen','lakeReedGreen','lmFlowerPink'].some(k=>this.mats.get(k)===m)) continue;
+      if (!m.isMeshStandardMaterial || m.map || m.vertexColors || m.transparent || m.metalness>.12 ||
+          m.roughness<.55 || m.emissive.getHex() || m.side!==THREE.FrontSide) continue;
+      if (!shared.has(b.geo)) shared.set(b.geo,{geo:b.geo,mat:this._mat('matteStone',{color:0xffffff,roughness:.81}),mats:[],colors:[]});
+      const dest=shared.get(b.geo);
+      for (const matrix of b.mats) {dest.mats.push(matrix);dest.colors.push(m.color);}
+      this.buckets.delete(key);
+    }
+    for (const b of [...this.buckets.values(), ...shared.values()]) {
       if (!b.mats.length) continue;
       const im = new THREE.InstancedMesh(b.geo, b.mat, b.mats.length);
       b.mats.forEach((m, i) => im.setMatrixAt(i, m));
+      if (b.colors) b.colors.forEach((c,i)=>im.setColorAt(i,c));
       im.instanceMatrix.needsUpdate = true;
-      im.castShadow = false;
+      im.castShadow = b.geo===this.unitBox || b.geo===this.unitCyl || b.geo===this.rockGeo || b.mat===this.mats.get('inscribedRock');
       im.receiveShadow = true;
       this.group.add(im);
     }
@@ -442,7 +463,7 @@ export class LandmarkManager {
       const g = new THREE.Group();
       const r = this.atlas.cells.get(key);
       const w = 8.4, h = w * (r.h / r.w);
-      const standG = this.campus.renderGroundY(-72.0, -21.5);
+      const standG = this.campus.renderGroundY(-15, -38);
       const boardY = standG + 2.45;
       for (const [side, offZ, ry] of [[1, 0.08, 0], [-1, -0.08, Math.PI]]) {
         const geo = new THREE.PlaneGeometry(w, h);
@@ -463,7 +484,7 @@ export class LandmarkManager {
         post.position.set(sx, standG + 1.0, 0);
         g.add(post);
       }
-      g.position.set(-72.0, 0, -21.5);
+      g.position.set(-15, 0, -38);
       g.rotation.y = 0.28;
       return g;
     };
@@ -498,6 +519,43 @@ export class LandmarkManager {
   }
 
   // ---------------- 1. 西校门（严格按实拍原图重塑：左右红砂岩折翼双门阙 + 敞开天空 + 蓝玻璃门卫亭 + 红褐校名卧石 + 放射石材广场） ----------------
+  _buildEastGateAndHall() {
+    const e = this.bundle.buildings.find(b => b.id === 'bld_gate_east_main');
+    for (const side of [-1, 1]) {
+      const [x,,z] = this._bLocalToWorld(e,side*6.55,0,0);
+      const y = this._sampleSurface(x,z);
+      this._pushBox(this.mBrick,x,y+1.7,z,1.25,5.4,1.4,0,e.rot);
+      this._pushBox(this.mStoneWarm,x,y+4.51,z,1.55,.26,1.7,0,e.rot);
+      this._pushBox(this.mGraniteDark,x,y+.14,z,1.49,1.14,1.67,0,e.rot);
+      for(let j=0;j<5;j++)this._pushBox(this.mStoneWarm,x,y+.87+j*.71,z,1.268,.045,1.422,0,e.rot);
+      this.campus.barriers.push([x,z,x,z,1]);
+    }
+    this._pushBox(this.mSteelBrown,e.x,e.baseRelY+5.15,e.z,14.1,1.1,1.2,0,e.rot);
+    this._pushBox(this.mStoneLight,e.x,e.baseRelY+5.77,e.z,14.55,.17,1.55,0,e.rot);
+    this._pushBox(this.mGraniteDark,e.x,e.baseRelY+4.56,e.z,14.22,.12,1.29,0,e.rot);
+    for (const side of [-1,1]) this._pushSignOnGroupFace('eastGate',4,.87,e.x,e.baseRelY+5.15,e.z,e.rot,0,0,.64,side);
+    const court=this.bundle.lakeCourt;
+    const paint=(x,y,z,w,h,d,mat=this.mStoneWhite)=>{
+      const [wx,,wz]=this._bLocalToWorld(court,x,0,z);
+      this._pushBox(mat,wx,court.baseRelY+y,wz,w,h,d,0,court.rot);
+    };
+    paint(0,-1.05,0,17,2.26,29,this._mat('courtGreen',{color:0x628d7c,roughness:.94}));
+    paint(0,.09,0,15,.02,.1);
+    for(const side of [-1,1]){
+      paint(7.5*side,.09,0,.1,.02,28);
+      paint(0,.09,14*side,15,.02,.1);
+      paint(0,.09,11.1*side,4.9,.02,5.65,this.mBrick);
+      paint(0,1.6,14.2*side,.18,3.2,.18,this.mSteelBrown);
+      paint(0,3.18,13.5*side,.16,.15,1.5,this.mSteelBrown);
+      paint(0,3.4,12.8*side,1.8,1.1,.1);
+      paint(0,3.06,12.49*side,.48,.06,.5,this.mRedPaint);
+    }
+    const h = this.bundle.landmarkFootprints.find(b => b.id === 'bld_conference');
+    this._pushBox(this.mStoneWarm,h.x,h.baseRelY+4,h.z,h.w,12,h.d,0,h.rot);
+    this._pushBox(this.mSteelBrown,h.x,h.baseRelY+10,h.z,h.w+1,.6,h.d+1,0,h.rot);
+    this._pushSignOnGroupFace('conference',6,1.4,h.x,h.baseRelY+6,h.z,h.rot,0,0,h.d/2+.15,1);
+  }
+
   _buildWestGate() {
     const wg = this.bp.westGate;
     const padY = wg.padY || 2.1;
@@ -506,6 +564,16 @@ export class LandmarkManager {
     const mSandRelief = this._mat('wgRedSandRelief', { color: 0xd88d76, roughness: 0.74 });
     const mGateGlass = this._mat('wgBlueGlass', { color: 0x3b86b8, roughness: 0.16, metalness: 0.42 });
 
+    // 西门石材按场地实拍分缝，斜面使用实体两端截面，保留侧墙与檐底。
+    const wedge=(mat,ox,oz,yaw,x0,x1,b0,b1,t0,t1,depth)=>{
+      const geo=this.unitBox.clone(), pos=geo.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const right=pos.getX(i)>0, top=pos.getY(i)>0;
+        pos.setXYZ(i,right?x1:x0,top?(right?t1:t0):(right?b1:b0),pos.getZ(i)*depth);
+      }
+      geo.computeVertexNormals();
+      this._pushGeo(mat,geo,new THREE.Matrix4().makeRotationY(yaw).setPosition(ox,0,oz));
+    };
     // 左右对称两座宏伟红砂岩折翼门阙（中间完全敞开天空，无顶横梁，还原 cdut_0246 实景）
     const makeMonolith = (piers, apex, inwardDirZ) => {
       const cx = apex[0], cz = apex[2];
@@ -517,38 +585,39 @@ export class LandmarkManager {
       minG = Math.min(minG, gCenter);
       const baseTop = Math.max(minG + 0.45, padY + 0.25);
       const baseBot = minG - 0.85;
-      const towerH = 11.4;
 
-      // 实心花岗岩基台
-      this._pushBox(this.mStoneLight, cx, (baseBot + baseTop) * 0.5, cz, 5.4, baseTop - baseBot, 6.2);
+      const yaw = wg.yaw, co = Math.cos(yaw), si = Math.sin(yaw);
+      const put=(mat,u,y,v,w,h,d) => this._pushBox(mat,cx+co*u+si*v,y,cz-si*u+co*v,w,h,d,0,yaw);
+      put(this.mStoneLight,0,(baseBot+baseTop)/2,0,5.4,baseTop-baseBot,6.2);
+      this.campus.barriers.push([cx-2*si,cz-2*co,cx+2*si,cz+2*co,2.8]);
       this.newColumns.push({ x: cx, z: cz, botY: baseBot, refY: this._sampleSurface(cx, cz), tag: 'westGateMonolith', ownerBuildingId: 'bld_gate_west_main', roadClr: this._roadClr(cx, cz) });
-
-      // 下部蓝色反射玻璃幕墙门卫室（嵌在门阙外翼底部）
-      this._pushBox(mGateGlass, cx, baseTop + 1.85, cz - inwardDirZ * 1.15, 3.8, 3.6, 3.6);
-      this._pushBox(this.mSteelSilver, cx, baseTop + 3.68, cz - inwardDirZ * 1.15, 4.0, 0.14, 3.8);
-
-      // 主体红砂岩折翼门阙（垂直厚墙 + 上部内折挑翼 + 内壁日轮浮雕饰板）
-      // 1) 外侧主竖柱体
-      this._pushBox(mSandRed, cx, baseTop + towerH * 0.5, cz - inwardDirZ * 0.45, 3.6, towerH, 2.8);
-      // 2) 上部内折挑翼（向校门中轴优雅伸出 4.4m，顶部敞开见蓝天）
-      this._pushBox(mSandRed, cx, baseTop + towerH - 1.55, cz + inwardDirZ * 1.95, 3.55, 3.1, 4.8);
-      // 3) 内侧立柱（围合出标志性镂空门阙几何窗口）
-      this._pushBox(mSandDeep, cx, baseTop + towerH * 0.46, cz + inwardDirZ * 3.25, 3.2, towerH * 0.72, 1.35);
-      // 4) 内壁雕刻纹样浮雕板 + 水平分缝石线
-      this._pushBox(mSandRelief, cx, baseTop + towerH * 0.55, cz + inwardDirZ * 3.96, 2.4, 4.8, 0.14);
-      for (const hFrac of [0.25, 0.5, 0.75, 0.96]) {
-        this._pushBox(mSandDeep, cx, baseTop + towerH * hFrac, cz - inwardDirZ * 0.45, 3.72, 0.14, 2.92);
+      const out=-inwardDirZ;
+      put(mGateGlass,0,baseTop+1.42,0,4.08,2.94,4.9);
+      put(mSandRed,0,baseTop+6.86,0,4.04,8.46,5.1);
+      for(const u of [-1.6,-.8,0,.8,1.6])put(this.mRailDark,u,baseTop+1.4,2.45,.06,2.75,.09);
+      const ramp=(u,v,y0,y1,h,mat)=>{
+        if(out<0) [u,v,y0,y1]=[-v,-u,y1,y0];
+        wedge(mat,cx,cz,yaw,u,v,baseTop+y0,baseTop+y1,baseTop+y0+h,baseTop+y1+h,4.88);
+      };
+      ramp(1.9,7.16,2.73,.64,2.22,mSandRed);
+      ramp(1.9,5.68,8.91,8.35,2.14,mSandRed);
+      ramp(5.52,10.14,-.58,-1.86,4.91,mSandRed);
+      put(mSandDeep,0,baseTop+6.86,2.57,.075,8.45,.06);
+      for(let i=0;i<12;i++) {
+        put(mSandDeep,0,baseTop+3.06+i*.68,2.557,4.05,.025,.027);
+        const angle=i*Math.PI/12;
+        this._pushBox(mSandDeep,cx+si*2.59,baseTop+6.94,cz+co*2.59,3.58,.145,.17,0,yaw,angle);
       }
-      // 5) 顶檐折角压石
-      this._pushBox(mSandDeep, cx, baseTop + towerH + 0.14, cz + inwardDirZ * 1.45, 3.85, 0.28, 6.2);
+      for(const u of [-1.34,-.67,.67,1.34])put(mSandDeep,u,baseTop+6.86,2.56,.019,8.43,.025);
+      put(mSandRelief,0,baseTop+6.94,2.7,.68,.68,.22);
     };
     makeMonolith(wg.northPiers, wg.northApex, 1);   // 北翼向 +Z（中轴）折翼
     makeMonolith(wg.southPiers, wg.southApex, -1);  // 南翼向 -Z（中轴）折翼
 
     // 红褐斜切花岗岩校名卧石（正对西门广场来向，阶梯式米白花岗岩台基）
     const st = wg.stone || { x: -91.2, z: 1.6, length: 13.8, height: 2.35, thickness: 1.65 };
-    const L = Math.max(13.6, st.length || 13.6), H = st.height || 2.35, D = st.thickness || 1.65;
-    const yawStone = Math.atan2(-97.5 - st.x, 21.5 - st.z);
+    const L = Math.max(13.6, st.length || 13.6), H = 1.75, D = st.thickness || 1.65;
+    const yawStone = st.yaw;
     let minG = Infinity, avgG = 0, cnt = 0;
     for (const lx of [-L * 0.48, -L * 0.25, 0, L * 0.25, L * 0.48]) {
       for (const lz of [-D * 0.45, D * 0.45]) {
@@ -564,8 +633,8 @@ export class LandmarkManager {
     const mStoneDarkRed = this._mat('wgStoneDarkRed', { color: 0x6b493d, roughness: 0.72 });
     const mStoneRedEdge = this._mat('wgStoneRedEdge', { color: 0x855c4d, roughness: 0.76 });
     // 西校门贴坡花岗岩迎宾广场（逐顶点按地形高程贴坡采样 +0.05m，杜绝斜坡翘角悬空）
-    const mPlazaGrey = this._mat('wgPlazaGrey', { color: 0xdedad0, roughness: 0.88, side: THREE.DoubleSide });
-    const mPlazaTerr = this._mat('wgPlazaTerr', { color: 0xb97b6a, roughness: 0.88, side: THREE.DoubleSide });
+    const mPlazaGrey = this._mat('wgPlazaGrey', { map:this.campus.sharedTex.plaza,color:0xfffcf5, roughness: 0.88, side: THREE.DoubleSide });
+    const mPlazaTerr = this._mat('wgPlazaTerr', { map:this.campus.sharedTex.plaza,color:0xe6b7a4, roughness: 0.88, side: THREE.DoubleSide });
     const buildDrapePlaza = (cx, cz, pw, pd, yaw, yOff, mat, segX = 12, segZ = 12) => {
       const geo = new THREE.PlaneGeometry(pw, pd, segX, segZ);
       geo.rotateX(-Math.PI / 2);
@@ -577,6 +646,7 @@ export class LandmarkManager {
         const wz = cz - lx * si + lz * co;
         const gy = this.campus.renderGroundY(wx, wz);
         pos.setXYZ(i, wx, gy + yOff, wz);
+        geo.attributes.uv.setXY(i,(lx+pw/2)/4.8,(lz+pd/2)/4.8);
       }
       pos.needsUpdate = true;
       geo.computeVertexNormals();
@@ -584,26 +654,37 @@ export class LandmarkManager {
       mesh.receiveShadow = true;
       this.group.add(mesh);
     };
-    buildDrapePlaza(-84.5, 0.8, 25.0, 26.0, 0.10, 0.05, mPlazaGrey, 10, 10);
-    buildDrapePlaza(-84.5, 0.8, 25.2, 4.4, 0.10, 0.075, mPlazaTerr, 10, 2);
-    buildDrapePlaza(-84.5, 0.8, 4.0, 26.2, 0.10, 0.075, mPlazaTerr, 2, 10);
+    buildDrapePlaza(4,-16,63,45,wg.yaw,.056,mPlazaGrey,52,38);
+    buildDrapePlaza(4,-16,63,3.2,wg.yaw,.092,mPlazaTerr,52,4);
+    // 台阶前不让装饰带压过踏面。
+    buildDrapePlaza(4-7*Math.sin(wg.yaw),-16-7*Math.cos(wg.yaw),3.4,30,wg.yaw,.112,mPlazaTerr,5,27);
+    buildDrapePlaza(820,-91,61,63,0,.07,mPlazaGrey,24,24);
+    buildDrapePlaza(703.5,-59,61,11,0,.045,mPlazaGrey,32,9);
+    buildDrapePlaza(765,-65,37,19,0,.06,mPlazaGrey,15,10);
+    buildDrapePlaza(659,-344,48,15,.568,.09,mPlazaGrey,24,10);
+    buildDrapePlaza(791,-224,6,29,0,.06,mPlazaGrey,6,14);
+    buildDrapePlaza(841,-359,44,11,0,.055,mPlazaGrey,22,10);
     // 三阶浅红灰花岗岩台基（深埋不悬空）
     this._pushBox(this.mStoneLight, st.x, (botY + baseTop - 0.18) * 0.5, st.z, L + 2.4, baseTop - 0.18 - botY, D + 2.2, 0, yawStone, 0);
     this._pushBox(this.mStoneWarm, st.x, (botY + baseTop) * 0.5, st.z, L + 1.1, baseTop - botY, D + 1.1, 0, yawStone, 0);
-    // 整块宏伟斜切红褐花岗岩校名卧石（居中微微拱起）
-    const nSeg = 7, segW = L / nSeg + 0.14;
-    for (let i = 0; i < nSeg; i++) {
-      const lx = -L * 0.5 + (i + 0.5) * (L / nSeg);
-      const wave = Math.sin((i / (nSeg - 1)) * Math.PI) * 0.14;
-      const segH = H + wave;
-      const cx = st.x + lx * c, cz = st.z - lx * s;
-      this._pushBox(mStoneDarkRed, cx, baseTop + segH * 0.5, cz, segW, segH, D, 0, yawStone, 0);
-      this._pushBox(mStoneRedEdge, cx, baseTop + segH + 0.04, cz, segW, 0.08, D + 0.08, 0, yawStone, 0);
+    // 斜切卧石的题字沿坡面排布，背面按相反方向正读。
+    const stone=this.unitBox.clone(), sp=stone.attributes.position;
+    for(let i=0;i<sp.count;i++){
+      const top=sp.getY(i)>0;
+      sp.setXYZ(i,sp.getX(i)*(top?L-1.18:L),top?H:0,sp.getZ(i)*(top?D-.96:D+.64));
     }
-    const textY = baseTop + H * 0.5;
-    const zzF = D * 0.5 + 0.018, zzB = -D * 0.5 - 0.018;
-    this._pushSignOnGroupFace('stoneSchool', L * 0.90, H * 0.86, st.x, textY, st.z, yawStone, 0, 0, zzF, 1);
-    this._pushSignOnGroupFace('stoneSchool', L * 0.90, H * 0.86, st.x, textY, st.z, yawStone, 0, 0, -zzB, -1);
+    stone.computeVertexNormals();
+    this._pushGeo(mStoneDarkRed,stone,new THREE.Matrix4().makeRotationY(yawStone).setPosition(st.x,baseTop,st.z));
+    this._pushBox(mStoneRedEdge,st.x,baseTop+.075,st.z,L+.12,.18,D+.72,0,yawStone);
+    for(const side of [-1,1]){
+      const start=this.signBatch.pos.length;
+      this._pushSignOnGroupFace('stoneSchool',L*.9,H*.92,st.x,baseTop+H*.5,st.z,yawStone,0,0,D*.5-.055,side);
+      const pts=this.signBatch.pos;
+      for(let i=start;i<pts.length;i+=3){
+        const offset=side*(pts[i+1]-baseTop-H*.5)*.8/H;
+        pts[i]-=s*offset;pts[i+2]-=c*offset;
+      }
+    }
 
     // 三旗杆（按实拍比例立于双门阙与校名卧石之间：中红旗略高于两侧，动态行波飘扬旗面醒目舒展）
     const flagKeys = ['flagBlue', 'flagRed', 'flagAmber'];
@@ -647,6 +728,14 @@ export class LandmarkManager {
       const soilTop = topRim - 0.08;
       const [scx, , scz] = this._bLocalToWorld({ x: fb.x, z: fb.z, rot: fr }, 0, 0, 0);
       this._pushBox(this.mSoil, scx, (botRim + soilTop) * 0.5, scz, fw - wallT * 2, soilTop - botRim, fd - wallT * 2, 0, fr, 0);
+      // 广场两侧乔木保留中轴视线，枝叶与花池共用实例。
+      const bark=this.mTrunk;
+      this._pushCyl(bark,scx,soilTop+1.82,scz,.24,4.15);
+      for(let i=0;i<7;i++) {
+        const a=i*2.4, r=i===0?0:1.18;
+        this._pushShrubBall(i%2?this.mLeafGreen:this._mat('evergreen',{color:0x486c37,roughness:.92}),
+          scx+Math.cos(a)*r,soilTop+4.45+(i===0?1:.32*Math.cos(i*1.8)),scz+Math.sin(a)*r,3,2.84,2.92);
+      }
       // 层次化自然绿篱底丛 + 柔和花卉团簇（消除大号彩球塑料感）
       const hedgeDark = this._mat('lmHedgeDark', { color: 0x3b7340, roughness: 0.9 });
       const hedgeLight = this._mat('lmHedgeLight', { color: 0x518d4d, roughness: 0.88 });
@@ -682,9 +771,8 @@ export class LandmarkManager {
     if (!b) return;
 
     // 图书馆石刻（落位在正立面右前方开阔石材广场边，避开正大门斗踏步与道路）
-    let stx = 687.5, stz = -62.0, syaw = 0;
-    const st = lb.stone || {};
-    if (this._roadClr(stx, stz) < 4.0) { stz = st.z - 2.5; }
+    const st = lb.stone;
+    const stx=st.x, stz=st.z, syaw=st.yaw;
     const wS = st.w || 5.6, hS = st.h || 2.35, dS = st.d || 1.45;
     let gMin = Infinity, gAvg = 0;
     for (const lx of [-wS * 0.45, 0, wS * 0.45]) {
@@ -698,16 +786,28 @@ export class LandmarkManager {
     const sBaseTop = Math.max(gAvg, gMin + 0.05) + 0.3;
     const sBot = gMin - 0.65;
     this._pushBox(this.mGraniteDark, stx, (sBot + sBaseTop) * 0.5, stz, wS + 0.36, sBaseTop - sBot, dS + 0.3, 0, syaw, 0);
-    this._pushBox(this.mStoneLight, stx, sBaseTop + hS * 0.5, stz, wS, hS, dS, 0, syaw, 0);
+    const rock=new THREE.DodecahedronGeometry(.5,2), rp=rock.attributes.position, veins=[];
+    for(let i=0;i<rp.count;i++){
+      const x=rp.getX(i),y=rp.getY(i),z=rp.getZ(i);
+      const vein=Math.sin(19*x+9*y+3*z)*Math.sin(35*y+8*x);
+      const k=1+.095*Math.sin(11*x+7*y+3*z)+.045*vein;
+      const v=.85+.27*vein+.24*y;
+      veins.push(v*.98,v,v*.94);
+      rp.setXYZ(i,x*k*1.31,(y*k+.35)*1.45,Math.max(-.495,Math.min(.495,z*2.21)));
+    }
+    rock.setAttribute('color',new THREE.Float32BufferAttribute(veins,3));
+    rock.computeVertexNormals();
+    this._pushGeo(this._mat('inscribedRock',{color:0x817561,roughness:.98,vertexColors:true}),rock,
+      new THREE.Matrix4().makeScale(wS,hS,dS).setPosition(stx,sBaseTop,stz));
     // 题字「圖書館」前后双面正向
-    this._pushSignOnGroupFace('libStone', wS * 0.84, hS * 0.8, stx, sBaseTop + hS * 0.5, stz, syaw, 0, 0, dS * 0.5 + 0.016, 1);
-    this._pushSignOnGroupFace('libStone', wS * 0.84, hS * 0.8, stx, sBaseTop + hS * 0.5, stz, syaw, 0, 0, dS * 0.5 + 0.016, -1);
+    this._pushSignOnGroupFace('libStone', wS * 0.64, hS * 0.53, stx, sBaseTop + hS * 0.5, stz, syaw, 0, 0, dS * 0.5 + 0.016, 1);
+    this._pushSignOnGroupFace('libStone', wS * 0.64, hS * 0.53, stx, sBaseTop + hS * 0.5, stz, syaw, 0, 0, dS * 0.5 + 0.016, -1);
 
-    // 石刻柱廊 8 根圆柱 + 柱础 + 左右两榀石梁（绝不横穿门斗中轴线）
+    // 通高框架 8 根方柱 + 柱础 + 左右两榀石梁（绝不横穿门斗中轴线）
     const col = lb.colonnade;
     if (col) {
       const rCol = col.radius || 0.46;
-      const beamTopY = col.beamTopY || (b.baseRelY + 8.9);
+      const beamTopY = col.beamTopY;
       const xs = [...(col.leftXs || []), ...(col.rightXs || [])];
       for (const cx of xs) {
         for (const cz of (col.zs || [])) {
@@ -718,12 +818,22 @@ export class LandmarkManager {
           const pedBot = minG - 0.65;
           // 柱础方墩（底深埋、顶齐 shaftBot）
           this._pushBox(this.mStoneWarm, cx, (pedBot + shaftBot) * 0.5, cz, rCol * 2.5, shaftBot - pedBot, rCol * 2.5);
-          // 圆柱身（底扎入柱础 0.05m）
+          // 通高方柱落在同一组柱础上。
           const shaftTop = beamTopY - 0.42;
-          this._pushCyl(this.mStoneLight, cx, (shaftBot - 0.05 + shaftTop) * 0.5, cz, rCol * 2, shaftTop - shaftBot + 0.05);
+          this._pushBox(this.mStoneWhite,cx,(shaftBot-.05+shaftTop)*.5,cz,rCol*2.1,shaftTop-shaftBot+.05,rCol*2.1);
           // 柱头托盘（顶齐 beamTopY-0.3）
           this._pushBox(this.mStoneLight, cx, shaftTop + 0.13, cz, rCol * 2.6, 0.26, rCol * 2.6);
           this.newColumns.push({ x: cx, z: cz, botY: pedBot, refY: gHere, tag: 'libraryColonnade', roadClr: this._roadClr(cx, cz) });
+        }
+      }
+      // 门廊顶板、内侧井字梁与分层的敞开框架。
+      this._pushBox(this.mStoneLight,b.x,beamTopY-.21,-62.67,22.4,.65,5.44);
+      this._pushBox(this.mStoneWhite,b.x,beamTopY-.14,-60.03,22.65,1.09,.4);
+      for(let u=-8;u<=8;u+=4)this._pushBox(this.mStoneWarm,b.x+u,beamTopY-.63,-62.71,.26,.42,5.21);
+      for(const sign of [-1,1]){
+        for(const h of [4.5,9,13.5,18]){
+          this._pushBox(this.mStoneLight,b.x+sign*8.22,b.baseRelY+h,-61.4,5.98,.44,.9);
+          this._pushBox(this.mStoneLight,b.x+sign*8.22,b.baseRelY+h,-63.05,.52,.44,3.55);
         }
       }
       // 左右两组石梁（分别沿左右列中心连线，沿 Z 连接前后柱列顶）
@@ -758,8 +868,13 @@ export class LandmarkManager {
     // 幕墙顶框压顶与「图书馆 LIBRARY」馆名牌
     const [tx, , tz] = this._bLocalToWorld(b, 0, yTop + 0.55, lzWall + 0.04);
     this._pushBox(this.mStoneLight, tx, yTop + 0.55, tz, (ag.w || 20) + 0.8, 1.0, 0.34, 0, b.rot || 0, 0);
-    this._pushSignQuadWorld('libName', 10.5, tx, yTop + 0.55, tz + 0.19, b.rot || 0, 1.9);
+    this._pushSignQuadWorld('libName', 10.5, tx, b.baseRelY+b.h+.12, -59.79, b.rot || 0, 1.24);
 
+    // 幕墙间隔开启扇，避免一整块纯色玻璃。
+    for(const h of [8.3,13.5,18.7])for(const u of [-6.25,3.75]){
+      this._pushBox(this.mBlueGlassDark,b.x+u,b.baseRelY+h+.66,gz+.15,2.28,1.14,.16,-.12);
+      this._pushBox(this.mRailDark,b.x+u,b.baseRelY+h+.1,gz+.29,2.32,.1,.14);
+    }
     // 立面竖向石材线脚（暖色 accent，布置在两侧转角与窗间，不压窗）
     for (const lx of [-30.5, -22.5, 22.5, 30.5]) {
       const [px, , pz] = this._bLocalToWorld(b, lx, 0, b.d * 0.5 + 0.06);
@@ -865,13 +980,165 @@ export class LandmarkManager {
   }
 
   // ---------------- 4. 教学楼 7 栋数字与楼名标识 ----------------
+  _buildFacadeDetails() {
+    const ivory=this.mStoneWhite, cream=this.mStoneLight, dark=this.mGraniteDark;
+    const glass=this._mat('recessGlass',{color:0x3e6070,roughness:.37,metalness:.13});
+    const slate=this._mat('slate',{color:0x46535a,roughness:.68});
+    const amber=this._mat('amberRib',{color:0xd6a653,roughness:.78});
+    const bay=(b,u,y,v,w,h,d,mat) => {
+      const [x,,z]=this._bLocalToWorld(b,u,0,v);
+      this._pushBox(mat,x,b.baseRelY+y,z,w,h,d,0,b.rot);
+    };
+    for (const b of this.bundle.buildings) {
+      const id=b.id.slice(4),cap=this._findMainCap(b.id);
+      if (!cap || b.zone==='outside' && id!=='clinic_585') continue;
+      const door=(x,y,z,w,h,d,mat)=>{
+        const p=this._dgLocalToWorld(b,cap,x,y,z);
+        this._pushBox(mat,p.x,p.y,p.z,w,h,d,0,p.yaw);
+      };
+      if (id==='lib') {
+        for (const u of [-30,-22,-14,14,22,30]) bay(b,u,11.4,48.42,.78,22.8,.94,ivory);
+        for (const u of [-10.6,10.6]) bay(b,u,11.5,48.92,1.2,23,2,ivory);
+        for (const y of [4.5,9,13.5,18,22.35]) for (const u of [-21.8,21.8]) bay(b,u,y,48.42,21.4,.32,.98,cream);
+        for (const u of [-32.9,32.9]) bay(b,u,22.86,0,.55,.76,96,slate);
+        for (const v of [-47.7,47.7]) bay(b,0,22.86,v,66,.76,.52,slate);
+        for (let i=-4;i<=4;i++) bay(b,i*2.8,23.35,-4,.14,.24,35,slate);
+        for (const v of [-21,-12,-4,4,13]) bay(b,0,23.36,v,23,.23,.16,slate);
+        for (const i of [-1,1]) door(i*4.2,2.6,-1.78,4,5,.28,glass);
+      }
+      if (/^t[1-8]$/.test(id)) {
+        const len=Math.max(b.w,b.d), floors=b.floors;
+        for (let i=1;i<=floors;i++) {
+          const y=i*b.h/floors;
+          door(0,y,-1.75,len+.32,.24,.88,cream);
+          door(0,y-.24,-1.54,len,.14,.58,this.mSteelBrown);
+        }
+        for(let i=-Math.floor(len/12)+1;i<=Math.floor(len/12)-1;i++) {
+          if (!i)continue;
+          door(i*6,b.h/2,-1.58,.42,b.h,.91,id==='t1'?amber:cream);
+        }
+        for (const i of [-1,1]) {
+          door(i*3.7,b.h*.5,-1.32,.87,b.h,1.42,ivory);
+          door(i*2.6,2.14,-1.8,1.56,4.3,.36,glass);
+        }
+        door(0,4.54,-.87,8.6,.32,2.86,cream);
+        door(0,5.18,-1.23,6.5,1.2,1.57,cream);
+        if (['t3','t4','t6','t7'].includes(id)) {
+          const warm=this._mat('ochrePlaster',{color:0xf1ce78,roughness:.87});
+          const fh=b.h/floors;
+          for (let level=1;level<floors;level++){
+            door(0,level*fh,-1.1,len+.25,.23,2.04,warm);
+            for(const side of [-1,1]){
+              const gap=level===1?4.6:1.5, width=len/2-gap;
+              door(side*(gap+width/2),level*fh+.53,-.14,width,1.02,.22,warm);
+              door(side*(gap+width/2),level*fh+1.07,-.14,width,.095,.32,cream);
+            }
+          }
+          for(let i=0;i<=Math.ceil(len/5);i++){
+            const u=(i/Math.ceil(len/5)-.5)*(len-.46);
+            if(Math.abs(u)<4.55)continue;
+            const foot=this._dgLocalToWorld(b,cap,u,0,-.18);
+            const bot=Math.min(-.12,this.campus.renderGroundY(foot.x,foot.z)-b.baseRelY-.21);
+            door(u,(b.h+bot)*.5,-.18,.25,b.h-bot,.31,warm);
+          }
+          door(0,b.h-.15,-1,len+.55,.28,2.83,warm);
+          door(0,b.h+.05,.34,len+.55,.18,.19,this.mSteelBrown);
+        }
+        if (id==='t1') {
+          for (const side of [-1,1]) {
+            door(5.4*side,5.36,-.34,.84,10.72,3.38,amber);
+            door(2.45*side,4.51,.76,.58,9.02,1.12,amber);
+          }
+          door(0,8.32,-.39,11.7,.97,3.5,amber);
+          for(const side of [-1,1])door(side*7,b.h+1.14,-1.66,.67,2.5,.78,amber);
+          for(let j=-2;j<=2;j++)door(j*2.34,b.h+1.14,-1.66,.28,2.46,.58,amber);
+          door(0,b.h+2.35,-1.7,14.85,.42,1.3,cream);
+          door(0,b.h+2.61,-1.7,15.44,.19,1.65,this.mSteelBrown);
+          door(0,10.89,-.38,12.5,.48,3.87,this.mSteelBrown);
+          door(0,11.27,-.38,11.6,.36,3.36,cream);
+          door(0,15.82,-1.83,6.4,14.18,.42,glass);
+          for(const h of [12,16,20,22.9])door(0,h,-1.48,6.66,.22,.34,cream);
+          for(const x of [-2.9,-1.45,0,1.45,2.9]) door(x,15.82,-1.48,.16,14.18,.32,ivory);
+        }
+      }
+      if (['canteen2','canteen_chenxi','fl_e_h3','bmy_nw','fl_court','cxy_m','clinic_585'].includes(id)) {
+        const hall=b.cat==='canteen', hospital=id==='clinic_585';
+        const span=Math.abs(cap.lx)>Math.abs(cap.lz)?b.d:b.w;
+        for(let i=1;i<b.floors;i++) {
+          const level=b.h*i/b.floors;
+          for(const side of [-1,1]) {
+            if (b.w>b.d) bay(b,0,level,side*(b.d/2+.19),b.w+.15,.26,.59,cream);
+            else bay(b,side*(b.w/2+.19),level,0,.59,.26,b.d+.15,cream);
+          }
+        }
+        if (!hall && !hospital) {
+          for(const i of [-1,1]) {
+            const x=i*span*.3;
+            for(let j=1;j<b.floors;j++){
+              door(x,j*b.h/b.floors,-1.52,5.5,.18,1.1,ivory);
+              door(x,j*b.h/b.floors+.48,-1,5.5,.88,.14,cream);
+            }
+            for(const off of [-2.66,2.66]) door(x+off,b.h*.5,-1.54,.18,b.h,1,ivory);
+          }
+        }
+        const w=hospital?8:9.4;
+        const canD=hospital?2.35:3.3, canZ=hospital?-.94:-.46, trimZ=hospital?.20:1.08, colZ=hospital?-.78:-.45;
+        door(0,4.48,canZ,w,.28,canD,hospital?slate:cream);
+        door(0,4.27,trimZ,w,.22,.16,hospital?this.mRedPaint:this.mBrick);
+        for(const side of [-1,1]) {
+          door(side*(w/2-.45),2.04,colZ,.42,4.7,.54,ivory);
+          door(side*2.56,2,-1.86,1.3,3.88,.24,glass);
+        }
+        if(!hospital)this._pushSignOnGroupFace(id,6,1.26,cap.x,b.baseRelY+5.44,cap.z,b.rot+cap.outYawLocal,0,0,-1.78,1);
+      }
+      if(id==='museum') {
+        const blue=this._mat('museumBlue',{color:0x1e568a,roughness:.63});
+        door(-13,5.25,-1.45,4.3,10.6,1.28,blue);
+        door(-13,5.35,-.64,2.65,8.64,.24,this.mBrick);
+        const panel=this._dgLocalToWorld(b,cap,-13,5.35,-.49);
+        this._pushSignQuadWorld('museumTower',2.63,panel.x,panel.y,panel.z,panel.yaw,8.58);
+        for(let i=0;i<8;i++) for(const dx of [-1.83,1.83])door(-13+dx,1+i*1.22,-.68,.51,.11,.36,blue);
+        for(const i of [-1,1]) door(i*22.2,7.65,-1.86,15,2.9,.35,glass);
+        for(let i=-5;i<=5;i++) if(Math.abs(i)>=3) door(i*5.7,7.65,-1.5,.24,3,.47,cream);
+      }
+    }
+    for(const b of this.bundle.landmarkFootprints) {
+      const cinema=b.id==='bld_cinema';
+      const top=b.h, floorCount=cinema?4:3;
+      for(const side of [-1,1]) {
+        for(let i=0;i<floorCount;i++) {
+          const y=(i+.54)*top/floorCount;
+          bay(b,side*(b.w/2+.05),y,0,.16,1.85,b.d-2,glass);
+          bay(b,side*(b.w/2+.24),y-1.04,0,.58,.23,b.d,cream);
+        }
+        for(let j=-Math.floor(b.d/7);j<=Math.floor(b.d/7);j++)bay(b,side*(b.w/2+.19),top/2,j*3.43,.47,top,.35,ivory);
+      }
+      for(const sign of [-1,1]) {
+        bay(b,0,top+.14,sign*b.d/2,b.w+.76,.46,.54,slate);
+        if(sign===1 && cinema)continue;
+        for(let i=0;i<floorCount;i++) for(let j=-4;j<=4;j++){
+          if(sign===1 && Math.abs(j)<2)continue;
+          bay(b,j*3.86,(i+.54)*top/floorCount,sign*(b.d/2+.09),2.68,1.88,.2,glass);
+        }
+      }
+      bay(b,0,2,b.d/2+.22,6.4,4,.4,glass);
+      for(const x of [-3.25,-1.05,1.05,3.25])bay(b,x,2,b.d/2+.53,.16,4,.65,slate);
+      bay(b,0,4.2,b.d/2+1,7.54,.32,2.32,ivory);
+      if(cinema) {
+        bay(b,0,9.25,b.d/2+.13,34,3,.33,glass);
+        for(const x of [-17.45,17.45])bay(b,x,5.8,b.d/2+.35,1.42,11.6,1.15,cream);
+        for(let j=-5;j<=5;j++)bay(b,j*3.08,9.25,b.d/2+.38,.13,3,.22,ivory);
+      }
+    }
+  }
+
   _buildTeachingSigns() {
     for (const tb of (this.bp.teachingBuildings || [])) {
       const b = this.bundle.buildings.find(x => x.id === tb.id);
       const cap = this._findMainCap(tb.id);
       if (!b || !cap) continue;
       // 门斗挑檐上方（y_dg=5.18 紧贴门斗顶板 4.68 与二层窗下沿之间，不遮二层窗、贴墙端正水平）
-      const pos = this._dgLocalToWorld(b, cap, 0, 5.18, -1.86);
+      const pos = this._dgLocalToWorld(b, cap, 0, 5.18, -.41);
       this._pushSignQuadWorld('teach_' + tb.id, 5.8, pos.x, pos.y, pos.z, pos.yaw, 1.12);
     }
   }
@@ -896,10 +1163,20 @@ export class LandmarkManager {
     this._pushBox(this.mStoneWhite, cx, floorY + c.h * 0.5, cz, c.w, c.h, c.d, 0, yaw, 0);
     // 正面蓝玻璃幕墙（+Z 面 lz = frontZ + 0.06）
     const [gx, , gz] = this._bLocalToWorld(bLike, 0, 0, frontZ + 0.06);
-    this._pushBox(this.mBlueGlass, gx, floorY + 3.6, gz, c.w - 3.2, 6.8, 0.12, 0, yaw, 0);
+    this._pushBox(this._mat('recessGlass',{color:0x284656,roughness:.32}), gx, floorY + 3.6, gz, c.w - 3.2, 6.8, 0.12, 0, yaw, 0);
     // 浅色竖向装饰柱（止于雨棚底面 floorY+7.35，绝不切过上方影院大招牌）
     const colH = 7.35;
-    for (const lx of [-9.2, -5.5, -1.8, 1.8, 5.5, 9.2]) {
+    // 分格后的门厅保留海报与入口的正面净空。
+    for(const u of [-14.8,-11.9,-8,-4,0,4,8,11.9,14.8]){
+      this._pushBox(this.mSteelSilver,x0+u,floorY+5.62,z0+frontZ+.2,.095,2.83,.16);
+      if(Math.abs(u)>13)this._pushBox(this.mSteelSilver,x0+u,floorY+2,z0+frontZ+.2,.11,4.15,.16);
+    }
+    this._pushBox(this.mSteelSilver,x0,floorY+4.09,z0+frontZ+.21,c.w-3.22,.125,.18);
+    for(const u of [-.82,.82])this._pushBox(this.mSteelSilver,x0+u,floorY+1.41,z0+frontZ+.51,.065,.88,.08);
+    for(let i=-5;i<=5;i++){
+      this._pushBox(this.mGraniteDark,x0+i*3.03,floorY+.07+c.h,z0, .095,.16,c.d-.62);
+    }
+    for (const lx of [-14.6, -10.2, -5.0, 5.0, 10.2, 14.6]) {
       const [px, , pz] = this._bLocalToWorld(bLike, lx, 0, frontZ + 0.22);
       this._pushBox(this.mStoneLight, px, floorY + colH * 0.5, pz, 0.52, colH, 0.42, 0, yaw, 0);
     }
@@ -908,8 +1185,8 @@ export class LandmarkManager {
     this._pushBox(this.mSteelSilver, ax, floorY + 7.45, az, c.w - 1.2, 0.28, 2.2, 0, yaw, 0);
     // 影院名招牌在挑板上方完整无遮挡墙面外
     this._pushSignOnGroupFace('cinemaName', 13.8, 2.45, cx, floorY + c.h - 1.75, cz, yaw, 0, 0, frontZ + 0.16, 1);
-    // 4 幅电影海报（精准居中排布于左右 4 个柱间，避开所有装饰柱与中央入口玻璃门）
-    const posterLxs = [-7.35, -3.65, 3.65, 7.35];
+    // 4 幅电影海报（精准居中排布于入口两侧玻璃格，避开所有装饰柱与中央入口玻璃门）
+    const posterLxs = [-12.4, -7.6, 7.6, 12.4];
     for (let i = 0; i < 4; i++) {
       const lx = posterLxs[i];
       const [bx, , bz] = this._bLocalToWorld(bLike, lx, 0, frontZ + 0.15);
@@ -941,11 +1218,11 @@ export class LandmarkManager {
         const yRiser = baseTopY + r * 0.38;
         // 混凝土台阶踏步板（底嵌入主体看台内 0.15m，顶托住座椅 → 座椅不悬空）
         const [px, , pz] = this._bLocalToWorld(stand, 0, 0, lz);
-        this._pushBox(this.mStoneWarm, px, yRiser - 0.16, pz, stand.w * 0.92, 0.38, (stand.d * 0.84) / rows + 0.12, 0, stand.rot || 0, 0);
+        this._pushBox(this.mStoneWarm, px, (baseTopY+yRiser)/2 - .16, pz, stand.w * 0.92, yRiser-baseTopY+.38, (stand.d * 0.84) / rows + 0.12, 0, stand.rot || 0, 0);
         for (let c = 0; c < cols; c++) {
           const lx = -stand.w * 0.44 + (c + 0.5) * ((stand.w * 0.88) / cols);
           if (Math.abs(lx) < 2.6) continue; // 中央通道
-          seats.push({ lx, lz, yRiser });
+          if (c%16!==0) seats.push({ lx, lz, yRiser, zone:Math.floor(c/16) });
         }
       }
       const seatGeo = this.campus._getFaceCulledBoxGeo('seat5', ['py', 'px', 'nx', 'pz', 'nz'], [0.52, 0.48, 0.48]);
@@ -953,13 +1230,14 @@ export class LandmarkManager {
       const im = new THREE.InstancedMesh(seatGeo, seatMat, seats.length);
       const colors2026 = (sp.standSeatColors2026 && sp.standSeatColors2026.length ? sp.standSeatColors2026 : ['#E4573D', '#F2B735', '#2E8B9A', '#ECEAE4']);
       this.standSeatColors2026 = colors2026;
+      im.userData.zones=seats.map(s=>s.zone);
       this.standSeatColor2014 = sp.standSeatColor2014 || '#B8A88E';
       const col = new THREE.Color();
       seats.forEach((s, i) => {
         const [wx, , wz] = this._bLocalToWorld(stand, s.lx, 0, s.lz);
         // 座椅底 yRiser 与台阶板顶面精确贴合（台阶板中心 yRiser-0.16 厚 0.38 → 顶 yRiser+0.03 → 座椅中心放 yRiser+0.03+0.24）
         im.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(wx, s.yRiser + 0.27, wz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, stand.rot || 0, 0)), new THREE.Vector3(1, 1, 1)));
-        col.set(colors2026[i % colors2026.length]);
+        col.set(colors2026[s.zone % colors2026.length]);
         im.setColorAt(i, col);
       });
       im.instanceMatrix.needsUpdate = true;
@@ -973,13 +1251,16 @@ export class LandmarkManager {
     if (stand) {
       const roofY = stand.baseRelY + stand.h + 8.2;
       const cColBot = stand.baseRelY + stand.h - 0.3;
-      for (const lx of [-19, -7, 7, 19]) {
+      for (const lx of [-36,-24,-12,0,12,24,36]) {
         const lz = stand.d * 0.36;
         const [wx, , wz] = this._bLocalToWorld(stand, lx, 0, lz);
-        this._pushCyl(this.mSteelSilver, wx, (cColBot + roofY) * 0.5, wz, 0.48, roofY - cColBot);
+        this._pushCyl(this.mSteelSilver, wx, (cColBot + roofY+.56) * 0.5, wz, 0.48, roofY+.56 - cColBot);
+        const [tx,,tz]=this._bLocalToWorld(stand,lx,0,0);
+        this._pushBox(this.mTrackWhite,tx,roofY+.3,tz,12.03,.28,16.7,.042,stand.rot);
+        this._pushBox(this.mSteelSilver,tx,roofY+.06,tz,.32,.4,16.75,.042,stand.rot);
       }
       const [rx, , rz] = this._bLocalToWorld(stand, 0, 0, -stand.d * 0.05);
-      this._pushBox(this.mTrackWhite, rx, roofY + 0.25, rz, 44, 0.32, 13.5, -0.07, stand.rot || 0, 0);
+      this._pushBox(this.mTrackWhite, rx, roofY + 0.25, rz, 14, 0.56, 19, .042, stand.rot || 0, 0);
     }
 
     // 4 座高杆照明灯塔（位于运动场四角外侧空地，杆底深埋地面下 0.65m）
@@ -1032,6 +1313,7 @@ export class LandmarkManager {
       const t = (i + 0.5) / nSeg;
       const cx = ax + dx * t, cz = az + dz * t;
       const topY = archProfile(t);
+      this.campus.decks.push({cx,cz,rot:yawSeg,w:W-.7,depth:segL,topY});
       // 实体拱腹块（从湖床 9.4m 一路砌到桥面顶 → 零悬空、拱桥雄浑石身）
       const baseBot = 9.4;
       this._pushBox(this.mStoneWarm, cx, (baseBot + topY - 0.12) * 0.5, cz, W, (topY - 0.12) - baseBot, segL, 0, yawSeg, 0);
@@ -1040,6 +1322,10 @@ export class LandmarkManager {
       // 两侧竖直石栏板（底部坐入桥面 -0.05m）+ 每段独立水平压顶石
       for (const side of [-1, 1]) {
         const rx = cx + px * side * (W * 0.5 - 0.16), rz = cz + pz * side * (W * 0.5 - 0.16);
+        if (i%2===0) {
+          this._pushBox(this.mStoneWhite,rx,topY+.54,rz,.38,1.12,.38,0,yawSeg);
+          this._pushBox(this.mStoneWarm,rx,topY+1.12,rz,.43,.13,.43,0,yawSeg);
+        }
         this._pushBox(this.mStoneLight, rx, topY + 0.34, rz, 0.24, 0.82, segL - 0.05, 0, yawSeg, 0, true);
         this._pushBox(this.mStoneWhite, rx, topY + 0.8, rz, 0.3, 0.1, segL + 0.04, 0, yawSeg, 0, true);
       }
@@ -1065,6 +1351,7 @@ export class LandmarkManager {
     // (b) 六角亭（亭址立于湖中石台，石台深扎湖床 9.0m，6 根朱红柱 + 双层六角攒尖顶）
     const pv = lk.pavilion || { x: 200, z: -144, deckY: 12.2, radius: 3.9 };
     const pavR = pv.radius || 3.9, pavY = pv.deckY || 12.2;
+    this.campus.decks.push({cx:pv.x,cz:pv.z,rot:0,w:6,depth:6,topY:pavY});
     this._pushCyl(this.mStoneWarm, pv.x, (8.6 + pavY) * 0.5, pv.z, pavR * 2.2, pavY - 8.6, true);
     this._pushCyl(this.mStoneLight, pv.x, pavY - 0.05, pv.z, pavR * 2.24, 0.14, true);
     const colRing = pavR * 0.78, colTopY = pavY + 3.25;
@@ -1105,6 +1392,7 @@ export class LandmarkManager {
     for (let s = 0; s < 6; s++) {
       const t = (s + 0.5) / 6;
       const wx = pv.x + pdx * t, wz = pv.z + pdz * t;
+      this.campus.decks.push({cx:wx,cz:wz,rot:pyaw,w:3,depth:plen/6+.12,topY:pavY});
       this._pushBox(this.mStoneLight, wx, pavY - 0.09, wz, 3.0, 0.22, plen / 6 + 0.08, 0, pyaw, 0);
       if (s % 2 === 0) this._pushCyl(this.mStoneWarm, wx, (9.0 + pavY) * 0.5, wz, 0.85, pavY - 9.0);
     }
@@ -1132,7 +1420,12 @@ export class LandmarkManager {
       if (L < 0.05) continue;
       const ry = Math.atan2(x1 - x0, z1 - z0);
       const nx = -(z1 - z0) / L, nz = (x1 - x0) / L;
+      this.campus.decks.push({cx:sx,cz:sz,rot:ry,w:bwW-.6,depth:L+.25,topY:bwY});
       // 木板桥面（厚 0.18，顶恒 bwY）
+      for (let j=1;j<6;j++) {
+        const t=j/6;
+        this._pushBox(this.mSteelBrown,x0+(x1-x0)*t,bwY+.002,z0+(z1-z0)*t,bwW,.009,.022,0,ry);
+      }
       this._pushBox(this.mWood, sx, bwY - 0.09, sz, bwW, 0.18, L + 0.14, 0, ry, 0);
       // 纵梁托木（在桥面板下，支撑桥面板，由桩柱托住）
       for (const side of [-1, 0, 1]) {
@@ -1159,6 +1452,7 @@ export class LandmarkManager {
     for (let gx = 92; gx <= 462; gx += 10.0) {
       for (let gz = -248; gz <= -18; gz += 10.0) {
         const x = gx + Math.sin(gx * 1.7 + gz * 0.3) * 2.2, z = gz + Math.cos(gz * 2.3 - gx * 0.2) * 2.2;
+        if (x>181 && x<237 && z>-151 && z<-107) continue;
         if (this.terrain.isWater(x, z)) continue;
         if (this.terrain.pointInBuildingOBB(x, z, false)) continue;
         if (this._roadClr(x, z) < 3.0 || this._inClearZone(x, z, 1.2)) continue;
@@ -1197,7 +1491,7 @@ export class LandmarkManager {
       };
       const willowColors = { spring: 0x76c252, summer: 0x388e3e, autumn: 0xd4aa38, winter: 0x6c6252 };
       const cherryColors = { spring: 0xf6a9c0, summer: 0x459445, autumn: 0xe0843c, winter: 0x6a5c54 };
-      const crapeColors = { spring: 0x6ab450, summer: 0xe46b9e, autumn: 0xd97336, winter: 0x6e6056 }; // 盛夏紫薇绽放！
+      const crapeColors = { spring: 0x6ab450, summer: 0xb57482, autumn: 0xd97336, winter: 0x6e6056 }; // 盛夏紫薇绽放！
       const paletteMap = treeKind === 'willow' ? willowColors : (treeKind === 'cherry' ? cherryColors : crapeColors);
       for (const season of ['spring', 'summer', 'autumn', 'winter']) {
         const key = treeKind + '_' + season;
@@ -1283,6 +1577,7 @@ export class LandmarkManager {
         const r0 = h - Math.floor(h);
         const x = gx + (r0 - 0.5) * 2.4;
         const z = gz + (((h * 2.3) % 1 + 1) % 1 - 0.5) * 2.4;
+        if (x>181 && x<237 && z>-151 && z<-107) continue;
         if (this.terrain.isWater(x, z)) continue;
         if (this.terrain.pointInBuildingOBB(x, z, false)) continue;
         if (this._roadClr(x, z) < 2.2) continue;
@@ -1551,6 +1846,20 @@ export class LandmarkManager {
       const offWin = sw * 0.5 + 0.05;
       this._pushBox(this.mRailDark, sx + nxS * faceDir * offWin, baseTop + 1.45, sz + nzS * faceDir * offWin, 0.10, 2.35, sd * 0.78, 0, shopYaw, 0);
       this._pushBox(this.mWindowGlass, sx + nxS * faceDir * (offWin + 0.05), baseTop + 1.45, sz + nzS * faceDir * (offWin + 0.05), 0.05, 2.15, sd * 0.74, 0, shopYaw, 0);
+      // 店面沿斜路按前后开间分格，入口与透亮气窗均收在原挑檐之下。
+      const front=(mat,u,h,v,width,height,depth)=>{
+        const x=sx+u*uxS+nxS*faceDir*v, z=sz+u*uzS+nzS*faceDir*v;
+        this._pushBox(mat,x,baseTop+h,z,depth,height,width,0,shopYaw);
+      };
+      front(this.mBlueGlassDark,0,1.25,2.651,1.96,2.48,.07);
+      for(const u of [-3.86,-2.44,-1,0,1,2.44,3.86])front(this.mRailDark,u,1.32,2.7,.086,2.6,.14);
+      for(const h of [2.17,2.63])front(this.mRailDark,0,h,2.696,7.9,.091,.125);
+      for(const side of [-1,1]){
+        front(this.mSteelSilver,.155*side,1.04,2.78,.038,.64,.07);
+        front(this.mStoneWarm,side*2.48,.28,2.65,2.96,.42,.34);
+        front(this.mGraniteDark,side*4.61,.46,2.52,1,.94,.18);
+      }
+      front(this.mStoneLight,0,.016,2.81,2.3,.32,.64);
       const awMat = this.awningMats[sh.awIdx % this.awningMats.length];
       const offAw = sw * 0.5 + 0.80;
       this._pushBox(awMat, sx + nxS * faceDir * offAw, baseTop + 2.96, sz + nzS * faceDir * offAw, 1.65, 0.14, sd * 0.96, 0, shopYaw, 0);
@@ -1568,59 +1877,81 @@ export class LandmarkManager {
     const clinicB = this.bundle.buildings.find(x => x.id === 'bld_clinic_585');
     if (clinicB) {
       const cy = clinicB.baseRelY + Math.min(clinicB.h - 1.2, 6.2);
-      this._pushSignQuadWorld('clinic585Sign', 5.4, clinicB.x + clinicB.w * 0.5 + 0.14, cy, clinicB.z, Math.PI * 0.5, 1.08);
+      const front=clinicB.x+clinicB.w*.5;
+      this._pushBox(this.mStoneWhite,front+.22,cy,clinicB.z,.41,1.34,5.88);
+      this._pushSignQuadWorld('clinic585Sign',5.4,front+.437,cy,clinicB.z,Math.PI*.5,1.08);
     }
 
     // 2) 五八五医院上方南校门卡口（Z = 102.0，X = 558.5 跨 OSM 真南坡礼士路斜坡）
-    const gateZ = 102.0;
-    const roadCX = 558.5;
-    const gGateCenter = this.campus.renderGroundY(roadCX, gateZ);
+    const sg = this.bundle.buildings.find(b => b.id === 'bld_gate_south_main');
+    const roadCX = sg.x, gateZ = sg.z;
+    const point = (x,z) => {
+      const [wx,,wz]=this._bLocalToWorld(sg,x-roadCX,0,z-gateZ);
+      return [wx,wz];
+    };
+    const ground=(x,z)=>this.campus.renderGroundY(...point(x,z));
+    const box=(mat,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>{
+      const [wx,wz]=point(x,z);
+      this._pushBox(mat,wx,y,wz,w,h,d,rx,sg.rot+ry,rz);
+    };
+    const cyl=(mat,x,y,z,d,h)=>{const [wx,wz]=point(x,z); this._pushCyl(mat,wx,y,wz,d,h);};
+    const sign=(id,w,h,x,y,z,yaw,...args)=>{const [wx,wz]=point(x,z); this._pushSignOnGroupFace(id,w,h,wx,y,wz,sg.rot+yaw,...args);};
+    const column=p=>{
+      [p.x,p.z]=point(p.x,p.z);
+      p.roadClr=this._roadClr(p.x,p.z);
+      this.newColumns.push(p);
+    };
+    const gGateCenter=ground(roadCX,gateZ);
+    for (const side of [-1,1]) {
+      const x = roadCX + side*6.4;
+      box(this.mSteelBrown,x,gGateCenter+2.3,gateZ,.64,6.1,.72);
+      this.campus.barriers.push([...point(x,gateZ),...point(roadCX+(side<0?-13:15.5),gateZ),.5]);
+    }
+    this.campus.barriers.push([...point(567.2,101),...point(567.2,103),2.1]);
 
     // 2a. 左右对称两座保安亭（西亭 X=549.8 与 bld_gatehouse_south 同位强化装饰；东亭 X=567.2 对称实建，留足车行道与步台净空）
     for (const gh of [{ x: 549.8, faceSign: 1, buildBody: false }, { x: 567.2, faceSign: -1, buildBody: true }]) {
-      const gg = this.campus.renderGroundY(gh.x, gateZ);
+      const gg = ground(gh.x, gateZ);
       const botY = gg - 0.85;
       const topBase = gg + 0.25;
-      this._pushBox(this.mStoneLight, gh.x, (botY + topBase) * 0.5, gateZ, 4.4, topBase - botY, 4.4);
+      box(this.mStoneLight, gh.x, (botY + topBase) * 0.5, gateZ, 4.4, topBase - botY, 4.4);
       if (gh.buildBody) {
-        this._pushBox(mGateGuardWall, gh.x, topBase + 1.65, gateZ, 3.9, 3.3, 3.9);
+        box(mGateGuardWall, gh.x, topBase + 1.65, gateZ, 3.9, 3.3, 3.9);
       }
       // 全景蓝玻璃观察窗（朝向大坡人车通道）+ 挑檐坡屋顶 + 「保安值班室」铭牌
-      this._pushBox(this.mBlueGlass, gh.x + gh.faceSign * 1.98, topBase + 1.85, gateZ, 0.10, 1.35, 2.8);
-      this._pushBox(this.mBlueGlass, gh.x, topBase + 1.85, gateZ + 1.98, 2.6, 1.35, 0.10);
-      this._pushBox(mGateRoof, gh.x, topBase + 3.42, gateZ, 4.75, 0.34, 4.75);
-      this._pushBox(this.mRedPaint, gh.x, topBase + 3.68, gateZ, 4.15, 0.24, 4.15);
-      this._pushSignOnGroupFace('guardSign', 2.4, 0.56, gh.x, topBase + 3.16, gateZ, 0, 0, 0, 2.08, 1);
-      this.newColumns.push({ x: gh.x, z: gateZ, botY, refY: gg, tag: 'nanpoGuardhouse', ownerBuildingId: 'bld_gatehouse_south', roadClr: this._roadClr(gh.x, gateZ) });
+      box(this.mBlueGlass, gh.x + gh.faceSign * 1.98, topBase + 1.85, gateZ, 0.10, 1.35, 2.8);
+      box(this.mBlueGlass, gh.x, topBase + 1.85, gateZ + 1.98, 2.6, 1.35, 0.10);
+      box(mGateRoof, gh.x, topBase + 3.42, gateZ, 4.75, 0.34, 4.75);
+      box(this.mRedPaint, gh.x, topBase + 3.68, gateZ, 4.15, 0.24, 4.15);
+      sign('guardSign', 2.4, 0.56, gh.x, topBase + 3.16, gateZ, 0, 0, 0, 2.08, 1);
+      column({ x: gh.x, z: gateZ, botY, refY: gg, tag: 'nanpoGuardhouse', ownerBuildingId: 'bld_gatehouse_south', roadClr: this._roadClr(gh.x, gateZ) });
     }
 
     // 2b. 两侧遮雨小棚 + 棚下人行刷卡闸机通道（西人行道 X=553.4，东人行道 X=563.7，严守车行道半宽 3.1m 之外净空 ≥0.6m）
-    for (const laneX of [553.4, 563.7]) {
-      const gl = this.campus.renderGroundY(laneX, gateZ);
+    for (const laneX of [553.91, 563.09]) {
+      const gl = ground(laneX, gateZ);
       const roofY = gl + 2.86;
-      for (const [dx, dz] of [[-0.42, -1.55], [0.42, -1.55], [-0.42, 1.55], [0.42, 1.55]]) {
+      for (const [dx, dz] of [[-0.66, -1.55], [0.66, -1.55], [-0.66, 1.55], [0.66, 1.55]]) {
         const px = laneX + dx, pz = gateZ + dz;
-        const gp = this.campus.renderGroundY(px, pz);
-        this._pushCyl(this.mSteelSilver, px, (gp - 0.65 + roofY) * 0.5, pz, 0.12, roofY - (gp - 0.65));
-        this.newColumns.push({ x: px, z: pz, botY: gp - 0.65, refY: gp, tag: 'nanpoPedCanopyPost', ownerBuildingId: 'bld_gate_south_main', roadClr: this._roadClr(px, pz) });
+        const gp = ground(px, pz);
+        cyl(this.mSteelSilver, px, (gp - 0.65 + roofY) * 0.5, pz, 0.12, roofY - (gp - 0.65));
+        column({ x: px, z: pz, botY: gp - 0.65, refY: gp, tag: 'nanpoPedCanopyPost', ownerBuildingId: 'bld_gate_south_main', roadClr: this._roadClr(px, pz) });
       }
-      this._pushBox(mCanopyBlue, laneX, roofY + 0.08, gateZ, 1.76, 0.12, 3.95);
-      this._pushBox(this.mSteelSilver, laneX, roofY - 0.02, gateZ, 1.84, 0.10, 4.02);
-      for (const tx of [laneX - 0.42, laneX + 0.42]) {
-        const gt = this.campus.renderGroundY(tx, gateZ);
-        this._pushBox(this.mSteelSilver, tx, gt + 0.52, gateZ, 0.22, 1.04, 1.28);
-        this._pushBox(mGateLed, tx, gt + 1.06, gateZ + 0.42, 0.18, 0.05, 0.28);
+      box(mCanopyBlue, laneX, roofY + 0.08, gateZ, 1.76, 0.12, 3.95);
+      box(this.mSteelSilver, laneX, roofY - 0.02, gateZ, 1.84, 0.10, 4.02);
+      for (const tx of [laneX - 0.66, laneX + 0.66]) {
+        const gt = ground(tx, gateZ);
+        box(this.mSteelSilver, tx, gt + 0.52, gateZ, 0.22, 1.04, 1.28);
+        box(mGateLed, tx, gt + 1.06, gateZ + 0.42, 0.18, 0.05, 0.28);
       }
-      this._pushBox(this.mBlueGlass, laneX - 0.18, gl + 0.56, gateZ, 0.24, 0.58, 0.06);
-      this._pushBox(this.mBlueGlass, laneX + 0.18, gl + 0.56, gateZ, 0.24, 0.58, 0.06);
     }
 
     // 2c. 中间车行道电动抬杆道闸（左右路肩机箱严守车行道外 ≥0.6m，红白相间抬杆清晰醒目）
-    for (const [bx, armDir, liftAngle] of [[554.6, 1, 0.48], [562.4, -1, 0.04]]) {
-      const gb = this.campus.renderGroundY(bx, gateZ);
-      this._pushBox(this.mStoneLight, bx, gb - 0.25, gateZ, 0.56, 0.85, 0.56);
-      this._pushBox(mBarrierYellow, bx, gb + 0.62, gateZ, 0.40, 1.08, 0.36);
-      this._pushBox(this.mGraniteDark, bx, gb + 1.18, gateZ, 0.44, 0.10, 0.40);
+    for (const [bx, armDir, liftAngle] of [[554.7, 1, 1.46], [562.3, -1, 1.46]]) {
+      const gb = ground(bx, gateZ);
+      box(this.mStoneLight, bx, gb - 0.25, gateZ, 0.56, 0.85, 0.56);
+      box(mBarrierYellow, bx, gb + 0.62, gateZ, 0.40, 1.08, 0.36);
+      box(this.mGraniteDark, bx, gb + 1.18, gateZ, 0.44, 0.10, 0.40);
       const armLen = 3.3;
       const segs = 7;
       const pivotY = gb + 0.96;
@@ -1629,9 +1960,9 @@ export class LandmarkManager {
         const ax = bx + armDir * dist * Math.cos(liftAngle);
         const ay = pivotY + dist * Math.sin(liftAngle);
         const mat = (s % 2 === 0) ? mBarrierRed : this.mStoneWhite;
-        this._pushBox(mat, ax, ay, gateZ, armLen / segs - 0.02, 0.09, 0.06, 0, 0, armDir * liftAngle, false);
+        box(mat, ax, ay, gateZ, armLen / segs - 0.02, 0.09, 0.06, 0, 0, armDir * liftAngle, false);
       }
-      this.newColumns.push({ x: bx, z: gateZ, botY: gb - 0.65, refY: gb, tag: 'nanpoVehicleBarrier', ownerBuildingId: 'bld_gate_south_main', roadClr: this._roadClr(bx, gateZ) });
+      column({ x: bx, z: gateZ, botY: gb - 0.65, refY: gb, tag: 'nanpoVehicleBarrier', ownerBuildingId: 'bld_gate_south_main', roadClr: this._roadClr(bx, gateZ) });
     }
 
     // 2d. 左右延伸校园铁艺围墙栅栏（从两座保安亭向东西衔接校园外围墙两端，无缝闭合）
@@ -1643,26 +1974,26 @@ export class LandmarkManager {
         const sx1 = x0 + (x1 - x0) * ((i + 1) / segN);
         const mx = (sx0 + sx1) * 0.5;
         const segW = Math.abs(sx1 - sx0);
-        const gm = this.campus.renderGroundY(mx, gateZ);
-        this._pushBox(this.mStoneWarm, mx, gm + 0.12, gateZ, segW + 0.04, 0.85, 0.28);
-        this._pushBox(this.mRailDark, mx, gm + 0.68, gateZ, segW, 0.07, 0.07);
-        this._pushBox(this.mRailDark, mx, gm + 2.05, gateZ, segW, 0.07, 0.07);
+        const gm = ground(mx, gateZ);
+        box(this.mStoneWarm, mx, gm + 0.12, gateZ, segW + 0.04, 0.85, 0.28);
+        box(this.mRailDark, mx, gm + 0.68, gateZ, segW, 0.07, 0.07);
+        box(this.mRailDark, mx, gm + 2.05, gateZ, segW, 0.07, 0.07);
         for (let p = 0; p < 5; p++) {
           const px = sx0 + (sx1 - sx0) * ((p + 0.5) / 5);
-          this._pushBox(this.mRailDark, px, gm + 1.38, gateZ, 0.045, 1.44, 0.045);
+          box(this.mRailDark, px, gm + 1.38, gateZ, 0.045, 1.44, 0.045);
         }
-        this._pushBox(this.mStoneLight, sx0, gm + 0.95, gateZ, 0.36, 2.45, 0.36);
+        box(this.mStoneLight, sx0, gm + 0.95, gateZ, 0.36, 2.45, 0.36);
       }
     };
-    buildIronFenceSpan(544.5, 548.4);
-    buildIronFenceSpan(568.5, 576.5);
+    buildIronFenceSpan(545.5, 548.4);
+    buildIronFenceSpan(568.5, 574.0);
 
     // 2e. 跨双保安亭上空的简洁现代南校门横梁门额（「南校门 · 礼士路」，净高 ≥4.8m 绝不挡车）
-    const archY = gGateCenter + 5.15;
-    this._pushBox(this.mSteelBrown, roadCX, archY, gateZ, 16.0, 1.18, 0.65);
-    this._pushBox(this.mGold, roadCX, archY + 0.64, gateZ, 16.3, 0.12, 0.72);
-    this._pushSignOnGroupFace('southGateSign', 6.8, 1.05, roadCX, archY, gateZ, 0, 0, 0, 0.35, 1);
-    this._pushSignOnGroupFace('southGateSign', 6.8, 1.05, roadCX, archY, gateZ, 0, 0, 0, 0.35, -1);
+    const archY = gGateCenter + 5.55;
+    box(this.mSteelBrown, roadCX, archY, gateZ, 16.0, 1.18, 0.65);
+    box(this.mGold, roadCX, archY + 0.64, gateZ, 16.3, 0.12, 0.72);
+    sign('southGateSign', 6.8, 1.05, roadCX, archY, gateZ, 0, 0, 0, 0.35, 1);
+    sign('southGateSign', 6.8, 1.05, roadCX, archY, gateZ, 0, 0, 0, 0.35, -1);
   }
 
   // ---------------- 9. 肖坝旅游车站 ----------------
@@ -1878,9 +2209,8 @@ export class LandmarkManager {
       if (placed.length >= 160) break;
     }
 
-    // 2) 全校多片重点花境：西校门广场花带、沫若湖滨水花带、图书馆/一教彩叶花境梯田、二食堂圆球苗木花园、半亩园/芳林园绿篱带
+    // 2) 全校多片重点花境：沫若湖滨水花带、图书馆/一教彩叶花境梯田、二食堂圆球苗木花园、半亩园/芳林园绿篱带
     const richZones = [
-      { box: [-108, -28, -72, 32], step: 7.2, style: 'floral' },    // 西校门缤纷花境
       { box: [105, -238, 455, -24], step: 8.5, style: 'floral' },   // 沫若湖环湖与文心岛繁花灌木
       { box: [738, -268, 835, -182], step: 6.5, style: 'terrace' }, // 一教周边红绿波浪彩叶花境
       { box: [545, -285, 625, -215], step: 6.8, style: 'ball' },    // 二食堂门前整齐圆球苗木花园（对照问学路航拍）
@@ -2019,6 +2349,7 @@ export class LandmarkManager {
       const L = Math.hypot(x1 - x0, z1 - z0);
       const subN = Math.max(1, Math.ceil(L / 3.2));
       const segYaw = Math.atan2(x1 - x0, z1 - z0);
+      this.campus.barriers.push([x0,z0,x1,z1,.38]);
       for (let k = 0; k < subN; k++) {
         const ta = k / subN, tb = (k + 1) / subN, tm = (ta + tb) * 0.5;
         const mx = x0 + (x1 - x0) * tm, mz = z0 + (z1 - z0) * tm;
@@ -2202,7 +2533,7 @@ export class LandmarkManager {
     };
   }
 
-  // ---------------- 20 枚悬浮地标铭牌 ----------------
+  // ---------------- 24 枚悬浮地标铭牌 ----------------
   _buildLabelsDOM() {
     const labels = this.bp.labels || [];
     this.labelItems = labels.map((l, idx) => {
@@ -2222,7 +2553,7 @@ export class LandmarkManager {
       let anchorY = this.campus.renderGroundY(l.x, l.z);
       if (l.useWaterY !== undefined) anchorY = l.useWaterY;
       else if (l.anchorId) {
-        const b = this.bundle.buildings.find(x => x.id === l.anchorId);
+        const b = this.terrain.allObbs.find(x => x.id === l.anchorId);
         if (b) anchorY = b.baseRelY + b.h;
       }
       return { raw: l, el, y: anchorY + (l.yOff || 5), prio: l.prio || 50, estW: Array.from(l.name).length * 13 + 34 };
@@ -2269,7 +2600,7 @@ export class LandmarkManager {
       const im = this.campus.mainStandSeatIM;
       const c = new THREE.Color();
       for (let i = 0; i < im.count; i++) {
-        c.set(is2014 ? (this.standSeatColor2014 || '#B8A88E') : (this.standSeatColors2026 ? this.standSeatColors2026[i % this.standSeatColors2026.length] : '#E4573D'));
+        c.set(is2014 ? (this.standSeatColor2014 || '#B8A88E') : (this.standSeatColors2026 ? this.standSeatColors2026[im.userData.zones[i] % this.standSeatColors2026.length] : '#E4573D'));
         im.setColorAt(i, c);
       }
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -2388,8 +2719,12 @@ export class LandmarkManager {
           const narrowTag = W < 540;
           const padX = narrowTag ? 12 : 80;
           const minY = narrowTag ? 42 : 84;
-          const halfTagW = narrowTag ? 105 : 125;
-          if (sx > padX && sx < W - padX && sy > minY && sy < H - 40) {
+          const halfTagW = narrowTag ? 95 : 146;
+          const tagText = narrowTag ? '2011—2014 · 运动场改建前' : '⏳ 2011—2014 · 母校旧时光（运动场改建前）';
+          if (this.eraAmberTag.textContent!==tagText) this.eraAmberTag.textContent=tagText;
+          const onMap = sx > padX && sx < W-padX;
+          if (sy > minY && sy < H-40 && (onMap || narrowTag)) {
+            if (!onMap) this.eraAmberTag.textContent=sx<0 ? '← '+tagText : tagText+' →';
             const cx = Math.max(halfTagW + 6, Math.min(W - halfTagW - 6, sx));
             for (const off of [0, -34, 34, -68, 68]) {
               const py = sy + off;
@@ -2416,11 +2751,11 @@ export class LandmarkManager {
 
     const isNarrow = W < 540;
     const edgePadX = isNarrow ? 18 : 72;
-    const topLimY = isNarrow ? 56 : 86;
-    const estFW = isNarrow ? 92 : 132;
+    const topLimY = isNarrow ? 83 : 86;
+    const estFW = isNarrow ? 92 : 148;
     let visF = 0;
     for (const it of this.eraFloaterItems) {
-      if (!isEraBadgeMode || !this.labelsVisible) { it.el.style.display = 'none'; continue; }
+      if (!isEraBadgeMode || !this.labelsVisible || (isNarrow && visF>=8)) { it.el.style.display = 'none'; continue; }
       this._tmpV.set(it.f.x, it.f.y, it.f.z);
       this._tmpV.project(cam);
       if (this._tmpV.z < -1 || this._tmpV.z > 1) { it.el.style.display = 'none'; continue; }
@@ -2445,6 +2780,7 @@ export class LandmarkManager {
       visF++;
     }
     this.lastVisibleEraFloaters = visF;
+    let shown=0;
     if (!showMain) {
       for (const it of this.labelItems) it.el.style.display = 'none';
     } else {
@@ -2452,7 +2788,7 @@ export class LandmarkManager {
         const l = it.raw;
         this._tmpV.set(l.x, it.y, l.z);
         const dist = cam.position.distanceTo(this._tmpV);
-        if (dist > 1500) { it.el.style.display = 'none'; continue; }
+        if (dist > 1500 || (isNarrow && (isEraBadgeMode || shown>=8))) { it.el.style.display = 'none'; continue; }
         this._tmpV.project(cam);
         if (this._tmpV.z < -1 || this._tmpV.z > 1) { it.el.style.display = 'none'; continue; }
         const sx = (this._tmpV.x * 0.5 + 0.5) * W;
@@ -2463,7 +2799,7 @@ export class LandmarkManager {
         const topSafe = 24;
 
         let chosenY = -1;
-        const offsets = [0, -32, 32, -64, 64];
+        const offsets = isNarrow ? [0,-35,35] : [0, -32, 32, -64, 64];
         for (const off of offsets) {
           const py = sy - 8 + off;
           const half = halfW;
@@ -2479,6 +2815,7 @@ export class LandmarkManager {
           if (!overlap) { chosenY = py; placed.push(rect); break; }
         }
         if (chosenY < 0) { it.el.style.display = 'none'; continue; }
+        shown++;
         it.el.style.left = cx.toFixed(1) + 'px';
         it.el.style.top = chosenY.toFixed(1) + 'px';
         it.el.style.display = 'block';
@@ -2559,7 +2896,9 @@ export class LandmarkManager {
         colOBB === 0 && colRoad === 0 && colClear4m === 0 && colFloating === 0 &&
         treeRoadOrOBB === 0 && treeInWater === 0 && treeFloating === 0 &&
         shrubFloating === 0 && shrubHalfBuried === 0 && shrubInOBB === 0 && shrubRoad === 0 &&
-        slopedRails === 0 && this.labelItems.length === 20 && this.southSlopeBuiltIds.length === 21 &&
+        slopedRails === 0 && this.labelItems.length === 24 &&
+        new Set(this.labelItems.map(item => item.raw.id)).size === 24 &&
+        this.labelItems.every(({raw:l}) => !l.anchorId || this.terrain.allObbs.some(b=>b.id===l.anchorId && b.x===l.x && b.z===l.z)) && this.southSlopeBuiltIds.length === 21 &&
         (this.stationPlaza ? this.stationPlaza.topY < this.stationPlaza.minTreadTop : true)
       ),
     };

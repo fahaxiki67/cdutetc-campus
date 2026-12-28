@@ -3,212 +3,261 @@
     {
       "id": "int_classroom",
       "interiorId": "int_classroom",
+      "label": "一教教室步入触发点",
+      "name": "第一教学楼 · 阶梯教室",
       "buildingId": "bld_t1",
-      "x": 793.1,
-      "z": -215.6,
-      "y": 34.854,
-      "facingRad": -2.0393,
-      "triggerRadiusM": 3.0,
-      "doorCapX": 790.0,
-      "doorCapZ": -224.0,
-      "forwardOffsetFromVestibuleFrontM": 2.5,
-      "lateralOffsetM": -8.4,
-      "roadClrM": -2.1,
-      "stairClrM": 8.0
+      "vestibuleTag": "main",
+      "x": 789.8,
+      "y": 34.01,
+      "z": -230.5,
+      "facingRad": -0.6435,
+      "triggerRadiusM": 2.8,
+      "distToVestibuleM": 3.0,
+      "distToNearestVestibuleM": 3.0,
+      "distToStepFrontM": 2.804,
+      "pinnedClean": true
     },
     {
       "id": "int_museum_hl1",
       "interiorId": "int_museum_hl1",
+      "label": "核聚变博物馆 HL-1 展厅步入触发点",
+      "name": "中国核聚变博物馆 · 展厅",
       "buildingId": "bld_museum",
-      "x": 648.674,
-      "z": -343.489,
-      "y": 20.869,
-      "facingRad": 3.0934,
-      "triggerRadiusM": 3.0,
-      "doorCapX": 646.4135,
-      "doorCapZ": -347.2695,
-      "forwardOffsetFromVestibuleFrontM": 2.8,
-      "lateralOffsetM": 2.8,
-      "roadClrM": 25.0,
-      "stairClrM": 8.0
+      "vestibuleTag": "main",
+      "x": 658.525,
+      "y": 20.8,
+      "z": -344.239,
+      "facingRad": -2.3643,
+      "triggerRadiusM": 2.8,
+      "pinnedClean": true,
+      "roadAccess": {
+        "roadId": "road_campus_wenxue",
+        "distToRoadCenterM": 42.96,
+        "roadWidthM": 7.2
+      }
     },
     {
       "id": "int_library",
       "interiorId": "int_library",
+      "label": "图书馆阅览区步入触发点",
+      "name": "图书馆 · 阅览室",
       "buildingId": "bld_lib",
-      "x": 711.9,
-      "z": -59.9,
-      "y": 22.022,
-      "facingRad": -2.9847,
-      "triggerRadiusM": 3.0,
-      "doorCapX": 703.5,
-      "doorCapZ": -63.0,
-      "forwardOffsetFromVestibuleFrontM": 2.5,
-      "lateralOffsetM": 8.4,
-      "roadClrM": 4.84,
-      "stairClrM": 8.0
+      "vestibuleTag": "main",
+      "x": 703.5,
+      "y": 21.4,
+      "z": -57.5,
+      "facingRad": 0,
+      "triggerRadiusM": 2.8,
+      "pinnedClean": true,
+      "roadAccess": {
+        "roadId": "road_campus_xiwu",
+        "distToRoadCenterM": 7.14,
+        "roadWidthM": 8.6
+      }
     },
     {
       "id": "int_canteen",
       "interiorId": "int_canteen",
+      "label": "二食堂明档大厅步入触发点",
+      "name": "第二食堂 · 就餐大厅",
       "buildingId": "bld_canteen2",
-      "x": 604.967,
-      "z": -261.965,
-      "y": 19.732,
-      "facingRad": -1.5775,
-      "triggerRadiusM": 3.0,
-      "doorCapX": 600.0002,
-      "doorCapZ": -269.4146,
-      "forwardOffsetFromVestibuleFrontM": 2.5,
-      "lateralOffsetM": -8.4,
-      "roadClrM": -0.44,
-      "stairClrM": 8.0
+      "vestibuleTag": "main",
+      "x": 596.249,
+      "y": 18.82,
+      "z": -281.547,
+      "facingRad": -0.409,
+      "triggerRadiusM": 2.8,
+      "roadAccess": {
+        "roadId": "road_campus_wanjing_n",
+        "distToRoadCenterM": 2.77,
+        "roadWidthM": 6.0
+      },
+      "pinnedClean": true
     },
     {
       "id": "int_dorm",
       "interiorId": "int_dorm",
+      "label": "半亩园样板宿舍步入触发点",
+      "name": "学生宿舍 · 寝室样板",
       "buildingId": "bld_bmy_nw",
-      "x": 488.4,
-      "z": -41.1,
-      "y": 24.132,
-      "facingRad": -0.1526,
-      "triggerRadiusM": 3.0,
-      "doorCapX": 485.0,
-      "doorCapZ": -38.0,
-      "forwardOffsetFromVestibuleFrontM": 2.5,
-      "lateralOffsetM": -3.4,
-      "roadClrM": 1.2,
-      "stairClrM": 8.0
+      "vestibuleTag": "main",
+      "x": 480.92,
+      "y": 24.6,
+      "z": -46.08,
+      "facingRad": 0.9273,
+      "triggerRadiusM": 2.8,
+      "roadAccess": {
+        "roadId": "road_campus_xiwu",
+        "distToRoadCenterM": 5.68,
+        "roadWidthM": 8.6
+      },
+      "pinnedClean": true
     },
     {
       "id": "int_auditorium",
       "interiorId": "int_auditorium",
-      "buildingId": "bld_lib",
-      "x": 700.7,
-      "z": -59.9,
-      "y": 21.794,
-      "facingRad": 3.0889,
-      "triggerRadiusM": 3.0,
-      "doorCapX": 703.5,
-      "doorCapZ": -63.0,
-      "forwardOffsetFromVestibuleFrontM": 2.5,
-      "lateralOffsetM": -2.8,
-      "roadClrM": 4.73,
-      "stairClrM": 8.0
+      "label": "青年影院 · 礼堂",
+      "name": "理工青年影院 · 礼堂",
+      "buildingId": "bld_cinema",
+      "vestibuleTag": "auditorium",
+      "x": 765,
+      "y": 24.4,
+      "z": -69,
+      "facingRad": 0.0,
+      "triggerRadiusM": 2.8,
+      "pinnedClean": true,
+      "roadAccess": {
+        "roadId": "road_campus_xiwu",
+        "distToRoadCenterM": 24.43,
+        "roadWidthM": 8.6
+      }
     }
   ],
   "stamps": [
     {
       "id": "stamp_gate",
+      "text": "西校门",
+      "stampColor": "#A93226",
       "linkedBuildingId": "bld_gate_west_main",
-      "origLinkedBuildingId": "bld_gate_west_main",
-      "x": -52.9,
-      "z": -13.5,
-      "y": 1.959,
+      "x": 22,
+      "z": -33,
+      "y": 1.85,
       "facingRad": -0.6435,
-      "triggerRadiusM": 5.0,
-      "doorCapX": -56.0,
-      "doorCapZ": -6.0,
-      "forwardOffsetFromVestibuleFrontM": 2.5,
-      "lateralOffsetM": 7.5,
-      "roadClrM": 1.0,
-      "stairClrM": 2.64
+      "triggerRadiusM": 6.0,
+      "roadAccess": {
+        "roadId": "road_campus_xiwu",
+        "distToRoadCenterM": 6.09,
+        "roadWidthM": 8.6
+      },
+      "desc": "红褐双翼之间，三根旗杆立在校名卧石后方。",
+      "anchorBuildingId": "bld_gate_west_main",
+      "pinnedClean": true
     },
     {
       "id": "stamp_585",
+      "text": "核聚变博物馆",
+      "stampColor": "#8E44AD",
       "linkedBuildingId": "bld_museum",
-      "origLinkedBuildingId": "bld_museum",
-      "x": 642.193,
-      "z": -344.772,
-      "y": 21.199,
+      "x": 664.426,
+      "z": -348.005,
+      "y": 21.12,
       "facingRad": 2.1178,
-      "triggerRadiusM": 5.0,
-      "doorCapX": 646.4135,
-      "doorCapZ": -347.2695,
-      "forwardOffsetFromVestibuleFrontM": 2.5,
-      "lateralOffsetM": -3.8,
-      "roadClrM": 25.0,
-      "stairClrM": 8.0
+      "triggerRadiusM": 6.0,
+      "roadAccess": {
+        "roadId": "road_campus_wenxue",
+        "distToRoadCenterM": 43.22,
+        "roadWidthM": 7.2
+      },
+      "desc": "HL-1中国环流器一号安家处，博物馆2012年11月28日开馆，国保碑落国务院2019年10月7日公布。",
+      "anchorBuildingId": "bld_museum",
+      "vestibuleX": 655.835,
+      "vestibuleZ": -348.454,
+      "pinnedClean": true
     },
     {
       "id": "stamp_lib",
+      "text": "图书馆",
+      "stampColor": "#2E5EAA",
       "linkedBuildingId": "bld_lib",
-      "origLinkedBuildingId": "bld_lib",
-      "x": 664.9,
-      "z": -107.5,
-      "y": 20.718,
+      "x": 712.8,
+      "z": -56.9,
+      "y": 22.335,
       "facingRad": 2.2678,
-      "triggerRadiusM": 5.0,
-      "doorCapX": 668.0,
-      "doorCapZ": -113.0,
-      "forwardOffsetFromVestibuleFrontM": 2.5,
-      "lateralOffsetM": 5.5,
-      "roadClrM": 8.34,
-      "stairClrM": 8.0
+      "triggerRadiusM": 6.0,
+      "roadAccess": {
+        "roadId": "road_campus_lake_s",
+        "distToRoadCenterM": 0.66,
+        "roadWidthM": 5.0,
+        "placementTier": 1
+      },
+      "desc": "中轴核心公共建筑，馆藏书架与阅览室连通，公开建筑面积有2万余㎡与26259.41㎡两种口径。",
+      "anchorBuildingId": "bld_lib",
+      "vestibuleX": 703.5,
+      "vestibuleZ": -63.0,
+      "distToVestibuleM": 2.804,
+      "distToNearestVestibuleM": 2.804,
+      "distToStepFrontM": 2.593,
+      "pinnedClean": true
     },
     {
       "id": "stamp_teach",
+      "text": "教学楼群",
+      "stampColor": "#D68910",
       "linkedBuildingId": "bld_t1",
-      "origLinkedBuildingId": "bld_t1",
-      "x": 793.1,
-      "z": -224.0,
-      "y": 35.205,
+      "x": 789.8,
+      "z": -217.5,
+      "y": 34.01,
       "facingRad": -2.4446,
-      "triggerRadiusM": 5.0,
-      "doorCapX": 790.0,
-      "doorCapZ": -224.0,
-      "forwardOffsetFromVestibuleFrontM": 2.5,
-      "lateralOffsetM": 0.0,
-      "roadClrM": -2.1,
-      "stairClrM": 8.0
+      "triggerRadiusM": 6.0,
+      "roadAccess": {
+        "roadId": "road_campus_wenxue",
+        "distToRoadCenterM": 0.5,
+        "roadWidthM": 14.0,
+        "placementTier": 1
+      },
+      "desc": "明黄色外墙教学楼群与坡顶门廊，教室里推拉绿黑板配投影幕布。",
+      "anchorBuildingId": "bld_t1",
+      "vestibuleX": 790.0,
+      "vestibuleZ": -224.0,
+      "distToVestibuleM": 2.804,
+      "distToNearestVestibuleM": 2.804,
+      "distToStepFrontM": 2.593,
+      "pinnedClean": true
     },
     {
       "id": "stamp_track",
-      "linkedBuildingId": "bld_track_stand",
-      "origLinkedBuildingId": "bld_track_main",
-      "x": 886.89,
-      "z": 153.388,
-      "y": 26.755,
+      "text": "主运动场",
+      "stampColor": "#1E8449",
+      "linkedBuildingId": "bld_track_main",
+      "x": 804,
+      "z": 118,
+      "y": 22.62,
       "facingRad": -0.9435,
-      "triggerRadiusM": 5.0,
-      "doorCapX": 879.5201,
-      "doorCapZ": 149.9904,
-      "forwardOffsetFromVestibuleFrontM": 2.5,
-      "lateralOffsetM": 7.5,
-      "roadClrM": 26.98,
-      "stairClrM": 8.0
+      "triggerRadiusM": 6.0,
+      "roadAccess": {
+        "roadId": "road_campus_chenxi_e",
+        "distToRoadCenterM": 8.0,
+        "roadWidthM": 6.4
+      },
+      "desc": "东西向大田径场，南侧白色张拉膜看台，2012年运动会实拍已见看台与跑道。",
+      "anchorBuildingId": "bld_track_main",
+      "pinnedClean": true
     },
     {
       "id": "stamp_lake",
-      "linkedBuildingId": "bld_wj_c_south",
-      "origLinkedBuildingId": "bld_pavilion_lake",
-      "x": 196.0,
-      "z": -193.85,
-      "y": 13.389,
+      "text": "沫若湖",
+      "stampColor": "#2471A3",
+      "linkedBuildingId": "bld_pavilion_lake",
+      "x": 195.13,
+      "z": -194.85,
+      "y": 13.49,
       "facingRad": -2.2143,
-      "triggerRadiusM": 5.0,
-      "doorCapX": 191.0,
-      "doorCapZ": -197.65,
-      "forwardOffsetFromVestibuleFrontM": 3.2,
-      "lateralOffsetM": 5.0,
-      "roadClrM": 31.17,
-      "stairClrM": 8.0
+      "triggerRadiusM": 6.0,
+      "roadAccess": {
+        "roadId": "road_campus_lake_w",
+        "distToRoadCenterM": 3.99,
+        "roadWidthM": 4.2
+      },
+      "desc": "湖岸条石挡墙、亲水廊亭与四季蔷薇，山城校园里的慢步角落。",
+      "anchorBuildingId": "bld_pavilion_lake",
+      "pinnedClean": true
     },
     {
       "id": "stamp_nanpo",
-      "linkedBuildingId": "bld_gatehouse_south",
-      "origLinkedBuildingId": "bld_gate_south_main",
-      "x": 531.5,
-      "z": 292.0,
-      "y": -3.86,
+      "text": "南坡通学坡道",
+      "stampColor": "#B9770E",
+      "x": 537.426,
+      "z": 221,
+      "y": 0.31,
       "facingRad": -0.588,
-      "triggerRadiusM": 5.0,
-      "doorCapX": 535.0,
-      "doorCapZ": 312.0,
-      "forwardOffsetFromVestibuleFrontM": 2.5,
-      "lateralOffsetM": 9.0,
-      "roadClrM": 8.24,
-      "stairClrM": 22.2
+      "triggerRadiusM": 6.0,
+      "roadAccess": {
+        "roadId": "road_campus_lishi",
+        "distToRoadCenterM": 3.91,
+        "roadWidthM": 6.2
+      },
+      "desc": "从肖坝路坡脚上行，经过五八五医院与南校门，到坡顶接上西物大道。",
+      "pinnedClean": true
     }
   ],
   "npcs": [
@@ -216,165 +265,119 @@
       "id": "npc_nanpo",
       "name": "南坡路口早点铺阿姨",
       "text": "“包子豆浆拿好，跑快点，上山铃响了可不等人！”",
-      "linkedBuildingId": "bld_gate_south_main",
-      "x": 516.8,
+      "x": 518,
       "z": 294.5,
-      "y": -3.54,
-      "facingRad": 1.25,
-      "origSpotXZ": [
-        515.0,
-        316.0
-      ],
-      "offsetFromOrigSpotM": 7.6,
+      "y": -3.4,
+      "facingRad": -0.4049,
       "roadAccess": {
         "roadId": "road_campus_lishi",
-        "distToRoadCenterM": 0.78,
-        "roadWidthM": 9.0,
-        "placementTier": 1
+        "distToRoadCenterM": 5.28,
+        "roadWidthM": 6.2
       },
       "surfaceType": "硬化道路路肩/广场边缘（0落入建筑与场地OBB，0落水）",
-      "adjustedFromOrig": true,
-      "roadClrM": 5.7
+      "pinnedClean": true
     },
     {
       "id": "npc_suguan",
       "name": "半亩园宿管阿姨",
       "text": "“晚归登记一下。洗衣机在楼下，衣服别忘了拿！”",
       "linkedBuildingId": "bld_bmy_nw",
-      "x": 484.0,
-      "z": -37.0,
-      "y": 23.64,
+      "x": 483,
+      "z": -45.73,
+      "y": 24.6,
       "facingRad": 0.0345,
-      "origSpotXZ": [
-        485.0,
-        -19.0
-      ],
-      "offsetFromOrigSpotM": 29.0,
       "roadAccess": {
         "roadId": "road_campus_xiwu",
-        "distToRoadCenterM": 0.27,
-        "roadWidthM": 12.0,
-        "placementTier": 1
+        "distToRoadCenterM": 5.99,
+        "roadWidthM": 8.6
       },
       "surfaceType": "硬化道路路肩/广场边缘（0落入建筑与场地OBB，0落水）",
-      "adjustedFromOrig": true,
-      "roadClrM": 5.25
+      "pinnedClean": true
     },
     {
       "id": "npc_canteen",
       "name": "二食堂窗口师傅",
       "text": "“同学吃面还是吃米饭？汤多给你舀一勺。”",
       "linkedBuildingId": "bld_canteen2",
-      "x": 606.578,
-      "z": -290.978,
-      "y": 18.992,
+      "x": 597.946,
+      "z": -276.739,
+      "y": 18.9,
       "facingRad": -0.9441,
-      "origSpotXZ": [
-        569.8,
-        -262.2
-      ],
-      "offsetFromOrigSpotM": 35.8,
       "roadAccess": {
-        "roadId": "road_osm_13",
-        "distToRoadCenterM": 0.04,
-        "roadWidthM": 10.0,
-        "placementTier": 1
+        "roadId": "road_campus_wanjing_n",
+        "distToRoadCenterM": 4.37,
+        "roadWidthM": 6.0
       },
       "surfaceType": "硬化道路路肩/广场边缘（0落入建筑与场地OBB，0落水）",
-      "adjustedFromOrig": true,
-      "roadClrM": 5.65
+      "pinnedClean": true
     },
     {
       "id": "npc_lib",
       "name": "图书馆阅览室老师",
       "text": "“靠窗的位置有插座，走的时候记得把椅子归位。”",
       "linkedBuildingId": "bld_lib",
-      "x": 744.312,
-      "z": -108.761,
-      "y": 24.595,
+      "x": 720,
+      "z": -59,
+      "y": 22.14,
       "facingRad": -1.8457,
-      "origSpotXZ": [
-        703.5,
-        -113.0
-      ],
-      "offsetFromOrigSpotM": 40.5,
       "roadAccess": {
-        "roadId": "road_campus_lake_s",
-        "distToRoadCenterM": 0.03,
-        "roadWidthM": 5.0,
-        "placementTier": 1
+        "roadId": "road_campus_xiwu",
+        "distToRoadCenterM": 9.74,
+        "roadWidthM": 8.6
       },
       "surfaceType": "硬化道路路肩/广场边缘（0落入建筑与场地OBB，0落水）",
-      "adjustedFromOrig": true,
-      "roadClrM": 4.52
+      "pinnedClean": true
     },
     {
       "id": "npc_museum",
       "name": "博物馆讲解员",
       "text": "“别急着拍照，先看中间这一圈橙红色的环——它1984年就在这儿了。”",
       "linkedBuildingId": "bld_museum",
-      "x": 607.0,
-      "z": -338.0,
-      "y": 20.55,
+      "x": 652.624,
+      "z": -340.473,
+      "y": 20.31,
       "facingRad": 2.2254,
-      "origSpotXZ": [
-        650.0,
-        -371.0
-      ],
-      "offsetFromOrigSpotM": 54.2,
       "roadAccess": {
-        "roadId": "road_osm_13",
-        "distToRoadCenterM": 36.61,
-        "roadWidthM": 10.0,
-        "placementTier": 3
+        "roadId": "road_campus_wenxue",
+        "distToRoadCenterM": 42.75,
+        "roadWidthM": 7.2
       },
-      "surfaceType": "硬化道路路肩/广场边缘（0落入建筑与场地OBB，0落水）"
+      "surfaceType": "硬化道路路肩/广场边缘（0落入建筑与场地OBB，0落水）",
+      "pinnedClean": true
     },
     {
       "id": "npc_track",
       "name": "操场夜跑同学",
       "text": "“南边看台的风最凉快，跑完两圈再去南坡吃宵夜！”",
       "linkedBuildingId": "bld_track_main",
-      "x": 805.0,
-      "z": 154.0,
+      "x": 805,
+      "z": 154,
       "y": 24.34,
       "facingRad": -0.6032,
-      "origSpotXZ": [
-        890.0,
-        84.0
-      ],
-      "offsetFromOrigSpotM": 54.6,
       "roadAccess": {
-        "roadId": "road_osm_04",
-        "distToRoadCenterM": 25.73,
-        "roadWidthM": 10.0,
-        "placementTier": 3
+        "roadId": "road_campus_chenxi_e",
+        "distToRoadCenterM": 9.0,
+        "roadWidthM": 6.4
       },
       "surfaceType": "硬化道路路肩/广场边缘（0落入建筑与场地OBB，0落水）",
-      "adjustedFromOrig": true,
-      "roadClrM": 17.26
+      "pinnedClean": true
     },
     {
       "id": "npc_station",
       "name": "肖坝旅游车站司机",
       "text": "“去峨眉还是去市区？车票拿稳，车马上发车咯。”",
       "linkedBuildingId": "bld_station_main",
-      "x": 888.0,
-      "z": 465.0,
-      "y": -3.95,
+      "x": 891.5,
+      "z": 465,
+      "y": -3.88,
       "facingRad": 1.5143,
-      "origSpotXZ": [
-        941.0,
-        468.0
-      ],
-      "offsetFromOrigSpotM": 53.1,
       "roadAccess": {
-        "roadId": "road_osm_06",
-        "distToRoadCenterM": 20.51,
-        "roadWidthM": 14.0,
-        "placementTier": 3
+        "roadId": "road_station_access",
+        "distToRoadCenterM": 5.0,
+        "roadWidthM": 7.2
       },
-      "surfaceType": "硬化道路路肩/广场边缘（0落入建筑与场地OBB，0落水）"
+      "surfaceType": "硬化道路路肩/广场边缘（0落入建筑与场地OBB，0落水）",
+      "pinnedClean": true
     }
   ]
 }

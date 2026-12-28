@@ -23,9 +23,9 @@ export class GradedTerrain {
     this.elev = gradedObj.elevations;
     this.waterBodies = gradedObj.waterBodies || [];
     this.pads = gradedObj.pads || [];
-    this.houseObbs = bundle.buildings.filter(b => !EXEMPT_CATS.has(b.cat));
-    this.allObbs = bundle.buildings;
-    this.doorPads = (doorPads || []).map(d => ({ x: d.x, z: d.z, padRelY: d.padRelY }));
+    this.allObbs = bundle.buildings.concat(bundle.landmarkFootprints || [],bundle.lakeCourt);
+    this.houseObbs = this.allObbs.filter(b => b.cat !== 'gate' && !EXEMPT_CATS.has(b.cat));
+    this.doorPads = (doorPads || []).map(d => ({ bid:d.bid, x: d.x, z: d.z, padRelY: d.padRelY }));
 
     this.padBuckets = new Map();
     this.nonExPadBuckets = new Map();
@@ -112,6 +112,11 @@ export class GradedTerrain {
     let out = y;
     for (const dp of cand) {
       const dx = x - dp.x, dz = z - dp.z;
+      // 按 10 m 网格支撑入口前后两排顶点，限于两处门前，避开相邻医院与车道。
+      if ((dp.bid==='bld_bmy_es' || dp.bid==='bld_track_stand') && Math.abs(dx)<(dp.bid==='bld_track_stand'?11:6) && dz>=-4 && dz<8.5) {
+        out=dp.padRelY-.26;
+        continue;
+      }
       if (Math.abs(dx) > 8.5 || Math.abs(dz) > 8.5) continue;
       const d = Math.hypot(dx, dz);
       if (d < 8.5) {
@@ -246,9 +251,9 @@ export class GradedTerrain {
     this.meshVertY = new Float32Array(rnx * rnz);
 
     // 乐山湿润多雨的明润鲜翠草坡色阶（校内）vs 低调柔暖灰城市背景底色（校外周边街区，保留北山绿心公园翠绿）
-    const cLow = new THREE.Color('#95cf72');
-    const cMid = new THREE.Color('#77be5a');
-    const cHigh = new THREE.Color('#5ba647');
+    const cLow = new THREE.Color('#a5be80');
+    const cMid = new THREE.Color('#9db784');
+    const cHigh = new THREE.Color('#8da67b');
     const cFlat = new THREE.Color('#e2dfd2');
     const cBank = new THREE.Color('#86b064');
     const cWaterBed = new THREE.Color('#427c74');
@@ -298,7 +303,7 @@ export class GradedTerrain {
         }
         if (isLakePoly) tmp.copy(cWaterBed);
         else if (this._nearLakeBank(x, z, 6.0)) tmp.lerp(cBank, 0.45);
-        const n = Math.sin(x * 0.37 + z * 0.23) * Math.cos(z * 0.41 - x * 0.19) * 0.02;
+        const n = Math.sin(x * 0.091 + z * 0.043) * Math.cos(z * 0.113 - x * 0.052) * 0.03;
         colors[idx * 3] = tmp.r + n;
         colors[idx * 3 + 1] = tmp.g + n;
         colors[idx * 3 + 2] = tmp.b + n;
@@ -323,17 +328,18 @@ export class GradedTerrain {
     geo.computeVertexNormals();
 
     // 草地无缝贴图（平铺比例直接在 UV 上乘，共享一张纹理）
-    const uvScaleX = (this.maxX - this.minX) / 25.0, uvScaleZ = (this.maxZ - this.minZ) / 25.0;
+    const uvScaleX = (this.maxX - this.minX) / 43, uvScaleZ = (this.maxZ - this.minZ) / 43;
     for (let k = 0; k < uvs.length; k += 2) {
-      uvs[k] *= uvScaleX;
-      uvs[k + 1] *= uvScaleZ;
+      const x=uvs[k]*uvScaleX, z=uvs[k+1]*uvScaleZ;
+      uvs[k]=x+.4*Math.sin(z*1.1)+.21*Math.cos(x*1.9);
+      uvs[k+1]=z+.37*Math.sin(x*1.8)+.22*Math.sin(z*1.5);
     }
     geo.attributes.uv.needsUpdate = true;
 
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.95, metalness: 0.0, flatShading: false,
     });
-    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/grass_meadow.webp?v=7';
+    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/forest_hillside.webp?v=8';
     new THREE.TextureLoader().load(texUrl, (tex) => {
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
@@ -403,7 +409,7 @@ export class GradedTerrain {
   _buildWaterBodies() {
     // 碧翠透亮带微光反射的沫若湖与大渡河水面材质（物理菲涅尔高光感）
     const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x26898c,
+      color: 0x457f78,
       emissive: 0x0b363a,
       emissiveIntensity: 0.24,
       roughness: 0.14,
@@ -412,8 +418,6 @@ export class GradedTerrain {
       side: THREE.DoubleSide,
     });
     this.waterMat = waterMat;
-    const bankMat = new THREE.MeshStandardMaterial({ color: 0xbcb7aa, roughness: 0.86 });
-    const unitBox = new THREE.BoxGeometry(1, 1, 1);
     this._waterQuadCells = new Set();
 
     // 1) 大渡河：严格恒定 waterRelY + 0.12 水平面（原 polygon 完整保留）
@@ -441,7 +445,6 @@ export class GradedTerrain {
       groups.get(key).polys.push(wb.polygonXZ);
     }
     const CELL = 3.0;
-    const tmpMat = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpP = new THREE.Vector3(), tmpS = new THREE.Vector3();
     for (const [gk, grp] of groups) {
       const WY = grp.waterRelY + 0.12;
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -524,50 +527,13 @@ export class GradedTerrain {
         this.group.add(mesh);
         this.waterMeshes.push(mesh);
       }
-      // 驳岸石坎：仅沿「水格与非水格交界」布置低矮嵌入式石坎（顶面仅高出水面 4cm，底部深埋水下 0.55m），绝不围悬空水泥框
-      const bankM = [];
-      for (let i = 0; i < nx - 1; i++) {
-        for (let j = 0; j < nz - 1; j++) {
-          const a = i * nz + j, b = (i + 1) * nz + j, c = i * nz + (j + 1), d = (i + 1) * nz + (j + 1);
-          if (!(flood[a] && flood[b] && flood[c] && flood[d])) continue;
-          const x0 = minX + i * CELL, x1 = x0 + CELL, z0 = minZ + j * CELL, z1 = z0 + CELL;
-          const edges = [
-            [!flood[i * nz + Math.max(0, j - 1)] || j === 0, (x0 + x1) * 0.5, z0, 0, true],
-            [i + 2 >= nx || !flood[(i + 1) * nz + j], x1, (z0 + z1) * 0.5, Math.PI * 0.5, true],
-            [j + 2 >= nz || !flood[i * nz + (j + 1)], (x0 + x1) * 0.5, z1, 0, true],
-            [i === 0 || !flood[(i - 1) * nz + j], x0, (z0 + z1) * 0.5, Math.PI * 0.5, true],
-          ];
-          for (const [need, cx, cz, ry] of edges) {
-            if (!need) continue;
-            const topY = WY + 0.035, botY = WY - 0.55;
-            tmpQ.setFromEuler(new THREE.Euler(0, ry, 0));
-            tmpP.set(cx, (topY + botY) * 0.5, cz);
-            tmpS.set(0.32, topY - botY, CELL + 0.08);
-            tmpMat.compose(tmpP, tmpQ, tmpS);
-            bankM.push(tmpMat.clone());
-          }
-        }
-      }
-      if (bankM.length) {
-        const bm = new THREE.InstancedMesh(unitBox, bankMat, bankM.length);
-        bankM.forEach((m, k) => bm.setMatrixAt(k, m));
-        bm.instanceMatrix.needsUpdate = true;
-        bm.name = 'lakeBankCurbs_' + gk;
-        this.group.add(bm);
-      }
+      // 统一在道路裁切后建立岸线。
     }
   }
 
   pruneWaterWithRoads(roadClearanceFn, minComponentCells = 50) {
     const CELL = 3.0;
-    let bankMat = null;
-    for (const ch of [...this.group.children]) {
-      if (ch.name && ch.name.startsWith('lakeBankCurbs_')) {
-        if (!bankMat) bankMat = ch.material;
-        if (ch.parent) ch.parent.remove(ch);
-      }
-    }
-    if (!bankMat) bankMat = new THREE.MeshLambertMaterial({ color: 0xd8d2c4 });
+    const bankMat=new THREE.MeshStandardMaterial({color:0x908b76,roughness:.91});
     this._waterQuadCells.clear();
     const stats = { beforeQuads: 0, afterQuads: 0, removedRoadOrBuildingQuads: 0, removedSmallComponentQuads: 0, bankSegmentsAfter: 0 };
     const tmpMat = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpP = new THREE.Vector3(), tmpS = new THREE.Vector3();
@@ -588,9 +554,7 @@ export class GradedTerrain {
         const obbHit = !!this.pointInBuildingOBB(cx, cz, false);
         if (obbHit || Math.min(...rcs) < 0.45) { stats.removedRoadOrBuildingQuads++; continue; }
         const gx = Math.round(x0 / CELL), gz = Math.round(z0 / CELL);
-        const arr = [];
-        for (let k = 0; k < 18; k++) arr.push(p.array[i * 3 + k]);
-        cellMap.set(gx + ',' + gz, { gx, gz, x0, z0, cx, cz, WY, arr });
+        cellMap.set(gx + ',' + gz, {gx,gz,WY});
       }
       // 连通域规模过滤：剔除零散细条水面（保留真实湖湾水体）
       const visited = new Set();
@@ -615,64 +579,67 @@ export class GradedTerrain {
       }
       const kept = [];
       for (const [ck, c] of cellMap) if (keepSet.has(ck)) kept.push(c);
-      const pos = [];
-      for (const c of kept) { pos.push(...c.arr); }
-      stats.afterQuads += kept.length;
-      mesh.geometry.dispose();
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.computeVertexNormals();
-      geo.computeBoundingSphere();
-      mesh.geometry = geo;
-      mesh.userData.renderedQuads = kept.length;
-      for (const c of kept) this._waterQuadCells.add(c.gx + ',' + c.gz);
-
-      // 只沿最终保留水格与非水格交界且不占道路的边重建低矮嵌入式石坎（长轴严格顺岸，连续共线并段去零散短钉）
-      const bankM = [];
-      const hLines = new Map(), vLines = new Map();
-      const addLineEdge = (mapObj, lineKey, idx, fixedCoord, WY, midX, midZ) => {
-        if (rcSafe(midX, midZ) < 0.25) return;
-        if (!mapObj.has(lineKey)) mapObj.set(lineKey, { fixedCoord, cells: new Map() });
-        mapObj.get(lineKey).cells.set(idx, WY);
-      };
-      for (const c of kept) {
-        const { x0, z0, WY } = c, x1 = x0 + CELL, z1 = z0 + CELL;
-        const gx = Math.round(x0 / CELL), gz = Math.round(z0 / CELL);
-        if (!keepSet.has(gx + ',' + (gz - 1))) addLineEdge(hLines, 'z_' + z0.toFixed(2), gx, z0, WY, x0 + CELL * 0.5, z0);
-        if (!keepSet.has(gx + ',' + (gz + 1))) addLineEdge(hLines, 'z_' + z1.toFixed(2), gx, z1, WY, x0 + CELL * 0.5, z1);
-        if (!keepSet.has((gx - 1) + ',' + gz)) addLineEdge(vLines, 'x_' + x0.toFixed(2), gz, x0, WY, x0, z0 + CELL * 0.5);
-        if (!keepSet.has((gx + 1) + ',' + gz)) addLineEdge(vLines, 'x_' + x1.toFixed(2), gz, x1, WY, x1, z0 + CELL * 0.5);
-      }
-      tmpQ.setFromEuler(new THREE.Euler(0, 0, 0));
-      const emitRuns = (mapObj, alongX) => {
-        for (const info of mapObj.values()) {
-          const idxs = Array.from(info.cells.keys()).sort((a, b) => a - b);
-          let run = [];
-          const flush = () => {
-            if (run.length >= 2) {
-              const startIdx = run[0], count = run.length;
-              const lenM = count * CELL + 0.12;
-              const startCoord = startIdx * CELL;
-              const centerAlong = startCoord + count * CELL * 0.5;
-              const avgWY = run.reduce((acc, ii) => acc + info.cells.get(ii), 0) / count;
-              const topY = avgWY + 0.03, botY = avgWY - 0.55;
-              tmpP.set(alongX ? centerAlong : info.fixedCoord, (topY + botY) * 0.5, alongX ? info.fixedCoord : centerAlong);
-              if (alongX) tmpS.set(lenM, topY - botY, 0.34);
-              else tmpS.set(0.34, topY - botY, lenM);
-              tmpMat.compose(tmpP, tmpQ, tmpS);
-              bankM.push(tmpMat.clone());
-            }
-            run = [];
-          };
-          for (const ii of idxs) {
-            if (run.length && ii !== run[run.length - 1] + 1) flush();
-            run.push(ii);
-          }
-          if (run.length) flush();
+      // 相邻水格共用同一个岸角。凸角向内收，凹角只在原湖面边界与水位允许时放开。
+      const corners=new Map(), bankM=[], pos=[], normals=[];
+      const wet=(i,j)=>keepSet.has(i+','+j);
+      const corner=(i,j,y)=>{
+        const key=i+','+j;
+        if(corners.has(key))return corners.get(key);
+        let x=i*CELL,z=j*CELL,dx=0,dz=0,n=0;
+        for(const u of [-1,1])for(const v of [-1,1]){
+          if(!wet(i+(u-1)/2,j+(v-1)/2))continue;
+          n++;dx+=u;dz+=v;
         }
+        if(n===1||n===3){
+          // 各轴偏移小于格宽的四分之一，最窄的单格湾也保持正面积。
+          const k=n===1 ? .71:-.65;
+          const tx=x+dx*k,tz=z+dz*k;
+          if((n===1||this.isWater(tx,tz)) && this.sampleTerrainMeshY(tx,tz)<y &&
+              rcSafe(tx,tz)>.48 && !this.pointInBuildingOBB(tx,tz,false)){x=tx;z=tz;}
+        }
+        const p=[x,y,z];corners.set(key,p);
+        return p;
       };
-      emitRuns(hLines, true);
-      emitRuns(vLines, false);
+      const bank=(p,q)=>{
+        const dx=q[0]-p[0],dz=q[2]-p[2];
+        const x=(q[0]+p[0])/2,z=(q[2]+p[2])/2;
+        if(rcSafe(x,z)<.4 || this.pointInBuildingOBB(x,z,false))return;
+        const len=Math.hypot(dx,dz);
+        tmpP.set(x,p[1]-.24,z);
+        tmpS.set(len+.065,.56,.225);
+        tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP,Math.atan2(-dz,dx));
+        bankM.push(tmpMat.compose(tmpP,tmpQ,tmpS).clone());
+      };
+      let flatError=0, reversed=0;
+      for(const {gx:i,gz:j,WY:y} of kept){
+        const a=corner(i,j,y),b=corner(i+1,j,y),c=corner(i,j+1,y),d=corner(i+1,j+1,y);
+        for(const [p,q,r] of [[a,c,b],[c,d,b]]){
+          if((q[2]-p[2])*(r[0]-p[0])-(q[0]-p[0])*(r[2]-p[2])<=0)reversed++;
+          for(const v of [p,q,r]){
+            flatError=Math.max(flatError,Math.abs(v[1]-y));
+            pos.push(...v);
+            const nx=.023*Math.sin(v[0]*1.52+v[2]),nz=.034*Math.cos(v[2]*.93-v[0]*.18);
+            normals.push(nx,Math.sqrt(1-nx*nx-nz*nz),nz);
+          }
+        }
+        if(!wet(i,j-1))bank(a,b);
+        if(!wet(i,j+1))bank(c,d);
+        if(!wet(i-1,j))bank(a,c);
+        if(!wet(i+1,j))bank(b,d);
+      }
+      if(reversed||flatError>1e-5)throw new Error('Invalid shoreline winding or level');
+      stats.afterQuads+=kept.length;
+      stats.flatError=Math.max(stats.flatError||0,flatError);
+      stats.reversed=(stats.reversed||0)+reversed;
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+      geo.computeBoundingSphere();
+      mesh.geometry.dispose();
+      mesh.geometry=geo;
+      mesh.receiveShadow=true;
+      mesh.userData.renderedQuads=kept.length;
+      for(const c of kept)this._waterQuadCells.add(c.gx+','+c.gz);
       stats.bankSegmentsAfter += bankM.length;
       if (bankM.length) {
         const bm = new THREE.InstancedMesh(mesh.geometry.attributes.position ? this._bankBoxGeo || (this._bankBoxGeo = new THREE.BoxGeometry(1, 1, 1)) : null, bankMat, bankM.length);
@@ -754,7 +721,7 @@ export class GradedTerrain {
 
   update(t) {
     if (this.waterMat) {
-      this.waterMat.roughness = 0.13 + 0.03 * Math.sin(t * 0.85);
+      this.waterMat.roughness = 0.26 + 0.03 * Math.sin(t * 0.85);
       this.waterMat.emissiveIntensity = 0.22 + 0.04 * Math.sin(t * 1.15);
     }
   }

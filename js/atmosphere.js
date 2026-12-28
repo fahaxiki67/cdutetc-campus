@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 const SKY_PRESETS = {
-  summer: { top: 0x1c72c8, mid: 0x67b5ec, horizon: 0xdff2fc, sun: 0xfff7dc, cloudOpacity: 0.92, cloudTint: 0xffffff },
+  summer: { top: 0x568abd, mid: 0x93c4e5, horizon: 0xdff2fc, sun: 0xfff7dc, cloudOpacity: 0.92, cloudTint: 0xffffff },
   spring: { top: 0x2f82cf, mid: 0x82c2ef, horizon: 0xf4ecec, sun: 0xfff3d4, cloudOpacity: 0.88, cloudTint: 0xfff9fb },
   autumn: { top: 0x2a69a8, mid: 0x7cb0d8, horizon: 0xf5e2c6, sun: 0xffe4aa, cloudOpacity: 0.85, cloudTint: 0xfff5e6 },
   winter: { top: 0x5c7794, mid: 0x9ab0c4, horizon: 0xe6edf4, sun: 0xf4f7fc, cloudOpacity: 0.78, cloudTint: 0xeff3f7 },
@@ -148,7 +148,7 @@ export class CampusAtmosphere {
     this.skyUniforms.uSunColor.value.setHex(p.sun);
     this.skyUniforms.uSunPower.value = (weather === 'storm') ? 0.12 : (weather === 'winter' ? 0.55 : 1.0);
     this.cloudMat.color.setHex(p.cloudTint);
-    this.cloudMat.opacity = p.cloudOpacity;
+    this.cloudMat.opacity = p.cloudOpacity * .31;
   }
 
   update(camera, dt) {

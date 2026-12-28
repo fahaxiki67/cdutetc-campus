@@ -1,6 +1,6 @@
 // 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=7';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=8';
 
 export function isPortraitMobile() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -369,6 +369,8 @@ export class CameraController {
   }
 
   getWalkSurfaceY(x, z) {
+    const deck = this.campus.deckAt(x,z);
+    if (deck) return deck.topY;
     let gy = Math.max(this.terrain.sampleOfficialY(x, z), this.terrain.sampleTerrainMeshY ? this.terrain.sampleTerrainMeshY(x, z) : -1e9);
     if (this.campus && typeof this.campus.roadHeightAt === 'function') {
       const ry = this.campus.roadHeightAt(x, z);
@@ -463,7 +465,10 @@ export class CameraController {
     }
     if (this.mode !== 'overview') this.setMode('overview', { fromPos: null });
     this.controls.enabled = true;
-    this.camera.fov = fov;
+    // 正北总图按竖屏可见宽度构图，近景仍沿用各自的取景角。
+    const overview = pos[1] >= 680 && Math.abs(pos[0]-target[0]) < 1;
+    const fit = 2*Math.atan(610/(Math.max(.45,this.camera.aspect)*Math.hypot(pos[1]-target[1],pos[2]-target[2]))) * 180/Math.PI;
+    this.camera.fov = overview ? Math.max(fov,Math.min(100,fit)) : fov;
     this.camera.updateProjectionMatrix();
     this.controls.target.set(target[0], target[1], target[2]);
     this.camera.position.set(pos[0], pos[1], pos[2]);
@@ -471,6 +476,7 @@ export class CameraController {
     this.controls.update();
     this.camera.position.set(pos[0], pos[1], pos[2]);
     this.camera.lookAt(this.controls.target);
+    this.camera.updateMatrixWorld(true);
   }
 
   stopStoryRoute() {
@@ -611,13 +617,17 @@ export class CameraController {
   }
 
   _tryMoveHorizontal(mx, mz) {
+    const n = Math.ceil(Math.hypot(mx,mz)/.3);
+    if (n > 1) {
+      for (let i=0;i<n;i++) this._tryMoveHorizontal(mx/n,mz/n);
+      return;
+    }
     const tryPos = (x, z) => {
       const hb = this.terrain.pointInBuildingOBB(x, z, true);
       if (hb && hb.cat !== 'gate') return false; // 校门门洞可自由穿行，其余非豁免实体房建严防穿墙
       if (this.campus && this.campus.pointInVestibuleOBB && this.campus.pointInVestibuleOBB(x, z)) return false; // 不穿过门斗玻璃与门垛
-      if (this.terrain.isWater(x, z)) return false;                   // 不踩进湖面
-      // 围墙阻挡（防走出校界豁口/穿墙）：距围墙线段 <0.5m 则挡
-      return true;
+      if (this.terrain.isWater(x,z) && !this.campus.deckAt(x,z)) return false;
+      return !this.campus.blocksWalk(x,z);
     };
     const x0 = this.walkPos.x, z0 = this.walkPos.z;
     if (tryPos(x0 + mx, z0 + mz)) { this.walkPos.x += mx; this.walkPos.z += mz; }

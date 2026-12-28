@@ -85,7 +85,7 @@ export class InteriorManager {
     const url = fileOrUrl.startsWith('http') || fileOrUrl.startsWith('..') || fileOrUrl.startsWith('/')
       ? fileOrUrl
       : TEX_BASE() + fileOrUrl;
-    const full = url + (url.includes('?') ? '&' : '?') + 'v=2';
+    const full = url + (url.includes('?') ? '&' : '?') + 'v=8';
     this._pendingLoads = (this._pendingLoads || 0) + 1;
     const tex = this.loader.load(full, (t) => {
       if (this.root !== rootAtStart) return; // 已退出则 dispose 已释放，切勿再触发重传
@@ -204,7 +204,7 @@ export class InteriorManager {
       draw(ct.cv.getContext('2d'), ct.cv.width, ct.cv.height, img);
       ct.tex.needsUpdate = true;
     };
-    img.src = TEX_BASE() + 'chalkboard_lesson.webp?v=7';
+    img.src = TEX_BASE() + 'chalkboard_lesson.webp?v=8';
     return ct.tex;
   }
 
@@ -229,7 +229,7 @@ export class InteriorManager {
       draw(ct.cv.getContext('2d'), ct.cv.width, ct.cv.height, img);
       ct.tex.needsUpdate = true;
     };
-    img.src = TEX_BASE() + 'bookshelf_spines.webp?v=7';
+    img.src = TEX_BASE() + 'bookshelf_spines.webp?v=8';
     return ct.tex;
   }
 
@@ -584,7 +584,7 @@ export class InteriorManager {
       }
     }
 
-    // ===== 礼堂红色舞台幕布 + LED 校训大屏 =====
+    // ===== 礼堂红色舞台幕布 + LED 舞台大屏 =====
     if (interiorId === 'int_auditorium') {
       const curtainMat = this._mat('stageCurtainRed', { color: 0x8c221c, roughness: 0.88 });
       for (let i = -14; i <= 14; i++) {
@@ -600,13 +600,13 @@ export class InteriorManager {
         ctx.fillStyle = '#F9D987';
         ctx.font = 'bold 74px "PingFang SC", "Songti SC", serif';
         ctx.textAlign = 'center';
-        ctx.fillText('厚德载物 · 自强不息', w / 2, h * 0.46);
+        ctx.fillText('理工青年影院', w / 2, h * 0.46);
         ctx.font = '36px "PingFang SC", sans-serif';
         ctx.fillStyle = '#FCEBC4';
         ctx.fillText('乐山肖坝路 222 号 · 校友青春记忆', w / 2, h * 0.68);
       });
       const ledMat = this._mat('stageLedScreen', { map: ledCv.tex });
-      pushPlane(ledMat, 11.2, 4.4, 0, 4.7, 39.0, Math.PI); // 面朝 -Z 观众席
+      pushPlane(ledMat, 11.2, 4.4, 0, 3.2, 38.27, Math.PI); // 面朝 -Z 观众席
     }
 
     // 图书馆门厅挑高封板（沿用 v1 几何，材质走本地缓存）
@@ -627,9 +627,10 @@ export class InteriorManager {
     for (const pf of photoFrames) {
       if (!pf || !pf.p || !pf.s) continue;
       pushBox(frameMat, pf.p[0], pf.p[1], pf.p[2], pf.s[0] + 0.12, pf.s[1] + 0.12, pf.s[2] || 0.06, pf.rotY || 0);
-      const fn = this.getPhotoFn(pf.photoId);
+      const press = (this.galleryEvidence || []).find(p=>p.id===pf.photoId);
+      const fn = press ? press.fn : this.getPhotoFn(pf.photoId);
       if (fn) {
-        const tex = this._loadTex(pb + encodeURIComponent(fn), root, 1, 1);
+        const tex = this._loadTex((press ? window.__GOLDMINE_PHOTO_BASE : pb) + encodeURIComponent(fn), root, 1, 1);
         tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
         const pm = this._mat('photo_' + fn, { map: tex }, true);
         // 照片框法线朝房间内：rotY 为正时 (sin, cos)，但若照片在 +Z 前墙 rotY=0 需面朝 -Z，做中心点朝向判断

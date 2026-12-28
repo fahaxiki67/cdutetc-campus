@@ -1,17 +1,17 @@
 // 成理工程 · 时光影集 v5 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋）
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=7';
-import { CampusBuilder } from './campus.js?v=7';
-import { CameraController, isPortraitMobile } from './controls.js?v=7';
-import { InteriorManager } from './interiors.js?v=7';
-import { CampusLife } from './life.js?v=7';
-import { PanoViewer } from './pano.js?v=7';
-import { LandmarkManager } from './landmarks.js?v=7';
-import { UISystem, escapeHtml } from './ui.js?v=7';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=7';
-import { CampusAtmosphere } from './atmosphere.js?v=7';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=7';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=7';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=8';
+import { CampusBuilder } from './campus.js?v=8';
+import { CameraController, isPortraitMobile } from './controls.js?v=8';
+import { InteriorManager } from './interiors.js?v=8';
+import { CampusLife } from './life.js?v=8';
+import { PanoViewer } from './pano.js?v=8';
+import { LandmarkManager } from './landmarks.js?v=8';
+import { UISystem, escapeHtml } from './ui.js?v=8';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=8';
+import { CampusAtmosphere } from './atmosphere.js?v=8';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=8';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=8';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -40,7 +40,7 @@ window.addEventListener('unhandledrejection', (e) => {
 
 function v2Url(u) {
   const s = String(u);
-  return s + (s.includes('?') ? '&' : '?') + 'v=7';
+  return s + (s.includes('?') ? '&' : '?') + 'v=8';
 }
 
 async function fetchJSON(u) {
@@ -114,10 +114,10 @@ async function boot() {
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(initSz.w, initSz.h, false);
-  // 正式开启柔和实时阴影（桌面 2048 / 手机 1024 节流刷新，彻底告别无影漂浮感）
+  // 仅静态建筑与树冠投影。初次加载、季节、年代和可见性切换后重绘。
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = !mobile;
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -131,7 +131,7 @@ async function boot() {
   window.__activeCamera = camera;
 
   // 暖阳冷影三点电影级光照 + 柔和定向投影（提亮地表漫反射，让教学楼背光面也呈明快鹅黄）
-  const hemi = new THREE.HemisphereLight(0xe6f5ff, 0x73945a, 1.24);
+  const hemi = new THREE.HemisphereLight(0xe5effb, 0x95836c, 1.12);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff5e0, 2.14);
   sun.position.set(660, 540, 420);
@@ -144,11 +144,13 @@ async function boot() {
   sun.shadow.camera.right = 640;
   sun.shadow.camera.top = 520;
   sun.shadow.camera.bottom = -520;
-  sun.shadow.bias = -0.0006;
+  // 正交阴影相机的边界已由默认值扩展至校区，需要同步投影矩阵。
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.00017;
   sun.shadow.normalBias = 0.08;
   scene.add(sun);
   scene.add(sun.target);
-  const fill = new THREE.DirectionalLight(0xcbe2ff, 0.46);
+  const fill = new THREE.DirectionalLight(0xcbe2ff, 0.36);
   fill.position.set(-420, 280, -400);
   scene.add(fill);
 
@@ -160,7 +162,7 @@ async function boot() {
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=7，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=8，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -208,7 +210,9 @@ async function boot() {
   kp.tourStops = (kpV2.tourStops || []).map(st => ({ ...st, name: cleanText(st.name || st.title || '校园一站') }));
 
   // ---------------- 地形与校园建筑 ----------------
-  const terrain = new GradedTerrain(graded, bundle);
+  // 两处靠近台地边缘的门外补齐踏步平台，避免改变其他门的既有平场。
+  const ledges = kp.doorVestibuleCapsV2.filter(c=>c.bid==='bld_bmy_es'||c.bid==='bld_track_stand');
+  const terrain = new GradedTerrain(graded, bundle, ledges);
   worldRoot.add(terrain.group);
 
   const campus = new CampusBuilder(bundle, styles, terrain, kp, quality, {
@@ -224,6 +228,7 @@ async function boot() {
   }
 
   const interiors = new InteriorManager(bundle, worldRoot, terrain, renderer, { cleanCopy });
+  interiors.galleryEvidence = goldmineData.photos;
   const life = new CampusLife(bundle, terrain, campus, kp, quality);
   worldRoot.add(life.group);
 
@@ -249,8 +254,12 @@ async function boot() {
   });
   campus._buildStoryRouteLines();
   landmarks.onLabelClick = (l) => {
-    const targetId = l && (l.targetBuildingId || l.buildingId || l.bid);
-    const b = targetId ? bundle.buildings.find(x => x.id === targetId) : null;
+    const targetId = l && (l.targetBuildingId || l.buildingId || l.bid || l.anchorId);
+    const b = targetId ? terrain.allObbs.find(x => x.id === targetId) : null;
+    if (!b && l && Number.isFinite(l.x)) {
+      const y=campus.renderGroundY(l.x,l.z);
+      camCtrl.setPresetView([l.x,y+68,l.z+93],[l.x,y+5,l.z],48);
+    }
     if (b) {
       const gy = campus.renderGroundY(b.x, b.z);
       camCtrl.setPresetView([b.x + 62, gy + 54, b.z + 92], [b.x, gy + 12, b.z], 46);
@@ -387,7 +396,7 @@ async function boot() {
   let currentWeather = 'summer';
   const WEATHER_STYLE = {
     spring: { bg: '#7ac0ef', fog: '#d7eaf7', sun: '#fff3dc', sunI: 1.95, exp: 1.14 },
-    summer: { bg: '#67b5ec', fog: '#c6e3f7', sun: '#fff6e2', sunI: 2.08, exp: 1.15 },
+    summer: { bg: '#67b5ec', fog: '#c6e3f7', sun: '#fff6e2', sunI: 1.96, exp: 1.07 },
     autumn: { bg: '#7cb0d8', fog: '#eddcc4', sun: '#ffe0a8', sunI: 1.85, exp: 1.12 },
     winter: { bg: '#9ab0c4', fog: '#e2ebf3', sun: '#eef5ff', sunI: 1.55, exp: 1.07 },
     storm:  { bg: '#455668', fog: '#687684', sun: '#b5c4d6', sunI: 0.90, exp: 0.98 },
@@ -568,6 +577,7 @@ async function boot() {
     interiors.autoTour = false;
     const ok = interiors.enter(interiorId, de);
     camCtrl.mode = 'interior';
+    landmarks.update(camera,0,{uiMode:'interior'});
     camCtrl.routeFollow = null;
     camCtrl.controls.enabled = false;
     camera.fov = interiors.presetFov || 66;
@@ -597,6 +607,7 @@ async function boot() {
   function exitInterior() {
     if (!interiors.current) return { ok: false, wasInside: false };
     interiors.exit();
+    renderer.shadowMap.needsUpdate = true;
     const s = savedOutdoorView;
     savedOutdoorView = null;
 
@@ -648,7 +659,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=7" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=8" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -732,6 +743,7 @@ async function boot() {
     closeModal('aboutModal');
     await panoViewer.open(panoId || null);
     camCtrl.mode = 'pano';
+    landmarks.update(camera,0,{uiMode:'pano'});
     camCtrl.controls.enabled = false;
     syncModeUI();
     return { active: panoViewer.active, scenes: panoViewer.pack ? panoViewer.pack.scenes.length : 0 };
@@ -999,7 +1011,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=7'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=8'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1397,10 +1409,10 @@ async function boot() {
 
   const WALK_SPOT_MAP = {
     nanpo:     { x: 521.5, z: 300.0, yaw: -0.24 },
-    west_gate: { x: -52.0, z: -7.0,  yaw: -1.45 },
+    west_gate: { x: 7, z: -26, yaw: -.55 },
     lake:      { x: 141.0, z: -83.0, yaw: -0.82 },
-    library:   { x: 696.0, z: -54.0, yaw: 0.05 },
-    t1:        { x: 797.0, z: -215.0, yaw: 0.05 },
+    library:   { x: 696, z: -54, yaw: -.47 },
+    t1:        { x: 797, z: -215, yaw: 1.08 },
     track:     { x: 800.0, z: 158.0, yaw: -1.42 },
   };
   document.querySelectorAll('#walkSpots [data-wspot]').forEach(btn => {
@@ -1531,7 +1543,7 @@ async function boot() {
     contextState.isLost = false;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
-    renderer.shadowMap.needsUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     try { renderer.render(scene, camera); } catch (err) { window.__runtimeErrors.push({ type: 'post_restore_render', message: String(err) }); }
     ctxToast.textContent = '校园场景已恢复';
     setTimeout(() => { if (!contextState.isLost) ctxToast.classList.add('hidden'); }, 700);
@@ -1629,8 +1641,6 @@ async function boot() {
       sun.intensity = WEATHER_STYLE.storm.sunI + flash;
     }
 
-    // 手机端阴影每 8 帧节流刷新，兼顾立体阴影与流畅度
-    if (mobile && frameCounter % 8 === 0) renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
 
     uiSyncAccum += dt;
@@ -1642,7 +1652,7 @@ async function boot() {
     mmAccum += dt;
     if (mmAccum >= 0.25) {
       mmAccum = 0;
-      if (minimapEl && !minimapEl.classList.contains('hidden')) ui.drawMinimap(camera.position, camCtrl.walkPos, camCtrl.mode);
+      if (minimapEl && !minimapEl.classList.contains('hidden')) ui.drawMinimap(camera, camCtrl.walkPos, camCtrl.mode, camCtrl.controls.target);
     }
     nearAccum += dt;
     if (nearAccum >= 0.3) {
@@ -1708,7 +1718,11 @@ async function boot() {
     const sanitation = life.auditSanitation();
 
     // 2. 门斗实心落地与门斗区域路面穿模
-    const nonExemptBuildings = bundle.buildings.filter(b => !EXEMPT_CATS.has(b.cat));
+    const nonExemptBuildings = bundle.buildings.filter(b => !EXEMPT_CATS.has(b.cat) && !['gate','monument'].includes(b.cat));
+    const gates = bundle.buildings.filter(b => b.cat === 'gate');
+    const portalsClear = gates.length === 3 && gates.every(b => !terrain.pointInBuildingOBB(b.x,b.z,true) && !campus.blocksWalk(b.x,b.z) && !campus.pointInVestibuleOBB(b.x,b.z));
+    const stone = bundle.buildings.find(b => b.cat === 'monument');
+    const stoneSolid = !!stone && terrain.pointInBuildingOBB(stone.x,stone.z,true) === stone;
     let solidVestibuleCount = 0;
     for (const b of nonExemptBuildings) {
       const g = campus.buildingGroups && campus.buildingGroups.get(b.id);
@@ -1868,8 +1882,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=7'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=7'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=8'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=8'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -2064,7 +2078,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=7') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=8') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');
@@ -2149,7 +2163,7 @@ async function boot() {
       const hitPairs = [];
       for (const r of roads) {
         const pts = r.points || [];
-        const hw = (r.w || 6) * 0.45;
+        const hw = (r.w || 6) * 0.5;
         for (let i = 0; i < pts.length - 1; i++) {
           const ax = pts[i][0], az = pts[i][2], bx = pts[i + 1][0], bz = pts[i + 1][2];
           const segL = Math.hypot(bx - ax, bz - az);
@@ -2159,7 +2173,7 @@ async function boot() {
           for (let k = 0; k <= steps; k++) {
             const t = k / steps;
             const cx = ax + (bx - ax) * t, cz = az + (bz - az) * t;
-            for (const off of [0, -hw, hw]) {
+            for (const off of [0,-hw,hw,-hw/2,hw/2]) {
               const px = cx + nx * off, pz = cz + nz * off;
               if (terrain.isWater(px, pz)) roadWaterHits++;
               const hb = terrain.pointInBuildingOBB(px, pz, true);
@@ -2186,7 +2200,7 @@ async function boot() {
           let linked = false;
           for (let a = 0; a < p1.length && !linked; a++) {
             for (let b = 0; b < p2.length - 1; b++) {
-              if (segDist(p1[a][0], p1[a][2], p2[b][0], p2[b][2], p2[b + 1][0], p2[b + 1][2]) <= 6.0) { linked = true; break; }
+              if (segDist(p1[a][0], p1[a][2], p2[b][0], p2[b][2], p2[b + 1][0], p2[b + 1][2]) <= (roads[i].w + roads[j].w)/2) { linked = true; break; }
             }
           }
           if (linked) { adj[i].push(j); adj[j].push(i); }
@@ -2236,7 +2250,8 @@ async function boot() {
         allNonExemptHaveSolidVestibule: solidVestibuleCount === nonExemptBuildings.length,
         vestibuleBoxes2DCount: vestibuleObbCount,
         doorVestibuleCapsV2Count: capCount,
-        passed: solidVestibuleCount === nonExemptBuildings.length && stairs.notEmbedded022Count === 0 && stairs.floatingSteps === 0 && stairs.fullyBuriedTreads === 0,
+        portalsClear, stoneSolid,
+        passed: portalsClear && stoneSolid && solidVestibuleCount === nonExemptBuildings.length && stairs.notEmbedded022Count === 0 && stairs.floatingSteps === 0 && stairs.fullyBuriedTreads === 0,
       },
       interactives: (() => {
         let inVest = 0;
