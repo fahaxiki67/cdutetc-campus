@@ -76,13 +76,23 @@ function groundMap(terrain, campus, shrubs) {
     const r=t.scale*10;
     c.drawImage(woodland,t.x-r,t.z-r,2*r,2*r);
   }
-  // 只沿现有道路、台地边缘铺石，庭院内部留草坪。
+  // 沿全部主干道、园区支路与大片广场庭院铺设清晰硬地过渡，消除“森林直贴楼墙”感
   for (const road of bundle.roads) {
     c.beginPath();
     for (const [x,,z] of road.points) c.lineTo(x,z);
-    c.lineWidth=road.w+5.4; c.strokeStyle='#9aab88'; c.stroke();
-    c.lineWidth=road.w+4.0; c.strokeStyle='#dcd6c4'; c.stroke();
+    const padOuter = road.style === 'branch' ? 3.0 : 5.4;
+    const padInner = road.style === 'branch' ? 2.0 : 4.0;
+    c.lineWidth = road.w + padOuter; c.strokeStyle = '#9eab8c'; c.stroke();
+    c.lineWidth = road.w + padInner; c.strokeStyle = road.style === 'plaza' ? '#e5dfd1' : '#dcd6c4'; c.stroke();
   }
+  // 教学区广场、585广场、博物馆—二四食堂前坪、晨曦中片球场、南坡西侧丰富商业街区、东侧半山小区与满庭芳前院、肖坝车站前坪硬地衔接
+  const hardZones = [
+    [790, -280, 44, 126], [826, -366, 44, 62], [768, -358, 44, 58], [802, -405, 138, 16],
+    [798, -116, 66, 54], [670, -68, 122, 18], [646, 46, 46, 82],
+    [378, 194, 152, 108], [546, 182, 78, 70], [590, 298, 162, 36], [898, 404, 86, 42],
+  ];
+  c.fillStyle = '#ddd7c8';
+  for (const [hx, hz, hw, hd] of hardZones) c.fillRect(hx, hz, hw, hd);
   for(const b of bundle.buildings) {
     if(!['sports_ground','open_paved','parking'].includes(b.cat))continue;
     c.save(); c.translate(b.x,b.z); c.rotate(-b.rot||0);
@@ -125,11 +135,12 @@ export function finishLandscape(root, terrain, campus, landmarks) {
     const ground=m===terrain.terrainMat;
     const water=m===terrain.waterMat;
     const lishi=obj.name==='roadsMerged_lishi';
-    const road=obj.name.startsWith('roadsMerged_') && !obj.name.endsWith('gatePaving');
+    const branchRoad=obj.name==='roadsMerged_branch';
+    const road=obj.name.startsWith('roadsMerged_') && !obj.name.endsWith('gatePaving') && !obj.name.endsWith('plazaRoad');
     const windowPane=m===campus.windowMat;
     const glass=m===landmarks.mBlueGlass || m===landmarks.mBlueGlassDark || m.userData.skylight;
     const facade=!!m.userData.baseColorHex, roof=m.userData.membrane;
-    m.customProgramCacheKey=()=>windowPane?'window9':glass?'glass9':facade?'facade9':roof?'roof9':ground?'lawn9':water?'lake9':lishi?'lishi9':road?'road9':masonry?'stone9':(foliage==='winter'||foliage==='hedge')?'snow9':foliage?'leaf9':'valley9';
+    m.customProgramCacheKey=()=>windowPane?'window9':glass?'glass9':facade?'facade9':roof?'roof9':ground?'lawn9':water?'lake9':lishi?'lishi9':branchRoad?'branch9':road?'road9':masonry?'stone9':(foliage==='winter'||foliage==='hedge')?'snow9':foliage?'leaf9':'valley9';
     m.onBeforeCompile=shader=>{
       shader.vertexShader='varying vec3 vSite;\n'+shader.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
@@ -234,7 +245,7 @@ export function finishLandscape(root, terrain, campus, landmarks) {
           vec2 lines=1.-smoothstep(vec2(.001),.003+fwidth(grid),abs(fract(grid+.5)-.5));
           float seam=max(lines.x,lines.y)*(1.-smoothstep(.015,.2,fwidth(grid.y)));
           diffuseColor.rgb=(.74*diffuseColor.rgb+vec3(.435,.422,.391))*(1.-.22*seam);
-        ` : `diffuseColor.rgb = .52*diffuseColor.rgb + vec3(.112,.126,.135);`}
+        ` : branchRoad ? `diffuseColor.rgb = .62*diffuseColor.rgb + vec3(.285,.280,.262);` : `diffuseColor.rgb = .52*diffuseColor.rgb + vec3(.112,.126,.135);`}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.72,.77),.26*uSeason.z);
         diffuseColor.rgb*=1.-.39*uSeason.w;
       `).replace('#include <roughnessmap_fragment>',`

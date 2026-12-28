@@ -141,7 +141,7 @@ export class GradedTerrain {
           if (score < bestScore) { bestScore = score; bestIn = p; }
         }
       }
-      if (bestIn) y = bestIn.padRelY;
+      if (bestIn) y = this._isExemptPad(bestIn) ? (bestIn.padRelY - 0.14) : bestIn.padRelY;
     }
     const ncand = this.nonExPadBuckets.get(k);
     if (ncand && y === baseY) {
@@ -339,7 +339,7 @@ export class GradedTerrain {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.95, metalness: 0.0, flatShading: false,
     });
-    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/forest_hillside.webp?v=9';
+    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/forest_hillside.webp?v=11';
     new THREE.TextureLoader().load(texUrl, (tex) => {
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
