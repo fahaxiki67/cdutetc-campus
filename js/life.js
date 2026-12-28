@@ -28,7 +28,8 @@ export class CampusLife {
     this._s = new THREE.Vector3();
     this._e = new THREE.Euler();
 
-    this._buildPedestrianInstancing(quality === 'low' ? 40 : 64);
+    // 大幅扩容全校动态师生人数（桌面 210 + 96 活力人群 = 306 人 / 手机 110 + 52 = 162 人），共享唯一 4 个 InstancedMesh（0 额外 drawCall！）
+    this._buildPedestrianInstancing(quality === 'low' ? 110 : 210, quality === 'low' ? 52 : 96);
     this._buildVehicleInstancing(14);
     this._buildSanitationSystem();
     this._refreshAllMatrices(0);
@@ -203,18 +204,61 @@ export class CampusLife {
     };
   }
 
-  _buildPedestrianInstancing(count) {
-    const shirtColors = [0x3b6ea5, 0xc94c3b, 0xe4b94c, 0x4b9668, 0xe8e4da, 0x7c5da6, 0x2f3e4e, 0xd97b36];
+  _buildPedestrianInstancing(count, actMax = 96) {
+    // 同步生成操场/球场/广场/小吃街活力人群并与动态路人共用 4 个 InstancedMesh（立省 4 drawCalls！）
+    const spots = [
+      { cx: 890, cz: 86, rx: 42, rz: 22, n: 18, kind: 'field' },
+      { cx: 890, cz: 46, rx: 52, rz: 4, n: 10, kind: 'field' },
+      { cx: 668, cz: 86, rx: 14, rz: 28, n: 10, kind: 'field' },
+      { cx: 750, cz: 84, rx: 18, rz: 22, n: 8, kind: 'field' },
+      { cx: 393, cz: 77, rx: 16, rz: 26, n: 6, kind: 'field' },
+      { cx: 833, cz: -89, rx: 22, rz: 18, n: 12, kind: 'plaza' },
+      { cx: 704, cz: -58, rx: 18, rz: 4, n: 8, kind: 'plaza' },
+      { cx: 847, cz: -336, rx: 14, rz: 18, n: 8, kind: 'plaza' },
+      { cx: 632, cz: -316, rx: 18, rz: 10, n: 6, kind: 'plaza' },
+      { cx: 484, cz: 188, rx: 22, rz: 6.5, n: 16, kind: 'snack' },
+      { cx: 492, cz: 244, rx: 12, rz: 16, n: 8, kind: 'plaza' },
+    ];
+    let aSeed = 998123;
+    const aRand = () => { aSeed = (aSeed * 1664525 + 1013904223) >>> 0; return aSeed / 4294967296; };
+    const actPeople = [];
+    for (const sp of spots) {
+      for (let k = 0; k < sp.n && actPeople.length < actMax; k++) {
+        const x = sp.cx + (aRand() * 2 - 1) * sp.rx;
+        const z = sp.cz + (aRand() * 2 - 1) * sp.rz;
+        if (this.terrain.isWater(x, z) || this._inNonExemptOBBExpanded(x, z, 0.4)) continue;
+        const y = sp.kind === 'snack' ? 3.72 : this.campus.renderGroundY(x, z);
+        actPeople.push({ x, y, z, yaw: aRand() * Math.PI * 2, phase: aRand() * 6.28 });
+      }
+    }
+    this.activityCrowdCount = actPeople.length;
+    const totalIM = count + actPeople.length;
+    const shirtColors = [0x3b6ea5, 0xc94c3b, 0xe4b94c, 0x4b9668, 0xe8e4da, 0x7c5da6, 0x2f3e4e, 0xd97b36, 0xe87a90];
     const matWhiteStd = (rough) => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: rough });
-    this.pedTorsoIM = new THREE.InstancedMesh(this._boxGeo, matWhiteStd(0.8), count);
-    this.pedHeadIM = new THREE.InstancedMesh(this._boxGeo, matWhiteStd(0.8), count);
-    this.pedLegLIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0x37404c, roughness: 0.88 }), count);
-    this.pedLegRIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0x37404c, roughness: 0.88 }), count);
+    this.pedTorsoIM = new THREE.InstancedMesh(this._boxGeo, matWhiteStd(0.8), totalIM);
+    this.pedHeadIM = new THREE.InstancedMesh(this._boxGeo, matWhiteStd(0.8), totalIM);
+    this.pedLegLIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0x37404c, roughness: 0.88 }), totalIM);
+    this.pedLegRIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0x37404c, roughness: 0.88 }), totalIM);
     const col = new THREE.Color();
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < totalIM; i++) {
       col.setHex(shirtColors[i % shirtColors.length]); this.pedTorsoIM.setColorAt(i, col);
       col.setHex(0xe3b996); this.pedHeadIM.setColorAt(i, col);
     }
+    const mL = new THREE.Matrix4(), mW = new THREE.Matrix4();
+    const putAct = (im, idx, baseM, lx, ly, lz, sx, sy, sz, rx = 0) => {
+      mL.compose(new THREE.Vector3(lx, ly, lz), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(sx, sy, sz));
+      mW.multiplyMatrices(baseM, mL);
+      im.setMatrixAt(idx, mW);
+    };
+    actPeople.forEach((p, ai) => {
+      const idx = count + ai;
+      const baseM = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.yaw, 0)), new THREE.Vector3(1, 1, 1));
+      const sw = Math.sin(p.phase) * 0.22;
+      putAct(this.pedTorsoIM, idx, baseM, 0, 0.96, 0, 0.35, 0.52, 0.21);
+      putAct(this.pedHeadIM, idx, baseM, 0, 1.38, 0, 0.21, 0.22, 0.21);
+      putAct(this.pedLegLIM, idx, baseM, -0.09, 0.33, 0, 0.12, 0.66, 0.13, sw);
+      putAct(this.pedLegRIM, idx, baseM, 0.09, 0.33, 0, 0.12, 0.66, 0.13, -sw);
+    });
     for (const im of [this.pedTorsoIM, this.pedHeadIM, this.pedLegLIM, this.pedLegRIM]) {
       im.frustumCulled = false;
       this.group.add(im);
@@ -225,16 +269,23 @@ export class CampusLife {
     const corridorCache = new Map();
     for (const r of this.roadPolylines) corridorCache.set(r.id, this._computeSafeCorridor(r));
     const validRoads = this.roadPolylines.filter(r => corridorCache.get(r.id) !== null);
+    // 优先加权校内核心主干道、教学区、食堂、图书馆、宿舍园与南坡好汉坡（82% 师生集中在校园与南坡核心活力区！）
+    const hotRoads = validRoads.filter(r => !r.id.startsWith('road_ext_') || r.id === 'road_ext_xiaoba');
+    const pool = hotRoads.length ? hotRoads : validRoads;
 
     for (let i = 0; i < count; i++) {
-      const road = validRoads[i % validRoads.length];
+      const road = (i % 5 !== 0) ? pool[i % pool.length] : validRoads[i % validRoads.length];
       const corr = corridorCache.get(road.id);
       const dir = i % 2 === 0 ? 1 : -1;
+      const pairBuddy = (i > 0 && i % 4 === 1 && this.pedestrians[i - 1].road === road);
+      const prevP = pairBuddy ? this.pedestrians[i - 1] : null;
       this.pedestrians.push({
         road, sMin: corr.sMin, sMax: corr.sMax,
-        s: corr.sMin + rand() * (corr.sMax - corr.sMin),
-        speed: (0.95 + rand() * 0.6) * dir, dirSign: dir,
-        latBase: (((i % 3) - 1) * corr.safeLat * 0.65), latOffset: 0, yieldOffset: 0, yieldTarget: 0,
+        s: pairBuddy ? Math.max(corr.sMin, Math.min(corr.sMax, prevP.s + 0.85)) : (corr.sMin + rand() * (corr.sMax - corr.sMin)),
+        speed: pairBuddy ? prevP.speed : ((0.95 + rand() * 0.65) * dir),
+        dirSign: pairBuddy ? prevP.dirSign : dir,
+        latBase: pairBuddy ? (-prevP.latBase * 0.7) : (((i % 5) - 2) * corr.safeLat * 0.42),
+        latOffset: 0, yieldOffset: 0, yieldTarget: 0,
         walkPhase: rand() * 6, speedAbs: 1, x: 0, y: 0, z: 0,
       });
     }
