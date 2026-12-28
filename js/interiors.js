@@ -85,7 +85,7 @@ export class InteriorManager {
     const url = fileOrUrl.startsWith('http') || fileOrUrl.startsWith('..') || fileOrUrl.startsWith('/')
       ? fileOrUrl
       : TEX_BASE() + fileOrUrl;
-    const full = url + (url.includes('?') ? '&' : '?') + 'v=8';
+    const full = url + (url.includes('?') ? '&' : '?') + 'v=9';
     this._pendingLoads = (this._pendingLoads || 0) + 1;
     const tex = this.loader.load(full, (t) => {
       if (this.root !== rootAtStart) return; // 已退出则 dispose 已释放，切勿再触发重传
@@ -204,7 +204,7 @@ export class InteriorManager {
       draw(ct.cv.getContext('2d'), ct.cv.width, ct.cv.height, img);
       ct.tex.needsUpdate = true;
     };
-    img.src = TEX_BASE() + 'chalkboard_lesson.webp?v=8';
+    img.src = TEX_BASE() + 'chalkboard_lesson.webp?v=9';
     return ct.tex;
   }
 
@@ -229,7 +229,7 @@ export class InteriorManager {
       draw(ct.cv.getContext('2d'), ct.cv.width, ct.cv.height, img);
       ct.tex.needsUpdate = true;
     };
-    img.src = TEX_BASE() + 'bookshelf_spines.webp?v=8';
+    img.src = TEX_BASE() + 'bookshelf_spines.webp?v=9';
     return ct.tex;
   }
 

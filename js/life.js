@@ -268,7 +268,7 @@ export class CampusLife {
         speed: lane.kind === 'urban_road' ? 8 : 5.5,
         cruise: lane.kind === 'urban_road' ? 8.8 : 5.8,
         braking: false, brakeOn: false,
-        length: isBus ? 9.2 : 4.4, wid: isBus ? 2.35 : 1.82, bh: isBus ? 1.75 : 0.88,
+        length: isBus ? 10.6 : 4.85, wid: isBus ? 2.65 : 2.02, bh: isBus ? 2.05 : 0.98,
         x: 0, y: 0, z: 0, dirX: 1, dirZ: 0,
         brakeMat: { color: { setHex: () => {} }, emissive: { setHex: () => {} }, emissiveIntensity: 0.6 },
       });
@@ -292,11 +292,11 @@ export class CampusLife {
         mWorld.multiplyMatrices(baseM, mLocal);
         im.setMatrixAt(idx, mWorld);
       };
-      part(this.pedTorsoIM, i, 0, 1.08, 0, 0.44, 0.6, 0.26);
-      part(this.pedHeadIM, i, 0, 1.56, 0, 0.25, 0.27, 0.25);
+      part(this.pedTorsoIM, i, 0, 0.96, 0, 0.35, 0.52, 0.21);
+      part(this.pedHeadIM, i, 0, 1.38, 0, 0.21, 0.22, 0.21);
       const swing = Math.sin(time * 7 + p.walkPhase) * 0.36 * (p.speedAbs > 0.05 ? 1 : 0);
-      part(this.pedLegLIM, i, -0.11, 0.36, 0, 0.15, 0.72, 0.17, swing);
-      part(this.pedLegRIM, i, 0.11, 0.36, 0, 0.15, 0.72, 0.17, -swing);
+      part(this.pedLegLIM, i, -0.09, 0.33, 0, 0.12, 0.66, 0.13, swing);
+      part(this.pedLegRIM, i, 0.09, 0.33, 0, 0.12, 0.66, 0.13, -swing);
     }
     for (const im of [this.pedTorsoIM, this.pedHeadIM, this.pedLegLIM, this.pedLegRIM]) im.instanceMatrix.needsUpdate = true;
 
@@ -313,12 +313,12 @@ export class CampusLife {
         im.setMatrixAt(idx, mWorld);
       };
       const len = v.length, wid = v.wid, bh = v.bh;
-      const bodyY = 0.36 + bh * 0.5;
+      const bodyY = 0.38 + bh * 0.5;
       part(this.vBodyIM, i, 0, bodyY, 0, wid, bh, len);
       if (v.isBus) {
-        part(this.vCabinIM, i, 0, bodyY + bh * 0.5 + 0.3, -0.1, wid * 0.96, 0.68, len * 0.94);
+        part(this.vCabinIM, i, 0, bodyY + bh * 0.5 + 0.38, -0.1, wid * 0.96, 0.78, len * 0.94);
       } else {
-        part(this.vCabinIM, i, 0, bodyY + bh * 0.5 + 0.28, -0.18, wid * 0.86, 0.56, len * 0.52);
+        part(this.vCabinIM, i, 0, bodyY + bh * 0.5 + 0.31, -0.18, wid * 0.86, 0.64, len * 0.54);
       }
       let wIdx = i * 4;
       for (const wx of [-wid * 0.5, wid * 0.5]) {

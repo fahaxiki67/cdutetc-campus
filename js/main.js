@@ -1,17 +1,18 @@
-// 成理工程 · 时光影集 v5 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋）
+// 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋）
+import { finishLandscape, lakeReflection } from './landscape.js?v=9';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=8';
-import { CampusBuilder } from './campus.js?v=8';
-import { CameraController, isPortraitMobile } from './controls.js?v=8';
-import { InteriorManager } from './interiors.js?v=8';
-import { CampusLife } from './life.js?v=8';
-import { PanoViewer } from './pano.js?v=8';
-import { LandmarkManager } from './landmarks.js?v=8';
-import { UISystem, escapeHtml } from './ui.js?v=8';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=8';
-import { CampusAtmosphere } from './atmosphere.js?v=8';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=8';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=8';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=9';
+import { CampusBuilder } from './campus.js?v=9';
+import { CameraController, isPortraitMobile } from './controls.js?v=9';
+import { InteriorManager } from './interiors.js?v=9';
+import { CampusLife } from './life.js?v=9';
+import { PanoViewer } from './pano.js?v=9';
+import { LandmarkManager } from './landmarks.js?v=9';
+import { UISystem, escapeHtml } from './ui.js?v=9';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=9';
+import { CampusAtmosphere } from './atmosphere.js?v=9';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=9';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=9';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -40,7 +41,7 @@ window.addEventListener('unhandledrejection', (e) => {
 
 function v2Url(u) {
   const s = String(u);
-  return s + (s.includes('?') ? '&' : '?') + 'v=8';
+  return s + (s.includes('?') ? '&' : '?') + 'v=9';
 }
 
 async function fetchJSON(u) {
@@ -125,16 +126,16 @@ async function boot() {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#67b5ec');
-  scene.fog = new THREE.Fog('#c6e3f7', 1100, 3100);
+  scene.fog = new THREE.Fog('#c6e3f7', 1080, 2290);
 
   const camera = new THREE.PerspectiveCamera(42, initSz.w / initSz.h, 0.4, 6000);
   window.__activeCamera = camera;
 
   // 暖阳冷影三点电影级光照 + 柔和定向投影（提亮地表漫反射，让教学楼背光面也呈明快鹅黄）
-  const hemi = new THREE.HemisphereLight(0xe5effb, 0x95836c, 1.12);
+  const hemi = new THREE.HemisphereLight(0xeaf4ff, 0xbfb19e, 1.48);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff5e0, 2.14);
-  sun.position.set(660, 540, 420);
+  sun.position.set(-62, 690, 355);
   sun.target.position.set(440, 12, -20);
   sun.castShadow = true;
   sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
@@ -154,15 +155,14 @@ async function boot() {
   fill.position.set(-420, 280, -400);
   scene.add(fill);
 
-  // 电影级天空穹顶 + 22 团漂浮柔云 + 太阳光晕
+  // 天空、层云、太阳和远山
   const atmosphere = new CampusAtmosphere(scene);
-  atmosphere.setWeather('summer');
 
   const worldRoot = new THREE.Group();
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=8，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=9，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -252,8 +252,14 @@ async function boot() {
     bundle, terrain, campus, kp, blueprint: bp, cleanCopy, eraDiff,
     parentGroup: worldRoot, scene, camera, quality,
   });
+  const updateLake=lakeReflection(terrain,mobile,canvas);
+  finishLandscape(worldRoot,terrain,campus,landmarks);
   campus._buildStoryRouteLines();
   landmarks.onLabelClick = (l) => {
+    if(l?.id==='mohuo_lake'){
+      camCtrl.setPresetView([231,19,-116],[207,14.7,-135],camera.aspect<1?68:48);
+      return;
+    }
     const targetId = l && (l.targetBuildingId || l.buildingId || l.bid || l.anchorId);
     const b = targetId ? terrain.allObbs.find(x => x.id === targetId) : null;
     if (!b && l && Number.isFinite(l.x)) {
@@ -396,10 +402,10 @@ async function boot() {
   let currentWeather = 'summer';
   const WEATHER_STYLE = {
     spring: { bg: '#7ac0ef', fog: '#d7eaf7', sun: '#fff3dc', sunI: 1.95, exp: 1.14 },
-    summer: { bg: '#67b5ec', fog: '#c6e3f7', sun: '#fff6e2', sunI: 1.96, exp: 1.07 },
-    autumn: { bg: '#7cb0d8', fog: '#eddcc4', sun: '#ffe0a8', sunI: 1.85, exp: 1.12 },
+    summer: { bg: '#67b5ec', fog: '#e0edf0', sun: '#fff5e2', sunI: 2.18, exp: 1.08 },
+    autumn: { bg: '#7cb0d8', fog: '#f8dcc1', sun: '#ffca8a', sunI: 3.15, exp: 1.08 },
     winter: { bg: '#9ab0c4', fog: '#e2ebf3', sun: '#eef5ff', sunI: 1.55, exp: 1.07 },
-    storm:  { bg: '#455668', fog: '#687684', sun: '#b5c4d6', sunI: 0.90, exp: 0.98 },
+    storm:  { bg: '#455668', fog: '#95a6b6', sun: '#c2d6ed', sunI: 0.63, exp: 0.97 },
   };
 
   function applyWeather(w) {
@@ -407,7 +413,6 @@ async function boot() {
     currentWeather = w;
     campus.setWeather(w);
     landmarks.setWeather(w);
-    atmosphere.setWeather(w);
     document.querySelectorAll('#weatherBar .wx-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.weather === w);
     });
@@ -416,6 +421,13 @@ async function boot() {
     scene.fog.color.set(st.fog);
     sun.color.set(st.sun);
     sun.intensity = st.sunI;
+    if (w==='autumn') sun.position.set(-320,238,-500);
+    else sun.position.set(-62,690,355);
+    hemi.intensity=w==='storm'?1.02:w==='autumn'?1.25:1.48;
+    hemi.groundColor.set(w==='winter'?'#dae4f0':w==='storm'?'#83919c':'#bfb19e');
+    atmosphere.setWeather(w,sun,scene.fog);
+    terrain.climate.uMist.value.copy(scene.fog.color);
+    terrain.climate.uSeason.value.set(+(w==='spring'),+(w==='autumn'),+(w==='winter'),+(w==='storm'));
     renderer.toneMappingExposure = st.exp;
     renderer.shadowMap.needsUpdate = true;
     return { weather: w, canopyVisible: Object.entries(campus.canopySets).filter(([, g]) => g.visible).map(([k]) => k) };
@@ -580,6 +592,7 @@ async function boot() {
     landmarks.update(camera,0,{uiMode:'interior'});
     camCtrl.routeFollow = null;
     camCtrl.controls.enabled = false;
+    camera.near = .4;
     camera.fov = interiors.presetFov || 66;
     camera.updateProjectionMatrix();
 
@@ -659,7 +672,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=8" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=9" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -1011,7 +1024,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=8'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=9'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1408,7 +1421,7 @@ async function boot() {
   if (walkExitBtn) walkExitBtn.addEventListener('click', () => switchMode('overview'));
 
   const WALK_SPOT_MAP = {
-    nanpo:     { x: 521.5, z: 300.0, yaw: -0.24 },
+    nanpo:     { x: 532.16, z: 261.5, yaw: -0.218 },
     west_gate: { x: 7, z: -26, yaw: -.55 },
     lake:      { x: 141.0, z: -83.0, yaw: -0.82 },
     library:   { x: 696, z: -54, yaw: -.47 },
@@ -1421,6 +1434,10 @@ async function boot() {
       if (!sp) return;
       if (camCtrl.mode !== 'walk') switchMode('walk');
       camCtrl.teleportTo(sp.x, sp.z, sp.yaw);
+      if(btn.dataset.wspot==='nanpo'){
+        // 保留初次漫步的街口出生点，快捷键直接来到小店上方的平路观察起坡。
+        camCtrl.pitch=camCtrl.pitchTarget=0;
+      }
     });
   });
 
@@ -1520,6 +1537,10 @@ async function boot() {
   window.addEventListener('resize', () => {
     const sz = getStageSize();
     camera.aspect = sz.w / sz.h;
+    const ov=bp.camPresets.overview2026;
+    if(camCtrl.mode==='overview' && !interiors.current && !panoViewer.active &&
+       camCtrl.isHomeView())
+      camCtrl.setPresetView(ov.pos,ov.target,ov.fov);
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(sz.w, sz.h, false);
@@ -1622,13 +1643,16 @@ async function boot() {
     }
 
     camCtrl.update(dt);
-    atmosphere.update(camera, dt);
+    // 拉高时收紧深度范围，避免高空看见相差数厘米的铺装和草地交替闪烁。
+    const near=camCtrl.mode==='overview' && camera.position.y>170 ? 5 : .4;
+    if(camera.near!==near){ camera.near=near; camera.updateProjectionMatrix(); }
+    atmosphere.update(dt);
     if (typeof terrain.update === 'function') terrain.update(elapsed);
     landmarks.update(camera, dt, { uiMode: camCtrl.mode });
     life.modeIsWalk = (camCtrl.mode === 'walk');
     lifeRefXZ.x = camCtrl.walkPos.x; lifeRefXZ.z = camCtrl.walkPos.z;
     life.update(dt, elapsed, lifeRefXZ);
-    campus.updateWeatherParticles(dt, { x: camera.position.x, z: camera.position.z });
+    campus.updateWeatherParticles(dt, camera.position);
     if (guideSystem) {
       const inWalkNow = camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active;
       const blocking = !!ui.activePanel;
@@ -1637,10 +1661,11 @@ async function boot() {
     if (ui.dmEnabled !== false) ui.updateDanmu(dt);
 
     if (currentWeather === 'storm') {
-      const flash = (Math.sin(elapsed * 13.7) > 0.985) ? 0.55 : 0;
+      const flash = .42*Math.exp(-10*(elapsed%13.7));
       sun.intensity = WEATHER_STYLE.storm.sunI + flash;
     }
 
+    updateLake(renderer,scene,camera,currentWeather+campus.era);
     renderer.render(scene, camera);
 
     uiSyncAccum += dt;
@@ -1882,8 +1907,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=8'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=8'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=9'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=9'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -2078,7 +2103,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=8') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=9') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');
@@ -2358,6 +2383,7 @@ async function boot() {
   window.__setPresetView = (pos, target, fov, opts) => {
     if (interiors.current) exitInterior();
     camCtrl.setPresetView(pos, target, fov, opts);
+    camera.near=pos[1]>170 ? 5 : .4; camera.updateProjectionMatrix();
     landmarks.update(camera, 0.016, { uiMode: camCtrl.mode });
     syncModeUI();
     renderer.render(scene, camera);

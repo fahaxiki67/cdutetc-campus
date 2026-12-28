@@ -1,7 +1,7 @@
 // 360° 全景彩蛋查看器：读取 web_pano_pack.json 与双分辨率 WebP（桌面 2K / 手机 1K 省流），精确还原 yawAthDeg/pitchUpDeg 视角与热点跳转
 import * as THREE from 'three';
-import { isPortraitMobile } from './controls.js?v=8';
-import { cleanText } from './text_utils.js?v=8';
+import { isPortraitMobile } from './controls.js?v=9';
+import { cleanText } from './text_utils.js?v=9';
 
 export class PanoViewer {
   constructor(renderer, assetBase) {
@@ -70,7 +70,7 @@ export class PanoViewer {
 
   async open(initialPanoId = null) {
     if (!this.pack) {
-      const res = await fetch(this.assetBase + 'pano_webp/web_pano_pack.json?v=8');
+      const res = await fetch(this.assetBase + 'pano_webp/web_pano_pack.json?v=9');
       this.pack = await res.json();
     }
     const sel = document.getElementById('panoSceneSelect');
@@ -152,7 +152,7 @@ export class PanoViewer {
   _loadTextureFor(s) {
     const rel = this.quality === '1k' ? s.files.webp1k : s.files.webp2k;
     // rel 相对于 web_ready_assets/
-    const url = this.assetBase + rel + (rel.includes('?') ? '&' : '?') + 'v=8';
+    const url = this.assetBase + rel + (rel.includes('?') ? '&' : '?') + 'v=9';
     this.mat.color.setHex(0x3a3f44);
     this.loader.load(url, (tex) => {
       if (!this.active || this.current !== s) { tex.dispose(); return; }

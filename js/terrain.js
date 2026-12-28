@@ -339,7 +339,7 @@ export class GradedTerrain {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.95, metalness: 0.0, flatShading: false,
     });
-    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/forest_hillside.webp?v=8';
+    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/forest_hillside.webp?v=9';
     new THREE.TextureLoader().load(texUrl, (tex) => {
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
@@ -409,14 +409,15 @@ export class GradedTerrain {
   _buildWaterBodies() {
     // 碧翠透亮带微光反射的沫若湖与大渡河水面材质（物理菲涅尔高光感）
     const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x457f78,
+      color: 0x569eab,
       emissive: 0x0b363a,
       emissiveIntensity: 0.24,
       roughness: 0.14,
-      metalness: 0.34,
+      metalness: 0.10,
       transparent: false,
       side: THREE.DoubleSide,
     });
+    this.waveTime={value:0};
     this.waterMat = waterMat;
     this._waterQuadCells = new Set();
 
@@ -427,6 +428,7 @@ export class GradedTerrain {
       wb.polygonXZ.forEach(([x, z], i) => { if (i === 0) shape.moveTo(x, z); else shape.lineTo(x, z); });
       const geo = new THREE.ShapeGeometry(shape);
       geo.rotateX(Math.PI / 2);
+      geo.setAttribute('shore',new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(1),1));
       const mesh = new THREE.Mesh(geo, waterMat);
       mesh.position.y = wb.waterRelY + 0.12;
       mesh.name = 'water_' + wb.id;
@@ -535,6 +537,8 @@ export class GradedTerrain {
     const CELL = 3.0;
     const bankMat=new THREE.MeshStandardMaterial({color:0x908b76,roughness:.91});
     this._waterQuadCells.clear();
+    this.lakeLevels=new Map();
+    this.bankSites=[];
     const stats = { beforeQuads: 0, afterQuads: 0, removedRoadOrBuildingQuads: 0, removedSmallComponentQuads: 0, bankSegmentsAfter: 0 };
     const tmpMat = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpP = new THREE.Vector3(), tmpS = new THREE.Vector3();
     const rcSafe = (px, pz) => {
@@ -580,7 +584,7 @@ export class GradedTerrain {
       const kept = [];
       for (const [ck, c] of cellMap) if (keepSet.has(ck)) kept.push(c);
       // 相邻水格共用同一个岸角。凸角向内收，凹角只在原湖面边界与水位允许时放开。
-      const corners=new Map(), bankM=[], pos=[], normals=[];
+      const corners=new Map(), bankM=[], pos=[], normals=[], shore=[];
       const wet=(i,j)=>keepSet.has(i+','+j);
       const corner=(i,j,y)=>{
         const key=i+','+j;
@@ -597,7 +601,12 @@ export class GradedTerrain {
           if((n===1||this.isWater(tx,tz)) && this.sampleTerrainMeshY(tx,tz)<y &&
               rcSafe(tx,tz)>.48 && !this.pointInBuildingOBB(tx,tz,false)){x=tx;z=tz;}
         }
-        const p=[x,y,z];corners.set(key,p);
+        // 从水格向内数五圈，插值得到岸带颜色权重，不更改高度或可行走边界。
+        const p=[x,y,z];
+        let k=0;
+        while(k<5 && wet(i-k-1,j) && wet(i+k,j) && wet(i,j-k-1) && wet(i,j+k)) k++;
+        p.shore=n===4?k/5:0;
+        corners.set(key,p);
         return p;
       };
       const bank=(p,q)=>{
@@ -605,6 +614,7 @@ export class GradedTerrain {
         const x=(q[0]+p[0])/2,z=(q[2]+p[2])/2;
         if(rcSafe(x,z)<.4 || this.pointInBuildingOBB(x,z,false))return;
         const len=Math.hypot(dx,dz);
+        if (rcSafe(x,z)>1.75) this.bankSites.push({x,z,y:p[1],dx,dz});
         tmpP.set(x,p[1]-.24,z);
         tmpS.set(len+.065,.56,.225);
         tmpQ.setFromAxisAngle(THREE.Object3D.DEFAULT_UP,Math.atan2(-dz,dx));
@@ -617,7 +627,7 @@ export class GradedTerrain {
           if((q[2]-p[2])*(r[0]-p[0])-(q[0]-p[0])*(r[2]-p[2])<=0)reversed++;
           for(const v of [p,q,r]){
             flatError=Math.max(flatError,Math.abs(v[1]-y));
-            pos.push(...v);
+            pos.push(...v); shore.push(v.shore);
             const nx=.023*Math.sin(v[0]*1.52+v[2]),nz=.034*Math.cos(v[2]*.93-v[0]*.18);
             normals.push(nx,Math.sqrt(1-nx*nx-nz*nz),nz);
           }
@@ -634,12 +644,17 @@ export class GradedTerrain {
       const geo=new THREE.BufferGeometry();
       geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
       geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+      geo.setAttribute('shore',new THREE.Float32BufferAttribute(shore,1));
       geo.computeBoundingSphere();
       mesh.geometry.dispose();
       mesh.geometry=geo;
       mesh.receiveShadow=true;
       mesh.userData.renderedQuads=kept.length;
-      for(const c of kept)this._waterQuadCells.add(c.gx+','+c.gz);
+      for(const c of kept){
+        const key=c.gx+','+c.gz;
+        this._waterQuadCells.add(key);
+        this.lakeLevels.set(key,c.WY);
+      }
       stats.bankSegmentsAfter += bankM.length;
       if (bankM.length) {
         const bm = new THREE.InstancedMesh(mesh.geometry.attributes.position ? this._bankBoxGeo || (this._bankBoxGeo = new THREE.BoxGeometry(1, 1, 1)) : null, bankMat, bankM.length);
@@ -721,7 +736,8 @@ export class GradedTerrain {
 
   update(t) {
     if (this.waterMat) {
-      this.waterMat.roughness = 0.26 + 0.03 * Math.sin(t * 0.85);
+      this.waveTime.value=t;
+      this.waterMat.roughness = 0.39 + 0.03 * Math.sin(t * 0.85);
       this.waterMat.emissiveIntensity = 0.22 + 0.04 * Math.sin(t * 1.15);
     }
   }

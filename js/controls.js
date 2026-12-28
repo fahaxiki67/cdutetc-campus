@@ -1,6 +1,6 @@
 // 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=8';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=9';
 
 export function isPortraitMobile() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -257,15 +257,11 @@ export class CameraController {
       this.controls.enabled = true;
       // 注意：从漫步退出到手机竖屏全景时，fov 必须保持上面刚设的 46，绝不可覆盖为 50（铁律 2）
       const keepPortrait46 = (prev === 'walk' && isPortraitMobile());
-      if (!keepPortrait46 && this.camera.fov !== 50) { this.camera.fov = 50; this.camera.updateProjectionMatrix(); }
-      if (prev === 'walk' || opts.fromPos) {
-        const focus = opts.target ? opts.target.clone() : new THREE.Vector3(this.walkPos.x, this.terrain.sampleOfficialY(this.walkPos.x, this.walkPos.z), this.walkPos.z);
-        if (prev === 'walk') {
-          // 从漫步位置退出全景：回到俯瞰西校门—沫若湖—教学区的全校标准构图（与首屏一致，手机竖屏 fov 保持 46）
-          this.controls.target.set(330, 12, -55);
-          this.camera.position.set(-190, 285, 420);
-          this.camera.lookAt(this.controls.target);
-        }
+      if (prev!==mode && !keepPortrait46 && this.camera.fov !== 50) { this.camera.fov = 50; this.camera.updateProjectionMatrix(); }
+      if (prev === 'walk') {
+        const ov=this.campus.blueprints.camPresets.overview2026;
+        this.setPresetView(ov.pos,ov.target,ov.fov);
+        if (keepPortrait46) this.applyPostWalkExitViewport(true);
       }
       this.controls.update();
       if (this.cb.onStatusHint) this.cb.onStatusHint('全景模式：左键旋转 · 右键/左下摇杆/方向键水平平移 · 滚轮缩放');
@@ -376,6 +372,8 @@ export class CameraController {
       const ry = this.campus.roadHeightAt(x, z);
       if (ry !== null && ry !== undefined && ry > gy) gy = ry;
     }
+    const sidewalk=this.campus.sidewalkHeightAt(x,z);
+    if(sidewalk!==null)gy=Math.max(gy,sidewalk);
     // 石梯踏步与过渡石板可踩（仅接受脚底下 0.85m 内可踏上高度，避免隔层瞬移）
     const k = Math.floor(x / 10) + ',' + Math.floor(z / 10);
     const cand = this.stairStepBuckets.get(k) || [];
@@ -458,6 +456,10 @@ export class CameraController {
     if (this.cb.onStatusHint) this.cb.onStatusHint('正在沿贴坡金线巡游故事路线…点击「全景」可随时退出金线巡游');
   }
 
+  isHomeView() {
+    return this.homePosition && this.camera.position.distanceToSquared(this.homePosition)<.01;
+  }
+
   setPresetView(pos, target, fov = 45, opts = {}) {
     this.routeFollow = null;
     if (!opts.keepRoutesVisible && this.campus && this.campus.routeGroups) {
@@ -467,8 +469,16 @@ export class CameraController {
     this.controls.enabled = true;
     // 正北总图按竖屏可见宽度构图，近景仍沿用各自的取景角。
     const overview = pos[1] >= 680 && Math.abs(pos[0]-target[0]) < 1;
-    const fit = 2*Math.atan(610/(Math.max(.45,this.camera.aspect)*Math.hypot(pos[1]-target[1],pos[2]-target[2]))) * 180/Math.PI;
-    this.camera.fov = overview ? Math.max(fov,Math.min(100,fit)) : fov;
+    const home = pos===this.campus.blueprints.camPresets.overview2026.pos;
+    const portrait=home && this.camera.aspect<.93;
+    // 竖屏从东向西顺校园长轴俯瞰。横屏保留正北朝上。
+    if(portrait){
+      pos=[1340,1075,-96]; target=[543,16,-98];
+    }
+    this.homePosition=home ? new THREE.Vector3(...pos) : null;
+    const span=Math.hypot(pos[0]-target[0],pos[1]-target[1],pos[2]-target[2]);
+    const fit = 2*Math.atan((portrait?471:626)/(Math.max(.45,this.camera.aspect)*span)) * 180/Math.PI;
+    this.camera.fov = overview ? Math.max(portrait?50:fov,Math.min(100,fit)) : fov;
     this.camera.updateProjectionMatrix();
     this.controls.target.set(target[0], target[1], target[2]);
     this.camera.position.set(pos[0], pos[1], pos[2]);

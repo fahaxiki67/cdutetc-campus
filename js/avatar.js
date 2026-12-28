@@ -75,7 +75,7 @@ export class WalkAvatar {
     const hScale = isTall ? 1.05 : 1.0;
 
     const root = new THREE.Group();
-    root.scale.set(1, hScale, 1);
+    root.scale.set(0.84, hScale * 0.92, 0.84);
     this.group.add(root);
 
     // 双腿（以髋部为旋转枢轴，脚底微埋 -0.02m 贴地不悬空）
