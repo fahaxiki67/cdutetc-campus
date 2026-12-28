@@ -1,8 +1,8 @@
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
-import { crownGeometry, leafTexture } from './landscape.js?v=12';
+import { crownGeometry, leafTexture } from './landscape.js?v=13';
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=12';
+import { EXEMPT_CATS } from './terrain.js?v=13';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -87,7 +87,7 @@ export class CampusBuilder {
     const loadRepeat = (file, rx = 1, ry = 1) => {
       const key = file + '|' + rx + '|' + ry;
       if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
-      const tex = loader.load(base + 'textures/' + file + '?v=12');
+      const tex = loader.load(base + 'textures/' + file + '?v=13');
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -531,9 +531,9 @@ export class CampusBuilder {
         : isPlazaRoad ? 'plazaRoad'
         : r.style === 'branch' ? 'branch'
         : 'normal';
-      // 道路渲染分层标高：外部大马路最高(0.258m) > 校内主干路(0.236m) > 支路与广场铺地(0.212m)，彻底消除支路盖压大马路！
-      const tierLift = isArterial ? 0.258 : (bucketKey === 'lishi' || bucketKey === 'normal' ? 0.234 : 0.210);
-      const baseLiftM = tierLift + (rIdx % 16) * 0.0012;
+      // 道路渲染严格分层标高：外部大马路(0.285m) > 校内主干路(0.255m) > 园区支路(0.215m) > 广场铺地(0.175m)，零混色零盖压！
+      const tierLift = isArterial ? 0.285 : (bucketKey === 'lishi' || bucketKey === 'normal' ? 0.255 : (bucketKey === 'branch' ? 0.215 : 0.175));
+      const baseLiftM = tierLift + (rIdx % 12) * 0.0008;
       this._makeSmoothRoadRibbon(r.points, r.w, bucketKey, baseLiftM);
 
       const pts = r.points;
@@ -580,17 +580,18 @@ export class CampusBuilder {
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
       geo.computeVertexNormals();
       const isStone = key === 'gatePaving' || key === 'plazaRoad';
+      const isMainAsph = key === 'xiaoba' || key === 'normal' || key === 'lishi';
       const mat = new THREE.MeshStandardMaterial({
         map: isStone ? this.sharedTex.plaza : this.sharedTex.asphalt,
         color: key === 'gatePaving' ? 0xfffcf5 : key === 'plazaRoad' ? 0xf6f2e8 : key === 'branch' ? 0xe4e1d8 : (key === 'xiaoba' ? 0xdde2e8 : 0xf2f0ea),
         roughness: isStone ? 0.90 : 0.86, metalness: 0.02, side: THREE.DoubleSide,
-        // 沥青主干路(factor=-2)严格压过广场地砖(factor=+1)与铺装支路(factor=-0.5)，彻底杜绝道路/广场交界 Z-fighting 撕裂！
         polygonOffset: true,
-        polygonOffsetFactor: isStone ? -0.5 : (key === 'branch' ? -1.4 : -2.2),
-        polygonOffsetUnits: isStone ? -0.5 : (key === 'branch' ? -1.4 : -2.2),
+        polygonOffsetFactor: key === 'xiaoba' ? -3.0 : (isMainAsph ? -2.2 : (key === 'branch' ? -1.2 : 0.4)),
+        polygonOffsetUnits: key === 'xiaoba' ? -3.0 : (isMainAsph ? -2.2 : (key === 'branch' ? -1.2 : 0.4)),
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.receiveShadow = true;
+      mesh.renderOrder = key === 'xiaoba' ? 6 : (isMainAsph ? 5 : (key === 'branch' ? 4 : 3));
       mesh.name = 'roadsMerged_' + key;
       this.group.add(mesh);
     }
@@ -611,7 +612,7 @@ export class CampusBuilder {
     this._buildEntranceWalkways();
   }
 
-  // 全校楼栋门斗自动入户硬化连通路：彻底消灭“出门直接踩草坪”与楼间断头路（全校合批仅 +1 drawCall，0 穿楼 0 落水）
+  // 全校楼栋门斗自动入户硬化连通路：精准停在道路外缘路缘（绝不扎进车行道或红砖道内，严格低于沥青主路！）
   _buildEntranceWalkways() {
     const caps = (this.kp && this.kp.doorVestibuleCapsV2) || [];
     const bldById = new Map((this.bundle.buildings || []).map(b => [b.id, b]));
@@ -629,40 +630,49 @@ export class CampusBuilder {
         const t = Math.max(0, Math.min(1, ((x - s.x0) * dx + (z - s.z0) * dz) / l2));
         const px = s.x0 + t * dx, pz = s.z0 + t * dz;
         const d = Math.hypot(x - px, z - pz);
-        if (d < bestD) { bestD = d; best = { x: px, z: pz, d, halfW: s.halfW }; }
+        if (d < bestD) { bestD = d; best = { x: px, z: pz, d, halfW: s.halfW, id: s.id }; }
       }
       return best;
     };
+    const mkGroundV = (x, z) => new THREE.Vector3(x, this.terrain.sampleTerrainMeshY(x, z) + 0.125, z);
     for (const c of caps) {
       const b = bldById.get(c.bid);
-      if (!b || b.cat === 'gate' || b.zone !== 'campus') continue;
+      // 跳过校门与保安亭（如南校门保安亭旁绝不乱拉斜石板扎进大马路！）
+      if (!b || b.cat === 'gate' || b.cat === 'gatehouse' || b.zone !== 'campus') continue;
       const yaw = (c.outYawLocal || 0) + (b.rot || 0);
       const sx = Math.sin(yaw), sz = Math.cos(yaw);
       const nx = sz, nz = -sx;
       const xStart = c.x + sx * 1.4, zStart = c.z + sz * 1.4;
       const nr = nearestRoadPt(xStart, zStart);
       if (!nr) continue;
-      // 1) 门前 4.4×3.0m 硬质石板迎宾小坪（保证门斗台阶脚下绝不是光秃草坪！）
-      const landPts = [[-2.2, 0.2], [2.2, 0.2], [-2.2, 3.2], [2.2, 3.2]].map(([u, v]) => {
-        const px = xStart + nx * u + sx * v, pz = zStart + nz * u + sz * v;
-        return new THREE.Vector3(px, Math.max(this.terrain.sampleTerrainMeshY(px, pz), this.renderGroundY(px, pz)) + 0.085, pz);
-      });
-      pushQuad(landPts[0], landPts[1], landPts[2], landPts[3]);
-      // 2) 若门口距离最近道路在 2.2m~34m 之间，自动铺设一条 2.5m 宽平顺石板入户连通路直抵道路边缘！
-      const gap = nr.d - nr.halfW;
-      if (gap < 1.6 || gap > 34.0) continue;
-      const xA = xStart + sx * 2.6, zA = zStart + sz * 2.6;
-      const xB = nr.x, zB = nr.z;
-      const dx = xB - xA, dz = zB - zA, L = Math.hypot(dx, dz);
-      if (L < 1.8) continue;
-      const ux = dx / L, uz = dz / L;
-      const pxN = -uz * 1.25, pzN = ux * 1.25;
-      // 安全校验：中段不能穿建筑实心体或落水
+      // 目标路有效外缘半径（礼士路带红砖人行道时止于红砖道外缘，其他路止于路缘内 0.20m 藏头于主路下）
+      const isLishiBrick = nr.id === 'road_campus_lishi' && nr.z > 35;
+      const stopRadius = isLishiBrick ? (nr.halfW + 2.20) : Math.max(0.5, nr.halfW - 0.20);
+      const gap = nr.d - stopRadius;
+      // 1) 门前硬质石板迎宾小坪（自动收缩不越过路缘）
+      const landDepth = Math.min(2.8, Math.max(0.9, gap + 0.35));
+      if (gap > -0.3) {
+        const landPts = [[-2.1, 0.2], [2.1, 0.2], [-2.1, 0.2 + landDepth], [2.1, 0.2 + landDepth]].map(([u, v]) => {
+          const px = xStart + nx * u + sx * v, pz = zStart + nz * u + sz * v;
+          return mkGroundV(px, pz);
+        });
+        pushQuad(landPts[0], landPts[1], landPts[2], landPts[3]);
+      }
+      // 2) 若门口距目标路外缘在 2.0m~34m 之间，自动铺 2.4m 宽石板直抵目标路外缘（绝不伸进车道或黄线上！）
+      if (gap < 2.0 || gap > 34.0) continue;
+      const xA = xStart + sx * (0.2 + landDepth - 0.2), zA = zStart + sz * (0.2 + landDepth - 0.2);
+      const toRoadDx = nr.x - xA, toRoadDz = nr.z - zA;
+      const toRoadLen = Math.hypot(toRoadDx, toRoadDz);
+      if (toRoadLen <= stopRadius + 0.6) continue;
+      const ux = toRoadDx / toRoadLen, uz = toRoadDz / toRoadLen;
+      const runL = toRoadLen - stopRadius;
+      const xB = xA + ux * runL, zB = zA + uz * runL;
+      const pxN = -uz * 1.2, pzN = ux * 1.2;
       let blocked = false;
-      const segs = Math.max(2, Math.ceil(L / 3.5));
+      const segs = Math.max(2, Math.ceil(runL / 3.2));
       for (let i = 1; i < segs; i++) {
         const t = i / segs;
-        const mx = xA + dx * t, mz = zA + dz * t;
+        const mx = xA + ux * runL * t, mz = zA + uz * runL * t;
         if (this.terrain.isWater(mx, mz)) { blocked = true; break; }
         const hitB = this.terrain.pointInBuildingOBB(mx, mz, true);
         if (hitB && hitB.id !== b.id) { blocked = true; break; }
@@ -670,10 +680,9 @@ export class CampusBuilder {
       if (blocked) continue;
       for (let i = 0; i < segs; i++) {
         const t0 = i / segs, t1 = (i + 1) / segs;
-        const p0x = xA + dx * t0, p0z = zA + dz * t0;
-        const p1x = xA + dx * t1, p1z = zA + dz * t1;
-        const mkV = (x, z) => new THREE.Vector3(x, Math.max(this.terrain.sampleTerrainMeshY(x, z), this.renderGroundY(x, z)) + 0.085, z);
-        pushQuad(mkV(p0x - pxN, p0z - pzN), mkV(p0x + pxN, p0z + pzN), mkV(p1x - pxN, p1z - pzN), mkV(p1x + pxN, p1z + pzN));
+        const p0x = xA + ux * runL * t0, p0z = zA + uz * runL * t0;
+        const p1x = xA + ux * runL * t1, p1z = zA + uz * runL * t1;
+        pushQuad(mkGroundV(p0x - pxN, p0z - pzN), mkGroundV(p0x + pxN, p0z + pzN), mkGroundV(p1x - pxN, p1z - pzN), mkGroundV(p1x + pxN, p1z + pzN));
       }
     }
     if (pos.length) {
@@ -683,10 +692,11 @@ export class CampusBuilder {
       geo.computeVertexNormals();
       const mat = new THREE.MeshStandardMaterial({
         map: this.sharedTex.plaza, color: 0xeee9dc, roughness: 0.90, side: THREE.DoubleSide,
-        polygonOffset: true, polygonOffsetFactor: 0.5, polygonOffsetUnits: 0.5,
+        polygonOffset: true, polygonOffsetFactor: 1.8, polygonOffsetUnits: 1.8,
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.receiveShadow = true;
+      mesh.renderOrder = 2;
       mesh.name = 'entranceWalkwaysMerged';
       this.group.add(mesh);
     }
@@ -729,7 +739,8 @@ export class CampusBuilder {
       };
       for(const row of this.southRows){
         const center=row[1], curb=row[side];
-        if(center.z>306.6 || center.z< -48.01){close(prev);prev=null;continue;}
+        // 北端精确止于西物大道南路缘(Z>=-40.2)，彻底消除红砖道末端扎进西物大道黑柏油路（图5红框1）！
+        if(center.z>306.6 || center.z< -40.2){close(prev);prev=null;continue;}
         const dir=curb.clone().sub(center);
         dir.y=0;
         dir.normalize();
@@ -843,60 +854,79 @@ export class CampusBuilder {
     this.whiteMarkPos = [];
     this.yellowMarkPos = [];
     const isXiaobaId = (id) => id === 'road_xiaoba_main' || id === 'road_ext_xiaoba';
+    // 主干道交叉口避让查询：避免 T 字/十字路口标线相互穿插扎出对面（图9！）
+    const majorRoadSegs = (this.roadSegments2D || []).filter(s =>
+      !s.id.startsWith('road_branch_') && s.id !== 'road_campus_teach_axis' &&
+      (!s.id.startsWith('road_ext_') || ['road_ext_xiaoba', 'road_ext_lvxin', 'road_ext_bridge', 'road_ext_xueyuan'].includes(s.id))
+    );
+    const inOtherMajorJunction = (mx, mz, myId) => {
+      for (const s of majorRoadSegs) {
+        if (s.id === myId) continue;
+        const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l2 = dx * dx + dz * dz || 1;
+        const t = Math.max(0, Math.min(1, ((mx - s.x0) * dx + (mz - s.z0) * dz) / l2));
+        if (Math.hypot(mx - (s.x0 + t * dx), mz - (s.z0 + t * dz)) < s.halfW + 1.8) return true;
+      }
+      return false;
+    };
     for (const r of this.bundle.roads) {
       const isXiaoba = isXiaobaId(r.id);
-      // 教学广场步行轴与园区内部支路不画机动车道白虚线
       if (r.style === 'plaza' || r.style === 'branch' || r.id === 'road_campus_teach_axis') continue;
-      // 施划分级：肖坝路（双黄线+白边线）；校园林荫主干道（西物/问学/芳林/晨曦，≥7.8m）画中央黄色单实线（还原实拍图4）；≥12m外干道画白虚线+边线
-      const isCampusYellowMain = ['road_campus_xiwu', 'road_campus_wenxue', 'road_campus_fanglin', 'road_campus_chenxi_w', 'road_campus_chenxi_e'].includes(r.id);
+      // 施划分级：肖坝路（双黄实线+白边线）；校园双向主干道及南坡礼士路（中央醒目黄色虚线，图1+图9！）；外部大干道（白虚线+边线）
+      const isCampusYellowDash = ['road_campus_xiwu', 'road_campus_wenxue', 'road_campus_fanglin', 'road_campus_chenxi_w', 'road_campus_chenxi_e', 'road_campus_lishi'].includes(r.id);
       const isArterial = isXiaoba || r.w >= 12;
-      if (!isXiaoba && !isCampusYellowMain && r.w < 9.0) continue;
+      if (!isXiaoba && !isCampusYellowDash && r.w < 9.0) continue;
       const pts = r.points;
-      const drawDashes = !isCampusYellowMain;
+      const drawDashes = !isXiaoba;
       const drawEdgeLine = isXiaoba || r.w >= 14;
       const drawDoubleYellow = isXiaoba;
-      const dashLanes = drawDoubleYellow ? [-0.22, 0.22] : (isCampusYellowMain ? [0] : (drawDashes ? [0] : []));
+      const dashLanes = drawDoubleYellow ? [-0.22, 0.22] : [0];
+      let cumDist = 0;
       for (let i = 0; i < pts.length - 1; i++) {
         const ax = pts[i][0], az = pts[i][2], bx = pts[i + 1][0], bz = pts[i + 1][2];
         const segLen = Math.hypot(bx - ax, bz - az);
         if (segLen < 0.5) continue;
         const ux = (bx - ax) / segLen, uz = (bz - az) / segLen;
         const nx = -uz, nz = ux;
-        const lineRun = (off, wBar, arr, sFrom, sTo) => {
+        const lineRun = (off, wBar, arr, sFrom, sTo, skipJunc = false) => {
           const runLen = sTo - sFrom;
-          if (runLen < 0.2) return;
-          this._pushMarkStrip(ax + ux * sFrom + nx * off, az + uz * sFrom + nz * off, ax + ux * sTo + nx * off, az + uz * sTo + nz * off, wBar, arr);
+          if (runLen < 0.25) return;
+          const x0 = ax + ux * sFrom + nx * off, z0 = az + uz * sFrom + nz * off;
+          const x1 = ax + ux * sTo + nx * off, z1 = az + uz * sTo + nz * off;
+          if (skipJunc && inOtherMajorJunction((x0 + x1) * 0.5, (z0 + z1) * 0.5, r.id)) return;
+          this._pushMarkStrip(x0, z0, x1, z1, wBar, arr);
         };
         if (drawDoubleYellow) {
           for (const off of dashLanes) {
-            lineRun(off, 0.15, this.yellowMarkPos, 0, segLen);
+            lineRun(off, 0.15, this.yellowMarkPos, 0, segLen, false);
           }
-        } else if (isCampusYellowMain) {
-          // 校园林荫主路中央醒目黄色单实线（避开西门迎宾石板广场）
-          if (!(r.id === 'road_campus_xiwu' && ax < 48 && bx < 48)) {
-            lineRun(0, 0.16, this.yellowMarkPos, 0, segLen);
+        } else if (isCampusYellowDash) {
+          // 校园主干道与南坡中间车道：真实黄色虚线（2.6m 实 / 3.0m 间隔，跨段连续相位，路口自动断线，图1 & 图9！）
+          const skipWestPlaza = (r.id === 'road_campus_xiwu' && ax < 48 && bx < 48);
+          const skipLishiGate = (r.id === 'road_campus_lishi' && ((az + bz) * 0.5 < 110 || (az + bz) * 0.5 > 296));
+          if (!skipWestPlaza && !skipLishiGate) {
+            const period = 5.6, dashLen = 2.6;
+            const startCycle = Math.floor(cumDist / period) * period;
+            for (let g0 = startCycle; g0 < cumDist + segLen; g0 += period) {
+              const s0 = Math.max(0, g0 - cumDist);
+              const s1 = Math.min(segLen, g0 + dashLen - cumDist);
+              if (s1 - s0 >= 0.45) lineRun(0, 0.16, this.yellowMarkPos, s0, s1, true);
+            }
           }
-        } else if (dashLanes.length === 1) {
+        } else if (drawDashes) {
           for (let s = 0; s < segLen; s += 4.5) {
             const s2 = Math.min(segLen, s + 2.6);
-            if (s2 - s >= 0.5) lineRun(0, 0.15, this.whiteMarkPos, s, s2);
+            if (s2 - s >= 0.5) lineRun(0, 0.15, this.whiteMarkPos, s, s2, true);
           }
         }
         if (drawEdgeLine) {
           for (const side of [-1, 1]) {
-            lineRun(side * (r.w * 0.5 - 0.42), 0.14, this.whiteMarkPos, 0, segLen);
+            lineRun(side * (r.w * 0.5 - 0.42), 0.14, this.whiteMarkPos, 0, segLen, false);
           }
         }
-        // 人行横道斑马线：仅肖坝路固定点位与 ≥12m 干路（每条干路中部 2 处）
         const zebras = [];
         if (isXiaoba && this.blueprints.xiaobaRoad) {
-          const cumStart = (() => {
-            let c = 0;
-            for (let k = 0; k < i; k++) c += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][2] - pts[k][2]);
-            return c;
-          })();
           for (const zm of (this.blueprints.xiaobaRoad.zebraCrossingsAlongM || [])) {
-            if (zm >= cumStart - 0.5 && zm < cumStart + segLen) zebras.push(zm - cumStart);
+            if (zm >= cumDist - 0.5 && zm < cumDist + segLen) zebras.push(zm - cumDist);
           }
         } else if (isArterial && (i === Math.floor(pts.length * 0.3) || i === Math.floor(pts.length * 0.7))) {
           zebras.push(segLen * 0.5);
@@ -910,14 +940,16 @@ export class CampusBuilder {
             this._pushMarkStrip(cxB - ux * 1.4, czB - uz * 1.4, cxB + ux * 1.4, czB + uz * 1.4, 0.56, this.whiteMarkPos);
           }
         }
+        cumDist += segLen;
       }
     }
     const mkMesh = (posArr, color, name) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
       g.computeVertexNormals();
-      const m = new THREE.Mesh(g, this._getMat(name + 'Mat', { color, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const m = new THREE.Mesh(g, this._getMat(name + 'Mat', { color, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       m.name = name;
+      m.renderOrder = 8;
       m.userData.isRoadMarking = true;
       this.group.add(m);
       return m;
@@ -1473,9 +1505,9 @@ export class CampusBuilder {
       const wallHex = b.id === 'bld_lib' ? ((this.blueprints.library && this.blueprints.library.facadeColor) || '#CFA184') : wc;
       const wallMat = this._getFacadeMaterial(wallHex, b.cat);
 
-      // 深埋基础裙边（高差 >=2.2m 的校内山地台地建筑升级为深灰青石砌筑高石坝＋浅灰压顶，还原山地石坝实景）
+      // 深埋基础裙边（全校含校外建筑均动态采高封底 0 悬空；高差 >=2.2m 的校内山地台地建筑升级深灰青石高石坝）
       let minAroundG = baseY;
-      if (!isOutsideBg && b.cat !== 'gate' && b.cat !== 'monument' && b.cat !== 'corridor' && b.cat !== 'open_paved' && b.cat !== 'parking' && b.cat !== 'sports_ground') {
+      if (b.cat !== 'gate' && b.cat !== 'monument' && b.cat !== 'corridor' && b.cat !== 'open_paved' && b.cat !== 'parking' && b.cat !== 'sports_ground') {
         const co = Math.cos(b.rot || 0), si = Math.sin(b.rot || 0);
         const ex = b.w * 0.5 + 2.4, ez = b.d * 0.5 + 2.4;
         for (const [lx, lz] of [[-ex, -ez], [ex, -ez], [ex, ez], [-ex, ez], [0, -ez], [0, ez], [-ex, 0], [ex, 0]]) {
@@ -1485,7 +1517,8 @@ export class CampusBuilder {
       }
       const realDrop = baseY - minAroundG;
       const isHighStoneDam = !isOutsideBg && realDrop >= 2.2 && b.cat !== 'gate' && b.cat !== 'monument' && b.cat !== 'corridor';
-      const drop = Math.max(1.2, (b.foundationDropM || 0.8) + 0.6, isHighStoneDam ? (realDrop + 1.4) : 0);
+      const drop = Math.max(1.2, (b.foundationDropM || 0.8) + 0.6, realDrop + (isHighStoneDam ? 1.4 : 1.0));
+      b._skirtDrop = drop;
       if (b.cat !== 'gate') {
         if (isHighStoneDam) {
           const damMat = this._getMat('highStoneDam', { map: this.sharedTex.rubble, color: 0x6f6e68, roughness: 0.96 });
@@ -2074,27 +2107,56 @@ export class CampusBuilder {
       const w = Math.max(2.5, st.w || 5);
       const yaw = Math.atan2(dx, dz);
       const gateStair=st.id==='st_gate_steps';
+      const midL = st.midLanding || null;
+      const midFrac = midL ? (midL.frac || 0.5) : null;
+      const midHalfFrac = midL ? Math.min(0.18, (midL.lenM || 2.8) * 0.5 / L) : 0;
       const nSteps = gateStair?5:Math.max(4, Math.min(260, Math.round(L / 0.44)));
       const segDepth = L / nSteps + 0.06;
       const raw = [];
+      const qYaw = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0));
 
       for (let i = 0; i < nSteps; i++) {
         const t0 = i / nSteps, t1 = (i + 1) / nSteps, tm = (t0 + t1) * 0.5;
         const cx = sx + dx * tm, cz = sz + dz * tm;
+        // 中间缓步平台区（如一教下教学广场双联大石梯）：跳过普通踏步，改在循环后铺设整块水平花岗岩缓步平台（图7实景！）
+        if (midL && Math.abs(tm - midFrac) <= midHalfFrac) {
+          const midY = st.startTopY + (st.endTopY - st.startTopY) * midFrac;
+          const fpM = this._footprintMinMaxG(cx, cz, w, segDepth, yaw, 4);
+          raw.push({ cx, cz, topY: Math.max(midY + 0.12, fpM.maxG + 0.14), botY: fpM.minG - 0.46, isMid: true });
+          continue;
+        }
         const fpSt = this._footprintMinMaxG(cx, cz, w, segDepth, yaw, 4);
         const gMin = fpSt.minG, gMax = fpSt.maxG, gC = fpSt.gC;
-        const linY = st.startTopY + (st.endTopY - st.startTopY) * tm;
-        // 严格高于台阶全宽最高地面 gMax + 0.08m，彻底杜绝半边草坡埋阶/锯齿穿模！
-        const topY = gateStair ? Math.max(gC + 0.108, linY + 0.09) : Math.max(linY + 0.08, gMax + 0.085);
-        // 旋转矩形全包围盒最低地面下深扎 0.42m（硬指标 ≥0.22m）
+        // 上下两跑各自平滑线性衔接中间平台标高
+        let effT = tm;
+        if (midL) {
+          if (tm < midFrac - midHalfFrac) effT = (tm / Math.max(0.05, midFrac - midHalfFrac)) * midFrac;
+          else effT = midFrac + ((tm - (midFrac + midHalfFrac)) / Math.max(0.05, 1.0 - (midFrac + midHalfFrac))) * (1.0 - midFrac);
+        }
+        const linY = st.startTopY + (st.endTopY - st.startTopY) * effT;
+        // 严格高于台阶全宽最高地面与广场铺地(gMax + 0.16m)，彻底杜绝半边埋阶/锯齿穿模！
+        const topY = gateStair ? Math.max(gC + 0.108, linY + 0.09) : Math.max(linY + 0.12, gMax + 0.165);
         const botY = gMin - 0.46;
         raw.push({ cx, cz, topY, botY });
-        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0));
         this.stairStepInstances.push({
-          matrix: new THREE.Matrix4().compose(new THREE.Vector3(cx, (topY + botY) * 0.5, cz), q, new THREE.Vector3(w, topY - botY, segDepth)),
+          matrix: new THREE.Matrix4().compose(new THREE.Vector3(cx, (topY + botY) * 0.5, cz), qYaw, new THREE.Vector3(w, topY - botY, segDepth)),
           cx, cz, topY, botY, stairId: st.id,
         });
         this.stairStepsAudit.push({ cx, cz, topY, botY, w, depth: segDepth, rot: yaw, stairId: st.id, kind: 'campus_stone_stair' });
+      }
+      // 铺设实体水平中间缓步平台（完整深埋入地、可步行、两侧与栏墙平接！）
+      if (midL) {
+        const mLen = (midL.lenM || 2.8) + 0.18;
+        const mCx = sx + dx * midFrac, mCz = sz + dz * midFrac;
+        const mFp = this._footprintMinMaxG(mCx, mCz, w + 0.16, mLen, yaw, 6);
+        const midLinY = st.startTopY + (st.endTopY - st.startTopY) * midFrac;
+        const mTop = Math.max(midLinY + 0.13, mFp.maxG + 0.175);
+        const mBot = mFp.minG - 0.48;
+        this.landingSlabMatrices.push(new THREE.Matrix4().compose(
+          new THREE.Vector3(mCx, (mTop + mBot) * 0.5, mCz), qYaw, new THREE.Vector3(w + 0.16, mTop - mBot, mLen)
+        ));
+        this.landingSlabsAudit.push({ cx: mCx, cz: mCz, topY: mTop, botY: mBot, w: w + 0.16, depth: mLen, rot: yaw, kind: 'stair_mid_landing_platform' });
+        this.walkableExtraSteps.push({ cx: mCx, cz: mCz, topY: mTop, w: w + 0.16, depth: mLen, rot: yaw });
       }
 
       // 顶底平整过渡石板（紧贴台阶全宽最高地面 +0.06m 且绝不伸上马路）
@@ -2280,21 +2342,42 @@ export class CampusBuilder {
       this.group.add(rwIM);
     }
 
-    // 围墙顺坡闭环、相邻子段搭接 0.22m 消除豁口；在围墙拆改施工区保留真实拆改缺口
+    // 校园外圈高大防翻越围墙（2.18m 实体砖墙基 + 压顶 + 顶部 1.15m 深灰铁艺防翻越尖顶栏杆，总高 3.33m！合并柱墩与墙体，零额外 drawCall！）
     const wallMat = this._getMat('perimeterWall', { color: 0xc3bcaa, roughness: 0.88 });
     const capMat = this._getMat('perimeterCap', { color: 0x865244, roughness: 0.8 });
+    // 程序化铁艺尖顶防翻越栏杆透明贴图（仅 1 张 256×128 CanvasTexture，0 额外三角面爆炸）
+    const fcv = document.createElement('canvas');
+    fcv.width = 256; fcv.height = 128;
+    const fc = fcv.getContext('2d');
+    fc.clearRect(0, 0, 256, 128);
+    fc.fillStyle = '#2c333a';
+    // 上下双横杆
+    fc.fillRect(0, 22, 256, 10);
+    fc.fillRect(0, 106, 256, 10);
+    // 密集防翻越竖铁栅 + 矛尖头
+    for (let x = 8; x < 256; x += 16) {
+      fc.fillRect(x, 12, 4, 114);
+      fc.beginPath();
+      fc.moveTo(x - 2, 14); fc.lineTo(x + 2, 2); fc.lineTo(x + 6, 14);
+      fc.closePath(); fc.fill();
+    }
+    const fenceTex = new THREE.CanvasTexture(fcv);
+    fenceTex.colorSpace = THREE.SRGBColorSpace;
+    fenceTex.wrapS = THREE.RepeatWrapping; fenceTex.wrapT = THREE.ClampToEdgeWrapping;
+    const ironFenceMat = this._getMat('perimeterIronFence', { map: fenceTex, alphaTest: 0.45, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide });
+    const fencePlaneGeo = new THREE.PlaneGeometry(1, 1).rotateY(Math.PI * 0.5);
     const cSite = (this.blueprints && this.blueprints.constructionSite) || null;
     const breachX = cSite && cSite.wallBreachCenter ? cSite.wallBreachCenter[0] : null;
     const breachZ = cSite && cSite.wallBreachCenter ? cSite.wallBreachCenter[1] : null;
     const breachR = cSite && cSite.wallBreachRadiusM ? cSite.wallBreachRadiusM : 0;
-    const wallM = [], capM = [], pillarM = [];
+    const wallM = [], capM = [], ironM = [];
     for (const wg of (this.bundle.wallsAndGates || [])) {
       const pts = wg.points || [];
       for (let i = 0; i < pts.length - 1; i++) {
         const x0 = pts[i][0], z0 = pts[i][2], x1 = pts[i + 1][0], z1 = pts[i + 1][2];
         const segL = Math.hypot(x1 - x0, z1 - z0);
         if (segL < 0.2) continue;
-        const subN = Math.max(1, Math.ceil(segL / 11));
+        const subN = Math.max(1, Math.ceil(segL / 10.5));
         for (let k = 0; k < subN; k++) {
           const t0 = k / subN, t1 = (k + 1) / subN;
           const ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0;
@@ -2302,27 +2385,39 @@ export class CampusBuilder {
           const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
           this.barriers.push([ax,az,bx,bz,.5]);
           const temporary = breachX !== null && Math.hypot(mx - breachX, mz - breachZ) < breachR;
-          // 一条顺坡压顶，两端共享同一地表采样。矩阵第 3 列的 Y 值是沿墙长的高差。
           const ya=this.terrain.sampleTerrainMeshY(ax,az), yb=this.terrain.sampleTerrainMeshY(bx,bz);
           const span=Math.hypot(bx-ax,bz-az), subLen=span+.22;
-          const height=temporary?1.25:2.35, top=(ya+yb)*.5+height;
+          const baseH = temporary ? 1.25 : 2.18;
+          const top = (ya+yb)*.5 + baseH;
           const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.atan2(bx-ax,bz-az),0));
           const panel=(w,h,at)=>{
             const m=new THREE.Matrix4().compose(new THREE.Vector3(mx,at,mz),q,new THREE.Vector3(w,h,subLen));
             m.elements[9]=(yb-ya)*subLen/span;
             return m;
           };
-          (temporary?capM:wallM).push(panel(.32,height+1.2,top-(height+1.2)*.5));
-          capM.push(panel(.42,.16,top+.08));
-          if (k === 0 && i % 2 === 0) {
-            pillarM.push(new THREE.Matrix4().compose(new THREE.Vector3(ax, ya+(height-1.0)*.5, az), q, new THREE.Vector3(.5, height+1.4, .5)));
+          (temporary?capM:wallM).push(panel(.34,baseH+1.2,top-(baseH+1.2)*.5));
+          capM.push(panel(.46,.16,top+.08));
+          if (!temporary) {
+            // 上部 1.15m 防翻越深灰铁艺尖顶栏杆（总围墙高度 3.33m，坚固不易翻！）
+            const fm = new THREE.Matrix4().compose(new THREE.Vector3(mx, top + 0.16 + 0.575, mz), q, new THREE.Vector3(1, 1.15, subLen));
+            fm.elements[9] = (yb - ya) * subLen / span;
+            ironM.push(fm);
+            if (k === 0 && i % 2 === 0) {
+              const pH = 3.36;
+              wallM.push(new THREE.Matrix4().compose(new THREE.Vector3(ax, ya + (pH - 1.1) * 0.5, az), q, new THREE.Vector3(.54, pH + 1.1, .54)));
+              capM.push(new THREE.Matrix4().compose(new THREE.Vector3(ax, ya + pH + 0.09, az), q, new THREE.Vector3(.64, 0.18, .64)));
+            }
           }
         }
       }
     }
-    for (const [arr, mat, name] of [[wallM, wallMat, 'perimeterWallsInstanced'], [capM, capMat, 'perimeterWallCaps'], [pillarM, wallMat, 'perimeterPillars']]) {
+    for (const [arr, mat, name, geoOverride] of [
+      [wallM, wallMat, 'perimeterWallsInstanced', null],
+      [capM, capMat, 'perimeterWallCaps', null],
+      [ironM, ironFenceMat, 'perimeterIronRailings', fencePlaneGeo],
+    ]) {
       if (!arr.length) continue;
-      const wGeo = name === 'perimeterPillars' ? this.geoPool.unitBox : this._getFaceCulledBoxGeo('openBot10', ['py', 'px', 'nx', 'pz', 'nz']);
+      const wGeo = geoOverride || this._getFaceCulledBoxGeo('openBot10', ['py', 'px', 'nx', 'pz', 'nz']);
       const im = new THREE.InstancedMesh(wGeo, mat, arr.length);
       arr.forEach((m, i) => im.setMatrixAt(i, m));
       im.instanceMatrix.needsUpdate = true;
@@ -2360,7 +2455,7 @@ export class CampusBuilder {
       if (x>572 && x<602 && z>52 && z<88) return false;
       // 保护南坡西侧商业大平台+U型商业楼群+肖坝路北排楼、东侧半山小区+青石坝体、满庭芳门前通路、肖坝车站站前广场、西门北停车场
       if (x>356 && x<536 && z>170 && z<304) return false;
-      if (x>542 && x<628 && z>178 && z<256) return false;
+      if (x>542 && x<628 && z>178 && z<272) return false;
       if (x>588 && x<754 && z>300 && z<342) return false;
       if (x>894 && x<986 && z>396 && z<446) return false;
       if (this.terrain.pointInOBB(x, z, -16, -78, 38, 21, -0.49)) return false;
@@ -3054,7 +3149,8 @@ export class CampusBuilder {
 
   auditBuildingPads() {
     let floating = 0, buried = 0, maxAbsDiff = 0;
-    const fails = [];
+    let meshCoreCutCount = 0, meshMaxCoreCutM = 0, meshFloatingBelowSkirtCount = 0;
+    const fails = [], meshCutFails = [];
     for (const b of this.bundle.buildings) {
       const hw = b.w * 0.5, hd = b.d * 0.5;
       const corners = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
@@ -3071,9 +3167,43 @@ export class CampusBuilder {
       maxAbsDiff = Math.max(maxAbsDiff, maxDiff);
       if (diffs.some(d => d > 0.05)) { floating++; fails.push({ id: b.id, type: 'floating', diffs }); }
       if (diffs.some(d => d < -0.05)) { buried++; fails.push({ id: b.id, type: 'buried', diffs }); }
+
+      // v9.6 新增硬断言：直接核查实际 10m 渲染地形网格在非豁免实体楼 70% 楼心内切入高度 & 建筑裙边底悬空
+      if (!EXEMPT_CATS.has(b.cat) && b.cat !== 'gate' && b.cat !== 'monument') {
+        let coreCut = -Infinity, minEdgeMesh = Infinity;
+        for (let iu = -2; iu <= 2; iu++) {
+          for (let iv = -2; iv <= 2; iv++) {
+            const u7 = (iu / 2) * hw * 0.7, v7 = (iv / 2) * hd * 0.7;
+            const my7 = this.terrain.sampleTerrainMeshY(b.x + u7 * co + v7 * si, b.z - u7 * si + v7 * co);
+            if (my7 - padTopRef > coreCut) coreCut = my7 - padTopRef;
+          }
+        }
+        for (const [u, v] of corners) {
+          const myE = this.terrain.sampleTerrainMeshY(b.x + u * co + v * si, b.z - u * si + v * co);
+          if (myE < minEdgeMesh) minEdgeMesh = myE;
+        }
+        if (coreCut > meshMaxCoreCutM) meshMaxCoreCutM = coreCut;
+        if (coreCut > 0.50) {
+          meshCoreCutCount++;
+          meshCutFails.push({ id: b.id, coreCutM: Number(coreCut.toFixed(3)) });
+        }
+        const skirtDrop = b._skirtDrop || Math.max(1.2, (b.foundationDropM || 0.8) + 0.6);
+        if ((padTopRef - skirtDrop) - minEdgeMesh > 0.08) meshFloatingBelowSkirtCount++;
+      }
     }
     const minDrop = Math.min(...this.bundle.buildings.map(b => b.foundationDropM || 0));
-    return { totalBuildings: this.bundle.buildings.length, fourCornerFloatingCount: floating, fourCornerBuriedCount: buried, maxCornerAbsDiffM: Number(maxAbsDiff.toFixed(5)), minFoundationDropM: minDrop, fails: fails.slice(0, 5) };
+    return {
+      totalBuildings: this.bundle.buildings.length,
+      fourCornerFloatingCount: floating,
+      fourCornerBuriedCount: buried,
+      maxCornerAbsDiffM: Number(maxAbsDiff.toFixed(5)),
+      minFoundationDropM: minDrop,
+      meshCoreCutCount,
+      meshMaxCoreCutM: Number(meshMaxCoreCutM.toFixed(3)),
+      meshFloatingBelowSkirtCount,
+      meshCutFails: meshCutFails.slice(0, 6),
+      fails: fails.slice(0, 5),
+    };
   }
 
   // 台阶下扎与活埋自检：基于最终渲染表面（地形渲染三角面 + 道路面），并验证下扎 ≥0.22m 与侧护墙零俯仰斜杆

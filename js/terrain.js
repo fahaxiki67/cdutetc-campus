@@ -31,7 +31,7 @@ export class GradedTerrain {
     this.nonExPadBuckets = new Map();
     this.bidToCat = new Map(bundle.buildings.map(b => [b.id, b.cat]));
     for (const p of this.pads) {
-      const r = Math.hypot(p.w, p.d) * 0.5 + 3.5;
+      const r = Math.hypot(p.w, p.d) * 0.5 + 12.0;
       const bx0 = Math.floor((p.x - r) / 50), bx1 = Math.floor((p.x + r) / 50);
       const bz0 = Math.floor((p.z - r) / 50), bz1 = Math.floor((p.z + r) / 50);
       const ex = this._isExemptPad(p);
@@ -112,9 +112,9 @@ export class GradedTerrain {
     let out = y;
     for (const dp of cand) {
       const dx = x - dp.x, dz = z - dp.z;
-      // 按 10 m 网格支撑入口前后两排顶点，限于两处门前，避开相邻医院与车道。
+      // 按 10 m 网格支撑入口前后两排顶点，限于两处门前，避开相邻医院与车道（只降不升，防抬高紧邻低楼的边缘顶点）。
       if ((dp.bid==='bld_bmy_es' || dp.bid==='bld_track_stand') && Math.abs(dx)<(dp.bid==='bld_track_stand'?11:6) && dz>=-4 && dz<8.5) {
-        out=dp.padRelY-.26;
+        out=Math.min(out, dp.padRelY-.26);
         continue;
       }
       if (Math.abs(dx) > 8.5 || Math.abs(dz) > 8.5) continue;
@@ -128,13 +128,14 @@ export class GradedTerrain {
     return out;
   }
 
-  // 非豁免 pad 水平面 + 外扩 2.5m 平滑过渡裙边（仅作用于渲染网格与路面贴合，不改变 sampleOfficialY）
+  // 非豁免 pad 水平面 + 外扩防切楼上坡压平 + 2.5m 下坡过渡裙边（仅作用于渲染网格，不改变 sampleOfficialY）
   computeMeshSurfaceY(x, z, baseY) {
     let y = baseY;
     const k = Math.floor(x / 50) + ',' + Math.floor(z / 50);
     const cand = this.padBuckets.get(k);
+    let bestIn = null;
     if (cand) {
-      let bestIn = null, bestScore = Infinity;
+      let bestScore = Infinity;
       for (const p of cand) {
         if (this.pointInOBB(x, z, p.x, p.z, p.w, p.d, p.rot || 0)) {
           const score = (this._isExemptPad(p) ? 1e7 : 0) - p.padRelY * 100 + Math.hypot(x - p.x, z - p.z) * 0.001;
@@ -144,19 +145,52 @@ export class GradedTerrain {
       if (bestIn) y = this._isExemptPad(bestIn) ? (bestIn.padRelY - 0.14) : bestIn.padRelY;
     }
     const ncand = this.nonExPadBuckets.get(k);
-    if (ncand && y === baseY) {
-      let nearP = null, nearD = Infinity;
-      for (const p of ncand) {
-        const dx = x - p.x, dz = z - p.z;
-        const co = Math.cos(p.rot || 0), si = Math.sin(p.rot || 0);
-        const u = dx * co - dz * si, v = dx * si + dz * co;
-        const ox = Math.max(0, Math.abs(u) - p.w * 0.5), oz = Math.max(0, Math.abs(v) - p.d * 0.5);
-        const dOut = Math.hypot(ox, oz);
-        if (dOut <= 2.5 && dOut < nearD) { nearD = dOut; nearP = p; }
-      }
-      if (nearP) {
-        const s = smoothstep01(nearD / 2.5);
-        y = nearP.padRelY * (1 - s) + y * s;
+    if (ncand) {
+      if (bestIn && !this._isExemptPad(bestIn)) {
+        // 若顶点恰落在高楼最外边沿(1.5m内)且7.5m内紧邻更低实体楼(如半亩园南缘与低5.5m五八五医院)，让渡给低楼高程防10m三角面切入低楼（高楼自有深埋石坝封底）
+        const dx0 = x - bestIn.x, dz0 = z - bestIn.z;
+        const co0 = Math.cos(bestIn.rot || 0), si0 = Math.sin(bestIn.rot || 0);
+        const u0 = dx0 * co0 - dz0 * si0, v0 = dx0 * si0 + dz0 * co0;
+        const onRim = (Math.abs(u0) >= bestIn.w * 0.5 - 1.5) || (Math.abs(v0) >= bestIn.d * 0.5 - 1.5);
+        if (onRim) {
+          for (const p of ncand) {
+            if (p === bestIn) continue;
+            const cat = (this.bidToCat && this.bidToCat.get(p.id)) || p.category;
+            if (cat === 'gate' || cat === 'monument' || p.padRelY >= y - 0.25) continue;
+            const dx = x - p.x, dz = z - p.z;
+            const co = Math.cos(p.rot || 0), si = Math.sin(p.rot || 0);
+            const u = dx * co - dz * si, v = dx * si + dz * co;
+            const dOut = Math.hypot(Math.max(0, Math.abs(u) - p.w * 0.5), Math.max(0, Math.abs(v) - p.d * 0.5));
+            if (dOut <= 7.5) y = Math.min(y, p.padRelY);
+          }
+        }
+      } else if (!bestIn) {
+        let nearP = null, nearD = Infinity;
+        let uphillCap = y;
+        for (const p of ncand) {
+          const cat = (this.bidToCat && this.bidToCat.get(p.id)) || p.category;
+          if (cat === 'gate' || cat === 'monument') continue;
+          const dx = x - p.x, dz = z - p.z;
+          const co = Math.cos(p.rot || 0), si = Math.sin(p.rot || 0);
+          const u = dx * co - dz * si, v = dx * si + dz * co;
+          const ox = Math.max(0, Math.abs(u) - p.w * 0.5), oz = Math.max(0, Math.abs(v) - p.d * 0.5);
+          const dOut = Math.hypot(ox, oz);
+          if (dOut <= 2.5 && dOut < nearD) { nearD = dOut; nearP = p; }
+          // 上坡侧防切楼压平：7.6m内贴平建筑底标高，7.6~12.0m柔和过渡回山坡，根除10m大网格斜切楼墙与小门卫室
+          if (dOut <= 12.0 && y > p.padRelY) {
+            if (dOut <= 7.6) {
+              uphillCap = Math.min(uphillCap, p.padRelY);
+            } else {
+              const sUp = smoothstep01((dOut - 7.6) / 4.4);
+              uphillCap = Math.min(uphillCap, p.padRelY + (y - p.padRelY) * sUp);
+            }
+          }
+        }
+        if (nearP) {
+          const s = smoothstep01(nearD / 2.5);
+          y = nearP.padRelY * (1 - s) + y * s;
+        }
+        if (uphillCap < y) y = uphillCap;
       }
     }
     y = this.applyDoorApron(x, z, y);
@@ -339,7 +373,7 @@ export class GradedTerrain {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.95, metalness: 0.0, flatShading: false,
     });
-    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/forest_hillside.webp?v=12';
+    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/forest_hillside.webp?v=13';
     new THREE.TextureLoader().load(texUrl, (tex) => {
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
