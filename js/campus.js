@@ -1,8 +1,8 @@
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
-import { crownGeometry, leafTexture } from './landscape.js?v=13';
+import { crownGeometry, leafTexture } from './landscape.js?v=14';
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=13';
+import { EXEMPT_CATS } from './terrain.js?v=14';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -87,7 +87,7 @@ export class CampusBuilder {
     const loadRepeat = (file, rx = 1, ry = 1) => {
       const key = file + '|' + rx + '|' + ry;
       if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
-      const tex = loader.load(base + 'textures/' + file + '?v=13');
+      const tex = loader.load(base + 'textures/' + file + '?v=14');
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -910,6 +910,28 @@ export class CampusBuilder {
               const s0 = Math.max(0, g0 - cumDist);
               const s1 = Math.min(segLen, g0 + dashLen - cumDist);
               if (s1 - s0 >= 0.45) lineRun(0, 0.16, this.yellowMarkPos, s0, s1, true);
+            }
+          }
+          // v9.7: 对照 B 站实拍视频帧，南坡礼士路车道两侧加绘醒目白色实线边线（位于蓝白护栏内侧 ±2.35m，0 新增 drawCall！）
+          if (r.id === 'road_campus_lishi' && !skipLishiGate) {
+            for (const side of [-1, 1]) {
+              lineRun(side * 2.35, 0.12, this.whiteMarkPos, 0, segLen, true);
+            }
+          }
+          // 校园主干道与西物大道交口处增补短白虚线导流线（复现视频帧路口白虚线）
+          if (r.id === 'road_campus_xiwu' && !skipWestPlaza) {
+            const midZ = (az + bz) * 0.5;
+            if (midZ < 0 && ax > 60 && ax < 900) {
+              for (const side of [-1, 1]) {
+                const offW = side * (r.w * 0.5 - 0.55);
+                const mxE = (ax + bx) * 0.5 + nx * offW, mzE = (az + bz) * 0.5 + nz * offW;
+                if (inOtherMajorJunction(mxE, mzE, r.id)) {
+                  for (let s = 0; s < segLen; s += 2.6) {
+                    const s2 = Math.min(segLen, s + 1.3);
+                    if (s2 - s >= 0.35) lineRun(offW, 0.13, this.whiteMarkPos, s, s2, false);
+                  }
+                }
+              }
             }
           }
         } else if (drawDashes) {
@@ -2456,6 +2478,9 @@ export class CampusBuilder {
       // 保护南坡西侧商业大平台+U型商业楼群+肖坝路北排楼、东侧半山小区+青石坝体、满庭芳门前通路、肖坝车站站前广场、西门北停车场
       if (x>356 && x<536 && z>170 && z<304) return false;
       if (x>542 && x<628 && z>178 && z<272) return false;
+      if (this.terrain.pointInOBB(x, z, 581.0, 147.0, 19.0, 36.0, -0.08)) return false;
+      if (this.terrain.pointInOBB(x, z, 734.0, 175.5, 31.0, 19.0, -0.05)) return false;
+      if (this.terrain.pointInOBB(x, z, 769.0, 208.5, 56.0, 22.0, -0.05)) return false;
       if (x>588 && x<754 && z>300 && z<342) return false;
       if (x>894 && x<986 && z>396 && z<446) return false;
       if (this.terrain.pointInOBB(x, z, -16, -78, 38, 21, -0.49)) return false;

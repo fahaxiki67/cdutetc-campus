@@ -1,7 +1,7 @@
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=13';
-import { EXEMPT_CATS } from './terrain.js?v=13';
+import { cleanText } from './text_utils.js?v=14';
+import { EXEMPT_CATS } from './terrain.js?v=14';
 
 class SignAtlas {
   constructor() {
@@ -644,9 +644,41 @@ export class LandmarkManager {
       this._pushBox(lakeFenceNet, wx, court.baseRelY + lfH * 0.5, wz, 16.2, lfH, 0.04, 0, court.rot);
     }
     const h = this.bundle.landmarkFootprints.find(b => b.id === 'bld_conference');
-    this._pushBox(this.mStoneWarm,h.x,h.baseRelY+4,h.z,h.w,12,h.d,0,h.rot);
-    this._pushBox(this.mSteelBrown,h.x,h.baseRelY+10,h.z,h.w+1,.6,h.d+1,0,h.rot);
-    this._pushSignOnGroupFace('conference',6,1.4,h.x,h.baseRelY+6,h.z,h.rot,0,0,h.d/2+.15,1);
+    if (h) {
+      // v9.7: 对照高德/Esri Z18 实测扩建为完整 U/回字形会议中心大合院（52x37m, rot=-0.26，零新增 drawCall）
+      const putConf = (mat, lx, ly, lz, w, hh, d) => {
+        const [wx, , wz] = this._bLocalToWorld(h, lx, 0, lz);
+        this._pushBox(mat, wx, h.baseRelY + ly, wz, w, hh, d, 0, h.rot);
+      };
+      // 深扎合院统一石砌基座（防坡地悬空）
+      putConf(this.mGraniteDark, 0, -1.6, 0, h.w + 0.6, 3.6, h.d + 0.6);
+      // 1) 东侧主会堂高体量（深灰顶礼堂翼）
+      putConf(this.mStoneWarm, 16.0, 7.0, 0.0, 18.5, 14.0, 35.6);
+      putConf(this.mSteelBrown, 16.0, 14.35, 0.0, 19.6, 0.75, 36.6);
+      putConf(this.mBlueGlass, 6.68, 6.2, 0.0, 0.16, 8.8, 22.0);
+      putConf(this.mBlueGlass, 25.32, 6.5, 0.0, 0.16, 7.5, 24.0);
+      // 2) 北侧会议办公翼 + 挑檐与带形蓝窗
+      putConf(this.mStoneWarm, -6.5, 5.2, -13.2, 31.0, 10.4, 9.6);
+      putConf(this.mSteelBrown, -6.5, 10.68, -13.2, 32.0, 0.62, 10.4);
+      for (const fl of [2.5, 5.6, 8.4]) {
+        putConf(this.mBlueGlass, -6.5, fl, -18.08, 27.6, 1.45, 0.14);
+        putConf(this.mBlueGlass, -6.5, fl, -8.32, 26.0, 1.45, 0.14);
+      }
+      // 3) 南侧会议办公翼 + 挑檐与带形蓝窗
+      putConf(this.mStoneWarm, -6.5, 5.2, 13.2, 31.0, 10.4, 9.6);
+      putConf(this.mSteelBrown, -6.5, 10.68, 13.2, 32.0, 0.62, 10.4);
+      for (const fl of [2.5, 5.6, 8.4]) {
+        putConf(this.mBlueGlass, -6.5, fl, 18.08, 27.6, 1.45, 0.14);
+        putConf(this.mBlueGlass, -6.5, fl, 8.32, 26.0, 1.45, 0.14);
+      }
+      // 4) 西侧连廊门厅与内院亮白采光天窗中庭
+      putConf(this.mStoneWarm, -19.5, 3.6, 0.0, 6.6, 7.2, 17.6);
+      putConf(this.mStoneLight, -19.5, 7.45, 0.0, 7.4, 0.5, 18.4);
+      putConf(this.mBlueGlassDark, -22.88, 2.6, 0.0, 0.16, 4.4, 11.0);
+      putConf(this.mStoneLight, -6.0, 2.2, 0.0, 19.0, 4.4, 14.0);
+      putConf(this.mBlueGlass, -6.0, 4.55, 0.0, 14.0, 0.35, 9.0);
+      this._pushSignOnGroupFace('conference', 6.8, 1.5, h.x, h.baseRelY + 7.2, h.z, h.rot, -6.5, 0, h.d * 0.5 + 0.18, 1);
+    }
   }
 
   _buildWestGate() {
@@ -840,7 +872,8 @@ export class LandmarkManager {
     buildDrapePlaza(765.0, -64.5, 36.0, 18.0, 0, 0.10, mPlazaGrey, 14, 8, false, false);
     // 教学区大方格米白广场群（自动避让室外石梯与沥青道路，彻底消灭吞石梯与 Z-fighting！）
     buildDrapePlaza(816.0, -220.0, 28.0, 118.0, 0, 0.10, mPlazaGrey, 16, 40, false, false);
-    buildDrapePlaza(847.0, -336.0, 38.0, 56.0, 0, 0.10, mPlazaGrey, 18, 26, false, false);
+    buildDrapePlaza(847.0, -339.5, 38.0, 49.0, 0, 0.10, mPlazaGrey, 18, 22, false, false);
+    buildDrapePlaza(845.5, -280.5, 22.0, 14.0, 0, 0.10, mPlazaGrey, 10, 8, false, false);
     buildDrapePlaza(789.0, -330.0, 40.0, 52.0, 0, 0.10, mPlazaGrey, 18, 22, false, false);
     buildDrapePlaza(872.0, -398.5, 130.0, 13.0, 0, 0.10, mPlazaGrey, 40, 6, false, false);
     // 二四食堂东北—工训中心—核聚变博物馆联片硬化广场（抬升至 0.155m 消除右下草坡啃角，仍严格低于沥青主路）
@@ -1311,6 +1344,7 @@ export class LandmarkManager {
       }
     }
     for(const b of this.bundle.landmarkFootprints) {
+      if (b.id === 'bld_conference') continue;
       const cinema=b.id==='bld_cinema';
       const top=b.h, floorCount=cinema?4:3;
       for(const side of [-1,1]) {
@@ -2959,17 +2993,17 @@ export class LandmarkManager {
       }
     }
 
-    // 2) 一教双联超宽大石梯(x=841.5 & x=849.5, z=-280..-308) 东西两翼连续修剪绿篱带（在中间缓步平台 z=-294 处自然留口，告别机械等距圆饼！）
-    for (let z = -281.2; z >= -306.8; z -= 2.2) {
-      if (Math.abs(z + 294.0) < 1.65) continue;
-      for (const [x, w] of [[834.0, 3.6], [857.0, 3.6]]) {
+    // 2) 一教双联超宽大石梯(x=841.5 & x=850.0, z=-288..-315，v9.7 对齐双源Z18北移) 东西两翼连续修剪绿篱带（在中间缓步平台 z=-301.5 处自然留口！）
+    for (let z = -289.2; z >= -313.8; z -= 2.2) {
+      if (Math.abs(z + 301.5) < 1.65) continue;
+      for (const [x, w] of [[834.0, 3.6], [857.5, 3.6]]) {
         const g = this.campus.renderGroundY(x, z);
         const mH = (Math.round(Math.abs(z)) % 4 < 2) ? hedgeDark : hedgeLight;
         this._pushBox(mH, x, g + 0.28, z, w, 0.82, 2.28);
         this._pushShrubBall(hedgeLight, x, g + 0.68, z, w * 0.92, 0.42, 2.15);
       }
-      if (Math.abs(z + 281.2) % 6.6 < 1.1) {
-        for (const lx of [837.2, 845.5, 853.8]) {
+      if (Math.abs(z + 289.2) % 6.6 < 1.1) {
+        for (const lx of [837.5, 845.75, 854.0]) {
           const lg = this.campus.renderGroundY(lx, z);
           this._pushCyl(this.mRailDark, lx, lg + 1.05, z, 0.12, 2.2);
           this._pushBox(this.mGold, lx, lg + 2.2, z, 0.28, 0.24, 0.28);
@@ -3322,11 +3356,12 @@ export class LandmarkManager {
       this._pushBox(this.mStoneLight, xm, damTop + 0.14, 262.5, segW + 0.1, 0.28, 2.0);
     }
 
-    // C) 东侧半山小区 3 栋真实朝向 6 层住宅楼（严格对齐高德 Z18 卫星图：沿南坡南北斜排 rot=-0.24 + 北翼合院横楼，0 路穿楼！）
+    // C) 东侧半山小区 4 栋真实朝向住宅楼（严格对齐高德 Z18 卫星图：沿南坡南北斜排 + 北翼合院横楼 + v9.7 北段山坡楼，0 路穿楼！）
     const hillBlds = [
       { x: 572.0, z: 237.0, w: 13.5, d: 46.0, h: 19.2, rot: -0.24, wall: mCreamWall, sign: 'hill_mart', longZ: true },
       { x: 578.0, z: 197.5, w: 27.0, d: 10.5, h: 16.5, rot: -0.22, wall: mWarmWall, sign: 'hill_food', longZ: false },
       { x: 601.5, z: 237.0, w: 13.0, d: 32.0, h: 19.2, rot: -0.24, wall: mCreamWall, sign: 'hill_pharm', longZ: true },
+      { x: 581.0, z: 147.0, w: 15.0, d: 32.0, h: 18.2, rot: -0.08, wall: mWarmWall, sign: null, longZ: true },
     ];
     for (const hb of hillBlds) {
       let gMin = Infinity, gMax = -Infinity;
@@ -3353,10 +3388,12 @@ export class LandmarkManager {
             this._pushBox(hb.wall, pxV, baseY + hb.h * 0.5 + 1.5, pzV, 0.16, hb.h - 3.1, 1.05, 0, hb.rot);
           }
         }
-        const [sx, , sz] = this._bLocalToWorld(hb, -(hb.w * 0.5 + 0.34), 0, 0);
-        this._pushBox(this.mStoneLight, sx, baseY + 3.45, sz, 0.18, 1.25, 8.4, 0, hb.rot);
-        const [qx, , qz] = this._bLocalToWorld(hb, -(hb.w * 0.5 + 0.46), 0, 0);
-        this._pushSignQuadWorld(hb.sign, 8.0, qx, baseY + 3.45, qz, hb.rot - Math.PI * 0.5, 1.12);
+        if (hb.sign) {
+          const [sx, , sz] = this._bLocalToWorld(hb, -(hb.w * 0.5 + 0.34), 0, 0);
+          this._pushBox(this.mStoneLight, sx, baseY + 3.45, sz, 0.18, 1.25, 8.4, 0, hb.rot);
+          const [qx, , qz] = this._bLocalToWorld(hb, -(hb.w * 0.5 + 0.46), 0, 0);
+          this._pushSignQuadWorld(hb.sign, 8.0, qx, baseY + 3.45, qz, hb.rot - Math.PI * 0.5, 1.12);
+        }
       } else {
         // 东西长轴北翼楼：南北立面开窗
         const [fx, , fz] = this._bLocalToWorld(hb, 0, 0, hb.d * 0.5 + 0.08);
@@ -3374,10 +3411,58 @@ export class LandmarkManager {
             this._pushBox(hb.wall, pxU, baseY + hb.h * 0.5 + 1.5, pzU, 1.05, hb.h - 3.1, 0.16, 0, hb.rot);
           }
         }
-        const [sx, , sz] = this._bLocalToWorld(hb, 0, 0, hb.d * 0.5 + 0.34);
-        this._pushBox(this.mStoneLight, sx, baseY + 3.45, sz, 8.4, 1.25, 0.18, 0, hb.rot);
-        const [qx, , qz] = this._bLocalToWorld(hb, 0, 0, hb.d * 0.5 + 0.46);
-        this._pushSignQuadWorld(hb.sign, 8.0, qx, baseY + 3.45, qz, hb.rot, 1.12);
+        if (hb.sign) {
+          const [sx, , sz] = this._bLocalToWorld(hb, 0, 0, hb.d * 0.5 + 0.34);
+          this._pushBox(this.mStoneLight, sx, baseY + 3.45, sz, 8.4, 1.25, 0.18, 0, hb.rot);
+          const [qx, , qz] = this._bLocalToWorld(hb, 0, 0, hb.d * 0.5 + 0.46);
+          this._pushSignQuadWorld(hb.sign, 8.0, qx, baseY + 3.45, qz, hb.rot, 1.12);
+        }
+      }
+    }
+
+    // D) v9.7 复原晨曦园一食堂前露天篮球场 (734.0, 175.5, 26x14, rot=-0.05) + 南侧墙外下台地建筑 (769.0, 208.5, 52x18) — 全部走既有材质合批 0 新增 drawCall！
+    const c1Court = { x: 734.0, z: 175.5, w: 26.0, d: 14.0, rot: -0.05 };
+    const c1g = this.terrain.sampleTerrainMeshY(c1Court.x, c1Court.z);
+    const c1Y = Math.max(c1g + 0.08, 20.42);
+    const mC1Green = this._mat('c1CourtGreen', { color: 0x3b7d54, roughness: 0.86 });
+    const mC1Red = this._mat('c1CourtRed', { color: 0xb6543e, roughness: 0.84 });
+    const putC1 = (mat, lx, ly, lz, w, hh, d) => {
+      const [wx, , wz] = this._bLocalToWorld(c1Court, lx, 0, lz);
+      this._pushBox(mat, wx, c1Y + ly, wz, w, hh, d, 0, c1Court.rot);
+    };
+    putC1(mDamStone, 0, -0.85, 0, 27.2, 1.65, 15.2);
+    putC1(mC1Green, 0, 0.02, 0, 26.4, 0.14, 14.4);
+    putC1(mC1Red, 0, 0.06, 0, 23.6, 0.12, 11.8);
+    // 球场白边线、中线、三秒区与双端篮球架
+    putC1(this.mStoneWhite, 0, 0.11, -5.85, 23.6, 0.04, 0.12);
+    putC1(this.mStoneWhite, 0, 0.11, 5.85, 23.6, 0.04, 0.12);
+    putC1(this.mStoneWhite, -11.75, 0.11, 0, 0.12, 0.04, 11.8);
+    putC1(this.mStoneWhite, 11.75, 0.11, 0, 0.12, 0.04, 11.8);
+    putC1(this.mStoneWhite, 0, 0.11, 0, 0.12, 0.04, 11.8);
+    for (const sH of [-1, 1]) {
+      putC1(this.mRailDark, sH * 12.1, 1.55, 0, 0.16, 3.1, 0.16);
+      putC1(this.mRailDark, sH * 11.55, 2.95, 0, 1.15, 0.14, 0.14);
+      putC1(this.mStoneWhite, sH * 11.0, 3.15, 0, 0.08, 1.05, 1.8);
+      putC1(mC1Red, sH * 10.65, 2.88, 0, 0.48, 0.06, 0.48);
+    }
+
+    // 南侧墙外下台地住宅/综合楼 (769.0, 208.5, 52x18, rot=-0.05，墙外配景素雅灰米调)
+    const sTer = { x: 769.0, z: 208.5, w: 52.0, d: 18.0, h: 14.2, rot: -0.05 };
+    let stMin = Infinity, stMax = -Infinity;
+    for (const lx of [-24, 24]) for (const lz of [-8, 8]) {
+      const [wx, , wz] = this._bLocalToWorld(sTer, lx, 0, lz);
+      const gy = this.terrain.sampleTerrainMeshY(wx, wz);
+      stMin = Math.min(stMin, gy); stMax = Math.max(stMax, gy);
+    }
+    const stBase = Math.max(stMax + 0.08, 13.7), stBot = stMin - 2.2;
+    const mOutGrey = this._mat('c1SouthOutGrey', { color: 0xc8c3b8, roughness: 0.88 });
+    this._pushBox(mDamStone, sTer.x, (stBot + stBase) * 0.5, sTer.z, sTer.w + 0.6, stBase - stBot, sTer.d + 0.6, 0, sTer.rot);
+    this._pushBox(mOutGrey, sTer.x, stBase + sTer.h * 0.5, sTer.z, sTer.w, sTer.h, sTer.d, 0, sTer.rot);
+    this._pushBox(mRoofSlate, sTer.x, stBase + sTer.h + 0.25, sTer.z, sTer.w + 0.5, 0.5, sTer.d + 0.5, 0, sTer.rot);
+    for (const sideZ of [-1, 1]) {
+      const [fx, , fz] = this._bLocalToWorld(sTer, 0, 0, sideZ * (sTer.d * 0.5 + 0.09));
+      for (let fl = 0; fl < 4; fl++) {
+        this._pushBox(this.mBlueGlassDark, fx, stBase + fl * 3.2 + 2.0, fz, sTer.w - 3.2, 1.35, 0.12, 0, sTer.rot);
       }
     }
   }
@@ -3462,9 +3547,9 @@ export class LandmarkManager {
       { x: 42.0, z: -56.0, yaw: -0.45, n: 6 },   // 西校门内广场北侧绿地旁
       { x: 742.0, z: -56.5, yaw: 0.0, n: 6 },    // 图书馆与青年影院前坪北侧
       { x: 809.5, z: -162.0, yaw: 1.57, n: 6 },  // 一教南端东广场侧（退离教学轴）
-      { x: 836.0, z: -310.0, yaw: 0.0, n: 6 },   // 7/6/4 教中心庭院南侧
+      { x: 835.0, z: -322.0, yaw: 0.0, n: 6 },   // 7/6/4 教中心庭院平地北移（避开一教双联大石梯绿篱）
       { x: 616.0, z: -278.0, yaw: 0.56, n: 6 },  // 二四食堂前坪侧（退离问学路）
-      { x: 170.0, z: 108.0, yaw: 0.0, n: 5 },    // 第五食堂门口旁
+      { x: 185.0, z: 121.0, yaw: 0.0, n: 5 },    // 第五食堂西广场旁
       { x: 294.0, z: 32.0, yaw: 1.57, n: 6 },    // 芳林园主路西侧外缘（彻底离开芳林路黄线）
       { x: 154.0, z: -332.0, yaw: 0.0, n: 5 },   // 万景园北入口旁
       { x: 492.0, z: -40.5, yaw: 0.0, n: 6 },    // 半亩园北入口旁
