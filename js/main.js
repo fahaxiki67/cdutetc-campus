@@ -1,20 +1,20 @@
-import {libraryWalk} from './library-walk.js?v=26';
-import {installBuildingLOD} from './building-lod.js?v=26';
+import {libraryWalk} from './library-walk.js?v=27';
+import {installBuildingLOD} from './building-lod.js?v=27';
 // 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋）
-import { finishLandscape, lakeReflection } from './landscape.js?v=26';
+import { finishLandscape, lakeReflection } from './landscape.js?v=27';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=26';
-import { CampusBuilder } from './campus.js?v=26';
-import { CameraController, isPortraitMobile } from './controls.js?v=26';
-import { InteriorManager } from './interiors.js?v=26';
-import { CampusLife } from './life.js?v=26';
-import { PanoViewer } from './pano.js?v=26';
-import { LandmarkManager } from './landmarks.js?v=26';
-import { UISystem, escapeHtml } from './ui.js?v=26';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=26';
-import { CampusAtmosphere } from './atmosphere.js?v=26';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=26';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=26';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=27';
+import { CampusBuilder } from './campus.js?v=27';
+import { CameraController, isPortraitMobile } from './controls.js?v=27';
+import { InteriorManager } from './interiors.js?v=27';
+import { CampusLife } from './life.js?v=27';
+import { PanoViewer } from './pano.js?v=27';
+import { LandmarkManager } from './landmarks.js?v=27';
+import { UISystem, escapeHtml } from './ui.js?v=27';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=27';
+import { CampusAtmosphere } from './atmosphere.js?v=27';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=27';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=27';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -164,7 +164,7 @@ async function boot() {
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=26，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=27，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -243,7 +243,12 @@ async function boot() {
       if (mm) mm.classList.add('collapsed');
     },
     onStatusHint: (txt) => { const el = document.getElementById('stMode'); if (el) el.dataset.hint = cleanText(txt); },
-    onTourStopChange: (stop, idx) => { window.__lastTourStop = { id: stop && stop.id, idx }; },
+    onTourStopChange: (stop, idx) => {
+      window.__lastTourStop = { id: stop.id, idx };
+      document.getElementById('tourCounter').textContent = '自动导览　' + String(idx + 1).padStart(2,'0') + ' / ' + kp.tourStops.length;
+      document.getElementById('tourPlace').textContent = stop.name;
+    },
+    onTourComplete: () => finishTour(),
   });
   camCtrl.controls.enableDamping = false;
   camCtrl.controls.screenSpacePanning = false;
@@ -542,23 +547,63 @@ async function boot() {
     } else {
       if (stCoord) stCoord.textContent = `坐标 ${Math.round(camera.position.x)}, ${Math.round(camera.position.z)}`;
       if (stElev) stElev.textContent = `高程 ${terrain.sampleOfficialY(camera.position.x, camera.position.z).toFixed(1)} m`;
-      if (stHint) stHint.textContent = camCtrl.mode === 'walk' ? '拖拽环视 · 摇杆/WASD 长推2秒5×快走 · 空格/右下键三连跳' : '左键旋转 · 右键/摇杆平移 · 滚轮缩放';
+      if (stHint) stHint.textContent = camCtrl.mode === 'tour' ? '导览结束后自动进入自由漫游' : camCtrl.mode === 'walk' ? '拖拽环视 · 摇杆/WASD 长推2秒5×快走 · 空格/右下键三连跳' : '左键旋转 · 右键/摇杆平移 · 滚轮缩放';
     }
   }
 
+  const tourDeck = document.getElementById('tourDeck');
+  const tourPause = document.getElementById('tourPause');
+  const tourFill = document.getElementById('tourFill');
+  const modeNotice = document.getElementById('modeNotice');
+  let noticeTimer;
+  function dismissNotice() {
+    clearTimeout(noticeTimer);
+    modeNotice.hidden = true;
+  }
+  function finishTour() {
+    if (camCtrl.mode !== 'tour') return;
+    switchMode('walk');
+    modeNotice.hidden = false;
+    noticeTimer = setTimeout(dismissNotice, 10000);
+  }
+  tourPause.addEventListener('click', () => {
+    camCtrl.tourPaused = !camCtrl.tourPaused;
+    syncModeUI();
+  });
+  document.getElementById('tourSkip').addEventListener('click', finishTour);
+  document.getElementById('modeNoticeClose').addEventListener('click', dismissNotice);
+  document.getElementById('keepWalking').addEventListener('click', dismissNotice);
+  modeNotice.querySelectorAll('[data-switch]').forEach(btn => {
+    btn.addEventListener('click', () => switchMode(btn.dataset.switch));
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!modeNotice.hidden && !modeNotice.contains(e.target)) dismissNotice();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (!modeNotice.hidden && /^(Escape|Key[WASDCV]|Arrow.+|Space)$/.test(e.code)) dismissNotice();
+  });
+
   function syncModeUI() {
     const mode = interiors.current ? 'interior' : (panoViewer.active ? 'pano' : camCtrl.mode);
+    tourDeck.hidden = mode !== 'tour';
+    if (mode === 'tour') {
+      const next = camCtrl.tourPaused ? '继续' : '暂停';
+      if (tourPause.textContent !== next) tourPause.textContent = next;
+    }
+    if (mode !== 'walk' && !modeNotice.hidden) dismissNotice();
     document.querySelectorAll('.mode-btn').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
       b.classList.toggle('active', !interiors.current && b.dataset.mode === mode);
     });
     const stMode = document.getElementById('stMode');
-    if (stMode) stMode.textContent = mode === 'interior' ? '🏫 室内漫游' : mode === 'walk' ? '南坡漫步' : mode === 'tour' ? '自动导览' : mode === 'pano' ? '全景环视' : '全景';
+    if (stMode) stMode.textContent = mode === 'interior' ? '🏫 室内漫游' : mode === 'walk' ? '自由漫游' : mode === 'tour' ? '自动导览' : mode === 'pano' ? '全景环视' : '全景';
     if (joyPadEl) {
       const showJoy = (mode === 'overview' || mode === 'walk'||readWalk?.inside) && !panoViewer.active;
       joyPadEl.classList.toggle('hidden', !showJoy);
       const jl = document.getElementById('joyLbl');
       if (jl) jl.textContent = (mode === 'walk'||readWalk?.inside) ? '行走' : '平移';
     }
+    if (mode !== 'walk' && camCtrl.orbit) camCtrl.resetWalkOrbit();
     const walkHudEl = document.getElementById('walkHud');
     if (walkHudEl) {
       walkHudEl.classList.toggle('hidden', mode !== 'walk');
@@ -678,7 +723,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=26" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=27" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -794,6 +839,7 @@ async function boot() {
 
   // ---------------- 切换模式封装 ----------------
   function switchMode(m) {
+    dismissNotice();
     if (m === 'pano') { openPano(); return; }
     if (interiors.current) exitInterior();
     if (camCtrl.routeFollow) camCtrl.stopStoryRoute();
@@ -806,7 +852,9 @@ async function boot() {
   }
 
   document.querySelectorAll('.mode-btn').forEach(btn => {
-    btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+    btn.addEventListener('click', () => {
+      if (btn.dataset.mode !== camCtrl.mode) switchMode(btn.dataset.mode);
+    });
   });
 
   // ---------------- 明信片弹窗（Canvas 900×1200 竖版 3:4） ----------------
@@ -1030,7 +1078,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=26'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=27'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1268,7 +1316,7 @@ async function boot() {
     const items = [
       ['全景俯瞰', '左键拖拽旋转 · 右键或左下磨砂小摇杆或方向键水平平移 · 滚轮缩放，一键归位看遍森林山地校园与明黄教学楼。'],
       ['自动导览', '10 处校园经典风景点平滑舒缓巡游，随时可拖动画面或切换模式接管。'],
-      ['🚶 南坡上山漫步', '默认从南坡下南门口出发，沿礼士路与好汉坡走上山！点「男」「女」和角色名选择 6 位师生（C 键轮换），持续朝同一方向走 2 秒可切入 5 倍速冲刺，V 键切换肩后或第一视角；走近 6 处真室内门洞按 E 或点击提示即可推门参观。'],
+      ['🚶 南坡上山漫步', '默认从南坡下南门口出发，沿礼士路与好汉坡走上山！点「男」「女」和角色名选择 6 位师生（C 键轮换）。站定后拖动画面看各个角度，或点「绕一圈」自动环视，点「停在这」可暂停，再点「归位」返回。持续朝同一方向走 2 秒可切入 5 倍速冲刺，V 键切换肩后或第一视角；走近 6 处真室内门洞按 E 或点击提示即可推门参观。'],
       ['🎒 10 位楼前向导彩蛋', '西校门、图书馆、青年影院、一教、核聚变博物馆、二食堂、半亩园、操场、南坡早点铺、肖坝车站 10 位向导等你拜访，走近自动转身挥手、点亮金色指引线并触发专属彩蛋，集齐解锁限定「成理工程全校通」金边明信片印章。'],
       ['五态四季与沫若湖荷花', '默认盛夏浓荫，沫若湖荷叶田田、粉白荷花盛开，春樱、秋叶、冬雪、雷雨一键切换。'],
       ['2014 ↔ 2026 双年代', '一键重温 2011–2014 昔日母校记忆与 2026 今日母校新貌，宿舍内还可切换 2014 铁架上下铺与 2026 上床下桌。'],
@@ -1619,6 +1667,9 @@ async function boot() {
   syncModeUI();
   renderer.render(scene, camera);
   const mask = document.getElementById('loadingMask');
+  // 保留原有地标直达链接。普通入口在全景初次绘制后开始导览。
+  const autoTour = !['#nanpo','#walk-library','#moruo'].includes(location.hash) && kp.tourStops.length > 0;
+  if (autoTour) switchMode('tour');
   if (mask) { mask.classList.add('hidden'); mask.style.display = 'none'; }
 
   // ---------------- 主循环 ----------------
@@ -1659,7 +1710,13 @@ async function boot() {
       return;
     }
 
-    if(!takingStep)camCtrl.update(dt);
+    if (!takingStep && !(camCtrl.mode === 'tour' && (ui.activePanel || !window.__SCENE_READY))) camCtrl.update(dt);
+    if (camCtrl.mode === 'tour') {
+      const completed = camCtrl.tourIndex;
+      const t = camCtrl.tourTimer + (camCtrl.tourPhase === 'dwell' ? camCtrl.tourTransDur : 0);
+      const fraction = (completed + t / (camCtrl.tourTransDur + camCtrl.tourDwellDur)) / camCtrl.tourStops.length;
+      tourFill.style.transform = 'scaleX(' + fraction + ')';
+    }
     buildingLOD.update();
     // 拉高时收紧深度范围，避免高空看见相差数厘米的铺装和草地交替闪烁。
     const near=camCtrl.mode==='overview' && camera.position.y>170 ? 5 : .4;
@@ -1673,7 +1730,7 @@ async function boot() {
     campus.updateWeatherParticles(dt, camera.position);
     if (guideSystem) {
       const inWalkNow = camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active;
-      const blocking = !!ui.activePanel;
+      const blocking = !!ui.activePanel || !modeNotice.hidden || !!camCtrl.orbit;
       guideSystem.update(camera, dt, elapsed, camCtrl.walkPos, inWalkNow, npcBubbleEl, blocking);
     }
     if (ui.dmEnabled !== false) ui.updateDanmu(dt);
@@ -1926,8 +1983,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=26'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=26'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=27'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=27'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -2122,7 +2179,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=26') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=27') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');
@@ -2164,21 +2221,11 @@ async function boot() {
     for (const k of Object.keys(domScanResults)) totalDOMForbidden += domScanResults[k].innerTextCount + domScanResults[k].textContentCount;
     const forbiddenTermsCheck = { totalDOMForbidden, allZero: totalDOMForbidden === 0, scans: domScanResults, passed: totalDOMForbidden === 0 };
 
-    // 恢复现场
-    landmarks.setLabelsVisible(saveLabels);
-    document.getElementById('btnLabels').classList.toggle('active', saveLabels);
-    camCtrl.setMode(saveMode === 'interior' ? 'overview' : saveMode);
-    camCtrl.controls.target.fromArray(saveTarget);
-    camera.position.fromArray(saveCamPos);
-    camera.fov = saveFov;
-    camera.updateProjectionMatrix();
-    camera.lookAt(camCtrl.controls.target);
-    camCtrl.controls.update();
-    applyWeather(saveWeather);
-    applyEra(saveEra);
-    syncModeUI();
-
-    // 14. 性能、内存、纹理与渲染统计
+    // 14. 性能、内存、纹理与渲染统计（先切回高空总览并同步卸载近景精细 LOD，再采样总览预算）
+    const ovPreset = (bp.camPresets && (bp.camPresets.overview2026 || Object.values(bp.camPresets)[0])) || { pos: [-175, 335, 520], target: [560, 18, -70], fov: 40 };
+    camCtrl.setMode('overview');
+    camCtrl.setPresetView(ovPreset.pos, ovPreset.target, ovPreset.fov || 42);
+    buildingLOD.update();
     if (typeof window.gc === 'function') { try { window.gc(); } catch (_) {} }
     renderer.render(scene, camera);
     const rawHeapAfterGcMB = (performance.memory && performance.memory.usedJSHeapSize) ? Number((performance.memory.usedJSHeapSize / 1048576).toFixed(2)) : null;
@@ -2195,6 +2242,20 @@ async function boot() {
       imgTagsInDOM: document.querySelectorAll('img').length,
       facadeCanvasTexCached: (campus.facadeTexCache ? campus.facadeTexCache.size : null),
     };
+    // 恢复现场（含 LOD 同步）
+    landmarks.setLabelsVisible(saveLabels);
+    document.getElementById('btnLabels').classList.toggle('active', saveLabels);
+    camCtrl.setMode(saveMode === 'interior' ? 'overview' : saveMode);
+    camCtrl.controls.target.fromArray(saveTarget);
+    camera.position.fromArray(saveCamPos);
+    camera.fov = saveFov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(camCtrl.controls.target);
+    camCtrl.controls.update();
+    buildingLOD.update();
+    applyWeather(saveWeather);
+    applyEra(saveEra);
+    syncModeUI();
     perfInfo.texturesLT80 = perfInfo.rendererTextures < 80;
     perfInfo.jsHeapLT80 = perfInfo.jsHeapMB === null ? true : perfInfo.jsHeapMB < 80;
     perfInfo.budgetsPassDesktopOverview = perfInfo.rendererTriangles <= 620000 && perfInfo.rendererDrawCalls <= 405 && perfInfo.textures < 80 && perfInfo.pixelRatioLE15 && perfInfo.jsHeapLT80;

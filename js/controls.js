@@ -1,6 +1,6 @@
 // 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=26';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=27';
 
 export function isPortraitMobile() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -20,6 +20,9 @@ export class CameraController {
     this.joyVec = { x: 0, y: 0 };
     this.walkYaw = 0;
     this.walkYawTarget = 0;
+    this.avatarYaw = 0; // 站定时保留上一步的身体朝向。
+    this.orbit = null;
+    this.orbitButton = document.getElementById('walkOrbitBtn');
     this.pitch = -0.08;
     this.pitchTarget = -0.08;
     this.walkPos = new THREE.Vector3(0, 10, 0);
@@ -66,6 +69,7 @@ export class CameraController {
   }
 
   _bindEvents() {
+    this.orbitButton?.addEventListener('click', () => this.toggleWalkOrbit());
     window.addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
       if (e.code === 'Space' && this.mode === 'walk') {
@@ -258,7 +262,13 @@ export class CameraController {
   applyWalkLookDelta(dx, dy) {
     // 铁律 2 原式：walkYawTarget -= dx * sens，pitch -= dy
     const beforeYaw = this.walkYawTarget, beforePitch = this.pitchTarget;
-    this.walkYawTarget -= dx * this.sens;
+    if (this.orbit) {
+      // 暂停时只改镜头偏角，行走和冲刺仍沿原来的路线。
+      if (!this.orbit.paused) this.toggleWalkOrbit();
+      this.orbit.angle -= dx * this.sens;
+    } else {
+      this.walkYawTarget -= dx * this.sens;
+    }
     this.pitchTarget -= dy * this.sens;
     return { dYawTarget: this.walkYawTarget - beforeYaw, dPitchTarget: this.pitchTarget - beforePitch };
   }
@@ -278,6 +288,7 @@ export class CameraController {
 
   setMode(mode, opts = {}) {
     const prev = this.mode;
+    this.resetWalkOrbit();
     // 退出漫步处理：手机竖屏 fov 保持 46 并自动收起小地图（铁律 2），同步复位快走与跳跃状态
     if (prev === 'walk' && mode !== 'walk') {
       this._resetWalkSprint();
@@ -316,7 +327,7 @@ export class CameraController {
       const gy = this.getWalkSurfaceY(px, pz);
       this.walkPos.set(px, gy + this.walkEyeHeight, pz);
       this.walkYaw = startYaw;
-      this.walkYawTarget = startYaw;
+      this.walkYawTarget = this.avatarYaw = startYaw;
       this.pitch = -0.10;
       this.pitchTarget = -0.10;
       this._smoothCamDist = 3.85;
@@ -325,13 +336,14 @@ export class CameraController {
       this._applyWalkCamera();
       if (this.cb.onStatusHint) this.cb.onStatusHint('南坡上山漫步：拖动环视 · 摇杆/WASD 长推2秒触发5×快走 · 空格/右下键三连跳 · V 切视角');
     } else if (mode === 'tour') {
+      this.tourPaused = false;
       this.controls.enabled = false;
       this.camera.fov = 48;
       this.camera.updateProjectionMatrix();
       // 从当前相机位置平滑飞入第 0 站（或当前进度下一站）
       if (!opts.keepProgress || this.tourIndex >= this.tourStops.length) this.tourIndex = 0;
       this._startTourTransitTo(this.tourIndex, true);
-      if (this.cb.onStatusHint) this.cb.onStatusHint('自动导览：10 站贝塞尔弧线连续转场，点击「全景」或「🚶 漫步」可随时接管');
+      if (this.cb.onStatusHint) this.cb.onStatusHint('自动导览：10 站贝塞尔弧线连续转场，可随时切换校园全景或自由漫游');
     } else {
       this.controls.enabled = false;
     }
@@ -367,9 +379,10 @@ export class CameraController {
 
   jumpToTourStop(idx) {
     if (!this.tourStops.length) return;
+    this.tourPaused = false;
     this.tourIndex = ((idx % this.tourStops.length) + this.tourStops.length) % this.tourStops.length;
     if (this.mode !== 'tour') this.setMode('tour', { keepProgress: true });
-    this._startTourTransitTo(this.tourIndex, true);
+    else this._startTourTransitTo(this.tourIndex, true);
   }
 
   teleportTo(x, z, yawRad = null, eyeOffset = 1.68) {
@@ -396,7 +409,8 @@ export class CameraController {
       const gy = this.getWalkSurfaceY(x, z);
       this.walkPos.set(x, gy + eyeOffset, z);
       this.walkYaw = yawRad !== null ? yawRad : this.walkYaw;
-      this.walkYawTarget = this.walkYaw;
+      this.resetWalkOrbit();
+      this.walkYawTarget = this.avatarYaw = this.walkYaw;
       this.pitchTarget = -0.05;
       this._applyWalkCamera();
     }
@@ -433,8 +447,62 @@ export class CameraController {
     }
   }
 
+  // 绕拍只叠加相机偏角，导航、碰撞方向和人物朝向都不随之旋转。
+  toggleWalkOrbit() {
+    if (this.mode !== 'walk' || this.walkViewMode !== 'third') return;
+    if (!this.orbit) {
+      this.orbit = { time: 0, angle: 0, focus: 0, paused: false };
+      document.body.classList.add('walk-orbit');
+    } else if (!this.orbit.paused) {
+      this.orbit.paused = true;
+    } else {
+      // 取最短弧回到正常取景，不倒放整圈。
+      const a = this.orbit.angle;
+      this.orbit.returnAngle = Math.atan2(Math.sin(a), Math.cos(a));
+      this.orbit.returnFocus = this.orbit.focus;
+      this.orbit.time = 0;
+    }
+    this._syncOrbitUI();
+  }
+
+  _syncOrbitUI() {
+    const btn = this.orbitButton;
+    if (!btn) return;
+    btn.hidden = this.walkViewMode !== 'third';
+    btn.dataset.state = !this.orbit ? 'idle' : this.orbit.paused ? 'paused' : 'playing';
+    btn.textContent = !this.orbit ? '↻ 绕一圈' : this.orbit.paused ? '↩ 归位' : 'Ⅱ 停在这';
+  }
+
+  resetWalkOrbit() {
+    this.orbit = null;
+    document.body.classList.remove('walk-orbit');
+    this._syncOrbitUI();
+  }
+
+  _updateWalkOrbit(dt) {
+    const o = this.orbit;
+    if (!o) return;
+    const ease = t => THREE.MathUtils.smoothstep(t, 0, 1);
+    o.time += dt;
+    if (o.returnAngle !== undefined) {
+      const k = 1 - ease(o.time / .55);
+      o.angle = o.returnAngle * k;
+      o.focus = o.returnFocus * k;
+      if (!k) this.resetWalkOrbit();
+    } else if (o.paused) {
+      o.focus += (1 - o.focus) * (1 - Math.exp(-dt * 6));
+    } else {
+      // 前后各转半圈，在正对面停留一秒，起止时缓慢拉近、拉远。
+      o.angle = Math.PI * (ease(o.time / 3) + ease((o.time - 4) / 3));
+      o.focus = ease(o.time / .85) * ease((7 - o.time) / .85);
+      if (o.time >= 7) this.resetWalkOrbit();
+    }
+  }
+
   setWalkViewMode(viewMode) {
     this.walkViewMode = (viewMode === 'first') ? 'first' : 'third';
+    this.avatarYaw = this.walkYaw;
+    this.resetWalkOrbit();
     if (this.walkAvatar) {
       this.walkAvatar.group.visible = (this.mode === 'walk' && this.walkViewMode === 'third');
     }
@@ -519,7 +587,7 @@ export class CameraController {
     if (this.walkAvatar) {
       this.walkAvatar.group.visible = (this.mode === 'walk' && this.walkViewMode === 'third');
       this.walkAvatar.group.position.set(this.walkPos.x, footY + jy, this.walkPos.z);
-      this.walkAvatar.group.rotation.set(0, this.walkYaw, 0);
+      this.walkAvatar.group.rotation.set(0, this.avatarYaw, 0);
     }
     if (this.walkViewMode === 'first') {
       this.camera.position.set(this.walkPos.x, this.walkPos.y + jy, this.walkPos.z);
@@ -527,9 +595,11 @@ export class CameraController {
       return;
     }
     // 肩后第三人称流畅视角 + 防穿墙/防穿坡自动回拉 + 三连跳平顺跟拍
-    const fx = -Math.sin(this.walkYaw), fz = -Math.cos(this.walkYaw);
+    const yaw = this.walkYaw + (this.orbit?.angle || 0);
+    const focus = this.orbit?.focus || 0;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const pitchEff = Math.max(-0.75, Math.min(0.42, this.pitch));
-    const maxDist = 3.85;
+    const maxDist = THREE.MathUtils.lerp(3.85, 2.58, focus);
     let safeDist = maxDist;
     const cosP = Math.cos(pitchEff);
     for (let s = 1; s <= 8; s++) {
@@ -542,11 +612,14 @@ export class CameraController {
         break;
       }
     }
-    this._smoothCamDist += (safeDist - this._smoothCamDist) * 0.35;
+    this._smoothCamDist += (safeDist - this._smoothCamDist) * .35;
+    if (safeDist < maxDist) this._smoothCamDist = Math.min(safeDist, this._smoothCamDist);
     const camDist = this._smoothCamDist;
     const camX = this.walkPos.x - fx * camDist * cosP;
     const camZ = this.walkPos.z - fz * camDist * cosP;
     let camY = this.walkPos.y + 0.72 - Math.sin(pitchEff) * camDist + jy * 0.72;
+    // 近景围绕胸口取景，保留地面限高和遮挡检查。
+    camY = THREE.MathUtils.lerp(camY, footY + 1.22 - Math.sin(pitchEff) * camDist + jy, focus);
     const camGroundY = this.getWalkSurfaceY(camX, camZ);
     if (camY < camGroundY + 0.65) camY = camGroundY + 0.65;
     this.camera.position.set(camX, camY, camZ);
@@ -555,7 +628,9 @@ export class CameraController {
     const lookY = this.walkPos.y + 0.14 + Math.sin(pitchEff) * 3.8 + jy * 0.85;
     // 将脚下留给角色栏和地标栏；靠墙自动拉近时也尽量保持肩后取景。
     const drop = (this.camera.aspect < 1 ? .178 : .202) * (6.5 + camDist * cosP);
-    this.camera.lookAt(lookX, lookY - drop, lookZ);
+    const blend = THREE.MathUtils.lerp;
+    this.camera.lookAt(blend(lookX, this.walkPos.x, focus),
+      blend(lookY - drop, footY + .84 + jy, focus), blend(lookZ, this.walkPos.z, focus));
   }
 
   startStoryRoute(routeId) {
@@ -633,7 +708,7 @@ export class CameraController {
   }
 
   _updateTour(dt) {
-    if (!this.tourStops.length) return;
+    if (!this.tourStops.length || this.tourPaused) return;
     this.tourTimer += dt;
     if (this.tourPhase === 'transit') {
       const u = Math.min(1, this.tourTimer / this.tourTransDur);
@@ -659,9 +734,13 @@ export class CameraController {
       this.camera.position.set(stop.lookAt.x + x, stop.camPos.y + Math.sin(this.tourTimer * 0.5) * 1.2, stop.lookAt.z + z);
       this.camera.lookAt(stop.lookAt.x, stop.lookAt.y, stop.lookAt.z);
       if (this.tourTimer >= this.tourDwellDur) {
+        if (this.tourIndex === this.tourStops.length - 1) {
+          this.cb.onTourComplete();
+          return;
+        }
         this.tourFromPos.copy(this.camera.position);
         this.tourFromLook.set(stop.lookAt.x, stop.lookAt.y, stop.lookAt.z);
-        this.tourIndex = (this.tourIndex + 1) % this.tourStops.length;
+        this.tourIndex++;
         // 站间衔接复用 _startTourTransitTo 但保留连续 lookAt（不跳变）
         const sPos = this.camera.position.clone();
         const next = this.tourStops[this.tourIndex];
@@ -684,6 +763,7 @@ export class CameraController {
   }
 
   _updateWalk(dt) {
+    this._updateWalkOrbit(dt);
     // 视角平滑：严格使用给定公式更新 target 后平滑逼近
     const turnSmooth = Math.min(1, dt * 18);
     this.walkYaw += (this.walkYawTarget - this.walkYaw) * turnSmooth;
@@ -780,19 +860,25 @@ export class CameraController {
       else this.walkPos.y += Math.min(diff, dt * 5);
     }
     if (this.walkAvatar) {
+      if (this.walkViewMode === 'first') {
+        this.avatarYaw = this.walkYaw;
+      } else if (this.walkMoving) {
+        const delta = this.walkYaw + Math.atan2(-strafe, fwd) - this.avatarYaw;
+        this.avatarYaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 14));
+      }
       const shadow = this.walkAvatar.shadow;
       if (shadow && this.walkViewMode === 'third') {
         const {x,z} = this.walkPos;
         const dx = this.getWalkSurfaceY(x+.24,z) - this.getWalkSurfaceY(x-.24,z);
         const dz = this.getWalkSurfaceY(x,z+.24) - this.getWalkSurfaceY(x,z-.24);
-        const c = Math.cos(this.walkYaw), s = Math.sin(this.walkYaw);
+        const c = Math.cos(this.avatarYaw), s = Math.sin(this.avatarYaw);
         shadow.rotation.set(Math.atan((dz*c+dx*s)/.48),0,Math.atan((dz*s-dx*c)/.48));
       }
       this.walkAvatar.update(
         this.walkPos.x,
         this.walkPos.y - this.walkEyeHeight,
         this.walkPos.z,
-        this.walkYaw,
+        this.avatarYaw,
         this.walkMoving,
         dt,
         {
@@ -801,7 +887,6 @@ export class CameraController {
           flip: this.walkJump.flip,
           landSquash: this.walkJump.landSquash,
           speedMul,
-          direction: Math.atan2(-strafe, fwd),
         }
       );
     }

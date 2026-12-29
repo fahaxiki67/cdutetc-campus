@@ -1,5 +1,5 @@
 // 漫步角色沿用原有配色、身高和速度。
-import { makePerson, poseWalk } from './people.js?v=26';
+import { makePerson, poseWalk } from './people.js?v=27';
 import * as THREE from 'three';
 
 export const WALK_ROLES = [
@@ -67,7 +67,7 @@ export class WalkAvatar {
   getSpeedMult(){return this.role.speedMult;}
 
   update(x,groundY,z,yaw,moving,dt,jump={}){
-    const {y=0,flip=0,landSquash=0,speedMul=1,direction=0}=jump||{};
+    const {y=0,flip=0,landSquash=0,speedMul=1}=jump||{};
     this.group.position.set(x,groundY+y,z);
     this.group.rotation.y=yaw;
     this.shadow.position.y=.018-y;
@@ -81,8 +81,6 @@ export class WalkAvatar {
     this.run+=(Number(!!moving && speedMul===5 && y<=.05)-this.run)*k;
     this.clock+=dt;
     this.phase+=dt*(8.5+this.run*8+Number(speedMul===2.2)*3)*this.getSpeedMult()*this.move;
-    const angle=Math.PI+(moving?direction:0)-this.parts.model.rotation.y;
-    this.parts.model.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*k;
     poseWalk(this.parts,this.phase,this.move,this.run*(1-this.air),this.air,flip,this.clock,
       ['skirt','labcoat','longcoat'].includes(this.role.style));
   }

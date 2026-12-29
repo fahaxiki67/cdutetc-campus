@@ -54,6 +54,7 @@ export function libraryWalk({camCtrl:ctrl,interiors:room,walkAvatar:hero,worldRo
     }
   }
   function begin(kind) {
+    ctrl.resetWalkOrbit();
     resetInput();prompt('');task.hidden=true;
     phase={kind,t:0,x:inside?room.walkPos.x:ctrl.walkPos.x,z:inside?room.walkPos.z:ctrl.walkPos.z};
   }

@@ -9,17 +9,17 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="成理工程 · 时光影集（3D 山地校园）">
 <meta property="og:description" content="重回乐山肖坝路 222 号：从南坡好汉坡走到沫若湖畔，双年代切换、6 处可步入室内、10 位楼前向导寻访彩蛋与 313 张时光影集。">
-<meta property="og:image" content="https://fahaxiki67.github.io/cdutetc-campus/og-cover.jpg?v=26">
+<meta property="og:image" content="https://fahaxiki67.github.io/cdutetc-campus/og-cover.jpg?v=27">
 <meta property="og:url" content="https://fahaxiki67.github.io/cdutetc-campus/">
 <meta name="twitter:card" content="summary_large_image">
 <title>成理工程 · 时光影集</title>
-<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=26">
-<link rel="apple-touch-icon" href="./og-cover.jpg?v=26">
-<link rel="stylesheet" href="./css/main.css?v=26">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=27">
+<link rel="apple-touch-icon" href="./og-cover.jpg?v=27">
+<link rel="stylesheet" href="./css/main.css?v=27">
 <script type="importmap">
 {
   "imports": {
-    "three": "./vendor/three.module.js?v=26"
+    "three": "./vendor/three.module.js?v=27"
   }
 }
 </script>
@@ -63,7 +63,11 @@
       <div class="campus-head">
         <div class="campus-head-left">
           <h2>3D 山地校园</h2>
-          <span class="campus-tip">左下摇杆前后左右移 · 拖动旋转 · 滚轮缩放 · 点「🚶 漫步」从南坡走上山，推门步入 6 处真室内</span>
+          <nav class="pill-group mode-group" aria-label="校园浏览模式">
+            <button id="btnModeTour" type="button" class="mode-btn active" data-mode="tour">自动导览</button>
+            <button id="btnModeWalk" type="button" class="mode-btn btn-walk" data-mode="walk">自由漫游</button>
+            <button id="btnModeOverview" type="button" class="mode-btn" data-mode="overview">校园全景</button>
+          </nav>
         </div>
         <div id="musicBar" class="bgm-bar" aria-label="背景轻音乐控制">
           <button id="musicPlayBtn" type="button" class="bgm-btn" title="播放或暂停背景轻音乐">▶ 播放 · <span id="musicTrackName">《起风了》</span></button>
@@ -95,12 +99,6 @@
               </select>
             </div>
 
-            <div class="pill-group mode-group" role="group" aria-label="漫游模式">
-              <button id="btnModeOverview" type="button" class="mode-btn active" data-mode="overview">全景</button>
-              <button id="btnModeTour" type="button" class="mode-btn" data-mode="tour">自动导览</button>
-              <button id="btnModeWalk" type="button" class="mode-btn btn-walk" data-mode="walk">🚶 漫步</button>
-            </div>
-
             <div id="indoorModeIndicator" class="indoor-mode-indicator hidden">🏫 室内漫游</div>
 
             <div class="feature-group">
@@ -126,6 +124,30 @@
             </div>
           </div>
 
+          <section id="tourDeck" class="tour-deck" hidden aria-label="自动导览进度">
+            <div class="tour-heading" aria-live="polite" aria-atomic="true">
+              <small id="tourCounter"></small>
+              <strong id="tourPlace"></strong>
+            </div>
+            <div class="tour-actions">
+              <button id="tourPrev" type="button" aria-label="上一站" title="上一站">‹</button>
+              <button id="tourPause" type="button">暂停</button>
+              <button id="tourNext" type="button" aria-label="下一站" title="下一站">›</button>
+              <button id="tourSkip" type="button">进入漫游 →</button>
+            </div>
+            <div class="tour-meter"><i id="tourFill"></i></div>
+          </section>
+          <aside id="modeNotice" class="mode-notice" hidden aria-label="漫游提示">
+            <strong role="status">已进入自由漫游</strong>
+            <button id="modeNoticeClose" type="button" aria-label="关闭模式提示">×</button>
+            <p>用摇杆或 WASD 移动，站定后拖动看人物。随时可在上方切换模式。</p>
+            <div>
+              <button type="button" data-switch="overview">看校园全景</button>
+              <button type="button" data-switch="tour">重播导览</button>
+              <button type="button" id="keepWalking">继续漫游</button>
+            </div>
+          </aside>
+
           <div id="danmuLayer" class="danmu-layer danmu" aria-live="off"></div>
 
           <!-- 左上角折叠式校园小地图 -->
@@ -139,7 +161,7 @@
             </div>
             <div class="mm-body" id="mmBody">
               <div class="mm-canvas-wrap" id="mmWrap">
-                <img id="mmBgImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=26" alt="校园小地图底图" draggable="false">
+                <img id="mmBgImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=27" alt="校园小地图底图" draggable="false">
                 <canvas id="mmOverlay" width="1024" height="829"></canvas>
               </div>
               <div class="mm-legend"><span style="color:#ab3024">▲</span> 视线方向　<span style="color:#c0392b">●</span> 红章　<span style="color:#d35400">●</span> 室内入口</div>
@@ -149,17 +171,18 @@
           <!-- 漫步专属轻 HUD（仅漫步模式出现：角色/视角/寻访/快捷南坡上山与地标/右下角三连跳键） -->
           <div id="walkHud" class="walk-hud hidden">
             <div class="walk-hud-top">
-              <span class="walk-hud-hint">南坡上山漫步 · 拖动环视 · 摇杆/WASD 长推2秒5×快走 · 空格/右下键三连跳</span>
+              <span class="walk-hud-hint">站定拖动看人物 · 点「绕一圈」环视 · 摇杆/WASD 长推2秒5×快走 · 空格/右下键三连跳</span>
               <div class="walk-hud-actions">
                 <button id="walkViewToggleBtn" type="button" class="wa-btn view-toggle" title="快捷键 V">👁 肩后视角</button>
                 <button id="walkQuestQuickBtn" type="button" class="wa-btn" title="快捷键 Q">🎒 寻访 <span id="walkQuestMiniCnt">0/10</span></button>
-                <button id="walkExitBtn" type="button" class="wa-btn exit-btn">退出漫步</button>
+                <button id="walkExitBtn" type="button" class="wa-btn exit-btn">退出漫游</button>
               </div>
             </div>
             <div id="walkRoleStrip" class="walk-role-strip" role="group" aria-label="切换漫步师生角色">
               <button type="button" data-gender="male" class="walk-role-chip" aria-pressed="true">男</button>
               <button type="button" data-gender="female" class="walk-role-chip" aria-pressed="false">女</button>
               <select id="walkRoleChoice" aria-label="选择角色（C 键轮换）"></select>
+              <button type="button" id="walkOrbitBtn" class="walk-role-chip" title="环绕人物一周，随时可停下或拖动镜头">↻ 绕一圈</button>
             </div>
             <div id="walkSpots" class="walk-spots" role="group" aria-label="漫步快捷地标">
               <button type="button" data-wspot="nanpo">南坡上山</button>
@@ -230,8 +253,6 @@
         <!-- 画布外置底栏：导览站台 + 届别弹幕输入（零遮挡画布） -->
         <div class="campus-footerbar">
           <div class="tour-bar">
-            <button id="tourPrev" type="button" class="mini-nav" title="上一处校园景点" aria-label="上一处">‹</button>
-            <button id="tourNext" type="button" class="mini-nav" title="下一处校园景点" aria-label="下一处">›</button>
             <span id="stMode" class="st-chip">全景</span>
             <span id="stCoord" class="st-coord">南坡 — 沫若湖</span>
             <span id="stElev" class="st-elev"></span>
@@ -320,6 +341,6 @@
   <!-- 10 位校园向导非侵入暖纸对话卡片 -->
   <div id="npcBubble" class="npc-bubble hidden"></div>
 </div>
-<script type="module" src="./js/main.js?v=26"></script>
+<script type="module" src="./js/main.js?v=27"></script>
 </body>
 </html>
