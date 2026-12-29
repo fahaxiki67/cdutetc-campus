@@ -18,7 +18,16 @@ export function libraryWalk({camCtrl:ctrl,interiors:room,walkAvatar:hero,worldRo
   document.body.append(book);
   const resetInput=()=>{ctrl.keys.clear();room.keys.clear();ctrl.joyVec.x=ctrl.joyVec.y=0;$('joyKnob').style.transform='none'};
   window.addEventListener('blur',resetInput);
-  book.onclose=resetInput;
+  // The close event is queued. Clear on submit/cancel so it cannot
+  // swallow the first movement key pressed just after the book closes.
+  book.addEventListener('submit',e=>{
+    e.preventDefault();resetInput();book.close();
+    const canvas=$('webgl');
+    canvas.tabIndex=-1;
+    canvas.focus({preventScroll:true});
+  });
+  book.addEventListener('cancel',resetInput);
+  book.addEventListener('keydown',e=>{if(book.open)e.stopPropagation()});
   const prompt=(a,label)=>{
     action=a;act.hidden=!a;
     if(a&&act.textContent!==label)act.textContent=label;
