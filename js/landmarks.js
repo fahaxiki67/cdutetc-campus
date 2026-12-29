@@ -1,8 +1,8 @@
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=32';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=33';
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=32';
-import { EXEMPT_CATS } from './terrain.js?v=32';
+import { cleanText } from './text_utils.js?v=33';
+import { EXEMPT_CATS } from './terrain.js?v=33';
 
 class SignAtlas {
   constructor() {
@@ -199,6 +199,8 @@ export class LandmarkManager {
     this._buildStation();
     this._buildBusStopNames();
     this._buildSlopeShrubs();
+    this._buildFieldSignatureGreenery();
+    this._buildEastGateDistrictAndOutsideShops();
     this._buildRockeryAndStairGardens();
     this._buildUrbanAndCampusInfra();
     this._buildAlumniPhotoSignatureLandmarks();
@@ -326,6 +328,22 @@ export class LandmarkManager {
       this.atlas.add('shop_' + i, o, 3.8, 0.9);
       this.shopSignRects.push('shop_' + i);
     }
+
+    // 东校门外东门巷 / 学院街特色店招（0 新增纹理，复用 SignAtlas）
+    const eastShopSigns = [
+      ['eastShop_0', '东门便民超市', '零食饮料 · 日用百货', '#1F6640', '#FFFFFF', '#D8F5E2', '#7CD196'],
+      ['eastShop_1', '理工东门文印', '彩打复印 · 论文装订', '#234A78', '#FFF6D6', '#D5E9FA', '#85B8E6'],
+      ['eastShop_2', '乐山串串香 · 钵钵鸡', '红油藤椒 · 校友老味', '#A8261E', '#FFE67A', '#FFF0C2', '#F2C050'],
+      ['eastShop_3', '菜鸟驿站 · 东门服务点', '快递收发 · 寄件特惠', '#1A5FA8', '#FFFFFF', '#D5ECFF', '#73B9F5'],
+      ['eastShop_4', '东坡砂锅面 · 抄手', '牛肉面 · 肥肠粉 · 现炒盖饭', '#8E351B', '#FFE894', '#F9E6C8', '#E3AF54'],
+      ['eastShop_5', '东门茶饮 · 手工冰粉', '鲜果茶 · 凉糕凉虾', '#6B3468', '#FFF2FA', '#F2D5EE', '#D494CE'],
+      ['eastShop_6', '鲜果时光 · 校园果行', '时令水果 · 现切果捞', '#387A2B', '#FFF9C4', '#E2F5D4', '#92D47C'],
+      ['eastShop_7', '学府五金日杂 · 车行', '修车配钥匙 · 生活用品', '#465463', '#FFF4D4', '#DAE4EE', '#99AEC2'],
+    ];
+    for (const [kSign, t1, t2, bg, fg, sfg, bd] of eastShopSigns) {
+      this.atlas.add(kSign, { text: t1, sub: t2, pw: 260, ph: 58, bg, fg, subFg: sfg, border: bd }, 4.2, 0.95);
+    }
+    this.eastShopSignKeys = eastShopSigns.map(s => s[0]);
 
     // 4 座公交站名牌
     this.busStopNames = [];
@@ -3576,7 +3594,7 @@ export class LandmarkManager {
       { box: [645, -125, 742, -32], step: 9.2, style: 'floral' },   // 图书馆周边林缘花木
       { box: [240, -10, 610, 155], step: 12.0, style: 'floral' },   // 芳林园/半亩园坡地自然灌木群
     ];
-    const maxTotal = this.quality === 'low' ? 320 : 520;
+    const maxTotal = this.quality === 'low' ? 240 : 340;
     const quota = [.44, .14, .12, .14, .16];
     let limit = placed.length;
     const remaining = maxTotal - limit;
@@ -3596,6 +3614,222 @@ export class LandmarkManager {
           }
         }
       }
+    }
+  }
+
+  // ---------------- 11a. 对照成理工程 2019 实拍图还原川南特色绿化群落（翠竹丛 + 扇叶棕榈 + 湖西叠石假山 + 问学路置石麦冬 + 食堂前坪修剪灌木球阵） ----------------
+  _buildFieldSignatureGreenery() {
+    const safeSpot = (x, z, padRoad = 1.6) => {
+      if (this.terrain.isWater(x, z)) return false;
+      if (this.terrain.pointInBuildingOBB(x, z, true)) return false;
+      if (this._roadClr(x, z) < padRoad) return false;
+      if (this._inClearZone(x, z, 0.8)) return false;
+      if (this.campus._isOnStairCorridor && this.campus._isOnStairCorridor(x, z, 2.2)) return false;
+      return true;
+    };
+    const mBambooCulm = this._mat('lmBambooCulm', { color: 0x628c46, roughness: 0.72 });
+    const mBambooLeaf = this._mat('lmBambooLeaf', { color: 0x4f8444, roughness: 0.92, map: this.campus.leaves, side: THREE.DoubleSide, alphaTest: 0.38 });
+    mBambooLeaf.userData.leaves = 'evergreen';
+    const mPalmFrond = this._mat('lmPalmFrond', { color: 0x4b7843, roughness: 0.88 });
+    const mRedLeaf = this._mat('lmRedLoropetalum', { color: 0x8b4048, roughness: 0.92, map: this.campus.leaves, side: THREE.DoubleSide, alphaTest: 0.38 });
+    mRedLeaf.userData.leaves = 'hedge';
+    const mGoldLeaf = this._mat('lmGoldLigustrum', { color: 0xaeb84a, roughness: 0.92, map: this.campus.leaves, side: THREE.DoubleSide, alphaTest: 0.38 });
+    mGoldLeaf.userData.leaves = 'hedge';
+    const mTaihuRock = this._mat('lmTaihuRock', { color: 0x9b988f, roughness: 0.93 });
+
+    // 1) 川南校园标志性「翠竹丛」（紧靠沫若湖岸、文心岛、假山与教学绿坡边缘，修长微斜自然散开）
+    const bambooSpots = [
+      [152, -162], [174, -206], [244, -244], [336, -158], [412, -138], [452, -176],
+      [748, -110], [292, -38], [446, 56], [818, -286], [858, -214], [912, -182],
+    ];
+    bambooSpots.forEach(([bx, bz], bi) => {
+      if (!safeSpot(bx, bz, 2.2)) return;
+      const g = this.campus.renderGroundY(bx, bz);
+      const culms = this.quality === 'low' ? 5 : 7;
+      for (let k = 0; k < culms; k++) {
+        const a = (k / culms) * Math.PI * 2 + bi * 0.7;
+        const r = 0.22 + (k % 3) * 0.34;
+        const cx = bx + Math.cos(a) * r, cz = bz + Math.sin(a) * r;
+        const h = 3.9 + ((bi * 7 + k * 5) % 5) * 0.72;
+        const lean = 0.11 + (k % 3) * 0.05;
+        this._pushBox(mBambooCulm, cx, g + h * 0.48 - 0.15, cz, 0.075, h + 0.3, 0.075, Math.sin(a) * lean, a, -Math.cos(a) * lean);
+        if (k % 2 === 0) {
+          this._pushShrubBall(mBambooLeaf, cx + Math.cos(a) * (h * lean * 0.75), g + h * 0.84, cz + Math.sin(a) * (h * lean * 0.75), 1.85, 1.35, 1.85);
+        }
+      }
+    });
+
+    // 2) 西校门广场两侧与体育馆/585广场川南扇叶棕榈树（0 新增纹理，复用 unitCyl/unitBox 合批）
+    const palmSpots = [
+      [-18, -32], [28, 6], [42, -8], [798, -114], [858, -112], [656, 38], [678, 38],
+      [942, 404], [964, 404],
+    ];
+    palmSpots.forEach(([px, pz], pi) => {
+      if (!safeSpot(px, pz, 2.2)) return;
+      const g = this.campus.renderGroundY(px, pz);
+      const th = 3.8 + (pi % 3) * 0.55;
+      this._pushCyl(this.mTrunk, px, g + th * 0.5 - 0.25, pz, 0.38, th + 0.5);
+      for (let f = 0; f < 7; f++) {
+        const a = (f / 7) * Math.PI * 2 + pi * 0.4;
+        const fx = px + Math.cos(a) * 1.15, fz = pz + Math.sin(a) * 1.15;
+        this._pushBox(mPalmFrond, fx, g + th + 0.18, fz, 2.15, 0.10, 0.48, 0, -a, -0.28);
+      }
+    });
+
+    // 3) 对照实拍 P0257（沫若湖西岸叠石假山）与 P0256（问学路草坪天然太湖置石）
+    const rockeryGroups = [
+      // 沫若湖西岸主叠石假山（P0257 特征：层叠高耸灰白太湖石峰）
+      { cx: 146, cz: -148, scale: 1.35, tall: true },
+      // 问学路大片草坪太湖置石（P0256 特征：草坪中央卧石群）
+      { cx: 618, cz: -142, scale: 1.05, tall: false },
+      { cx: 642, cz: -136, scale: 0.72, tall: false },
+      // 图书馆前侧绿坪景石
+      { cx: 678, cz: -72, scale: 0.85, tall: false },
+    ];
+    for (const rg of rockeryGroups) {
+      if (!safeSpot(rg.cx, rg.cz, 2.5)) continue;
+      const g = this.campus.renderGroundY(rg.cx, rg.cz);
+      const pieces = rg.tall
+        ? [[0, 1.5, 0, 2.8, 3.6, 2.4], [-1.3, 0.8, 0.6, 2.1, 2.2, 1.9], [1.4, 0.9, -0.5, 2.2, 2.4, 1.8], [0.2, 2.8, -0.2, 1.6, 2.2, 1.5], [-0.7, 0.4, -1.1, 1.8, 1.3, 1.6]]
+        : [[0, 0.65, 0, 2.9, 1.7, 2.1], [1.5, 0.35, 0.4, 1.7, 1.1, 1.4], [-1.2, 0.32, -0.3, 1.5, 1.0, 1.3]];
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      for (const [dx, dy, dz, sx, sy, sz] of pieces) {
+        e.set(dx * 0.25, dz * 0.4, dy * 0.15); q.setFromEuler(e);
+        m.compose(new THREE.Vector3(rg.cx + dx * rg.scale, g + dy * rg.scale - 0.15, rg.cz + dz * rg.scale), q, new THREE.Vector3(sx * rg.scale, sy * rg.scale, sz * rg.scale));
+        this._pushGeo(mTaihuRock, this.rockGeo, m, false);
+      }
+      // 假山周围紧抱点缀彩叶红花檵木与常绿矮灌木（紧凑贴石不散落）
+      for (let k = 0; k < 4; k++) {
+        const a = k * 1.55 + 0.35;
+        const sx = rg.cx + Math.cos(a) * (1.75 * rg.scale), sz = rg.cz + Math.sin(a) * (1.75 * rg.scale);
+        if (!safeSpot(sx, sz, 1.2)) continue;
+        const sg = this.campus.renderGroundY(sx, sz);
+        const r = 0.65 + (k % 2) * 0.20;
+        const mat = k % 2 === 0 ? this.mLeafGreen : (k === 1 ? mRedLeaf : mGoldLeaf);
+        this._pushShrubBall(mat, sx, sg + r * 0.42, sz, r * 2.1, r * 1.12, r * 2.1);
+        this.shrubAudit.push({ x: sx, z: sz, groundY: sg, groundRefY: sg, foliageBotY: sg + r * 0.42 - r * 0.56, stemBotY: sg - 0.08, kind: 'signatureShrub' });
+      }
+    }
+
+    // 4) 对照实拍 P0253（食堂前坪修剪半球形大灌木球阵）与 P0258（教学区彩叶花境）
+    const manicuredClusters = [
+      // 二四食堂与湖岸草坪边缘修剪灌木阵（P0253）
+      [548, -228, 1.35, 'green'], [554, -225, 1.25, 'green'], [560, -222, 1.4, 'red'], [567, -220, 1.2, 'green'],
+      [574, -218, 1.35, 'gold'], [582, -217, 1.25, 'green'],
+      // 教学区一/四/六教广场安全草坪沿线彩叶带（P0258）
+      [782, -212, 1.05, 'red'], [782, -216, 1.0, 'gold'], [782, -220, 1.05, 'green'],
+      [782, -248, 1.05, 'red'], [782, -252, 1.0, 'gold'],
+      [818, -134, 1.15, 'red'], [824, -134, 1.10, 'gold'], [830, -134, 1.15, 'green'], [836, -134, 1.10, 'red'],
+    ];
+    for (const [mx, mz, mr, tone] of manicuredClusters) {
+      if (!safeSpot(mx, mz, 1.4)) continue;
+      const g = this.campus.renderGroundY(mx, mz);
+      const mat = tone === 'red' ? mRedLeaf : (tone === 'gold' ? mGoldLeaf : this.mLeafGreen);
+      const h = mr * 1.18;
+      this._pushShrubBall(mat, mx, g + h * 0.42, mz, mr * 2.0, h, mr * 2.0);
+      this.shrubAudit.push({ x: mx, z: mz, groundY: g, groundRefY: g, foliageBotY: g + h * 0.42 - h * 0.5, stemBotY: g - 0.08, kind: 'signatureShrub' });
+    }
+  }
+
+  // ---------------- 11b-pre. 对照高德 Z18 卫星图补齐「东校门外 · 东门巷/学院街」沿街商铺街景与肖坝路/西门外商业细部 ----------------
+  _buildEastGateDistrictAndOutsideShops() {
+    const eastRoad = this.bundle.roads.find(r => r.id === 'road_ext_xueyuan');
+    const mEastWall1 = this._mat('eastShopWallCream', { color: 0xe7dfd0, roughness: 0.86 });
+    const mEastWall2 = this._mat('eastShopWallWarm', { color: 0xddd2bf, roughness: 0.86 });
+    const mEastRoof = this._mat('eastShopRoof', { color: 0x676f78, roughness: 0.82 });
+
+    if (eastRoad && Array.isArray(eastRoad.points) && eastRoad.points.length >= 16) {
+      // 沿东校门外学院街（东门巷）下坡路段（pt[10]..pt[42]，即出东校门往东南向绿心街道办与东侧家属区沿线）两侧安全退让布局 10 座特色街铺
+      const pts = eastRoad.points;
+      const samples = [
+        { idx: 11, side: 1,  w: 6.8, d: 10.6, h: 6.8, signIdx: 0, aw: 1 },
+        { idx: 14, side: -1, w: 7.0, d: 11.2, h: 7.2, signIdx: 1, aw: 3 },
+        { idx: 17, side: 1,  w: 6.8, d: 10.8, h: 6.6, signIdx: 2, aw: 0 },
+        { idx: 20, side: -1, w: 7.2, d: 11.4, h: 7.4, signIdx: 3, aw: 3 },
+        { idx: 23, side: 1,  w: 6.8, d: 10.6, h: 6.4, signIdx: 4, aw: 2 },
+        { idx: 26, side: -1, w: 7.0, d: 11.0, h: 7.0, signIdx: 5, aw: 5 },
+        { idx: 29, side: 1,  w: 6.6, d: 10.2, h: 6.2, signIdx: 6, aw: 1 },
+        { idx: 33, side: -1, w: 7.0, d: 10.8, h: 6.8, signIdx: 7, aw: 4 },
+        { idx: 37, side: 1,  w: 6.8, d: 10.4, h: 6.6, signIdx: 2, aw: 0 },
+        { idx: 41, side: -1, w: 6.8, d: 10.6, h: 6.8, signIdx: 0, aw: 1 },
+      ];
+      const builtEast = [];
+      for (const sp of samples) {
+        if (sp.idx <= 0 || sp.idx >= pts.length - 1) continue;
+        const p0 = pts[sp.idx - 1], p1 = pts[sp.idx + 1], pc = pts[sp.idx];
+        const tx = p1[0] - p0[0], tz = p1[2] - p0[2];
+        const tl = Math.hypot(tx, tz) || 1;
+        const ux = tx / tl, uz = tz / tl;
+        const nx = -uz, nz = ux;
+        const off = (eastRoad.w || 9.6) * 0.5 + sp.w * 0.5 + 3.4;
+        const sx = pc[0] + nx * sp.side * off;
+        const sz = pc[2] + nz * sp.side * off;
+        if (this.terrain.isWater(sx, sz) || this.terrain.pointInBuildingOBB(sx, sz, false)) continue;
+        if (this._roadClr(sx, sz) < sp.w * 0.5 + 0.8) continue;
+        if (builtEast.some(o => Math.hypot(o.x - sx, o.z - sz) < 10.2)) continue;
+        builtEast.push({ x: sx, z: sz });
+
+        const yaw = Math.atan2(ux, uz);
+        const gMid = this.campus.renderGroundY(sx, sz);
+        const gMin = Math.min(
+          gMid,
+          this.campus.renderGroundY(sx + nx * sp.w * 0.45, sz + nz * sp.w * 0.45),
+          this.campus.renderGroundY(sx - nx * sp.w * 0.45, sz - nz * sp.w * 0.45),
+          this.campus.renderGroundY(sx + ux * sp.d * 0.45, sz + uz * sp.d * 0.45),
+          this.campus.renderGroundY(sx - ux * sp.d * 0.45, sz - uz * sp.d * 0.45)
+        );
+        const baseTop = gMid + 0.24;
+        const baseBot = gMin - 1.35;
+        // 实心深埋毛石基座（山地坡道零悬空）+ 两层街铺体量 + 二楼腰线窗带
+        this._pushBox(this.mStoneWarm, sx, (baseBot + baseTop) * 0.5, sz, sp.w + 0.5, baseTop - baseBot, sp.d + 0.5, 0, yaw);
+        this._pushBox(sp.signIdx % 2 === 0 ? mEastWall1 : mEastWall2, sx, baseTop + sp.h * 0.5, sz, sp.w, sp.h, sp.d, 0, yaw);
+        this._pushBox(mEastRoof, sx, baseTop + sp.h + 0.24, sz, sp.w + 0.55, 0.48, sp.d + 0.55, 0, yaw);
+        this._pushBox(this.mStoneLight, sx, baseTop + 3.92, sz, sp.w + 0.24, 0.24, sp.d + 0.24, 0, yaw);
+        // 临街一楼橱窗 + 二楼临街窗 + 彩色挑檐雨棚 + 醒目正向招牌
+        const faceDir = -sp.side;
+        const offWin = sp.w * 0.5 + 0.06;
+        this._pushBox(this.mRailDark, sx + nx * faceDir * offWin, baseTop + 1.45, sz + nz * faceDir * offWin, 0.12, 2.40, sp.d * 0.80, 0, yaw);
+        this._pushBox(this.mWindowGlass, sx + nx * faceDir * (offWin + 0.05), baseTop + 1.45, sz + nz * faceDir * (offWin + 0.05), 0.06, 2.18, sp.d * 0.74, 0, yaw);
+        this._pushBox(this.mBlueGlassDark, sx + nx * faceDir * (offWin + 0.03), baseTop + 5.15, sz + nz * faceDir * (offWin + 0.03), 0.08, 1.55, sp.d * 0.68, 0, yaw);
+        // 两侧山墙补二楼窗，避免沿路望去山墙过素
+        for (const endS of [-1, 1]) {
+          const ex = sx + ux * endS * (sp.d * 0.5 + 0.04), ez = sz + uz * endS * (sp.d * 0.5 + 0.04);
+          this._pushBox(this.mBlueGlassDark, ex, baseTop + 5.15, ez, sp.w * 0.44, 1.35, 0.08, 0, yaw);
+        }
+        const awMat = this.awningMats[sp.aw % this.awningMats.length];
+        const offAw = sp.w * 0.5 + 0.82;
+        this._pushBox(awMat, sx + nx * faceDir * offAw, baseTop + 3.00, sz + nz * faceDir * offAw, 1.65, 0.16, sp.d * 0.96, 0, yaw);
+        const offF = sp.w * 0.5 + 1.58;
+        this._pushBox(awMat, sx + nx * faceDir * offF, baseTop + 3.46, sz + nz * faceDir * offF, 0.14, 0.92, sp.d * 0.96, 0, yaw);
+        const skey = this.eastShopSignKeys && this.eastShopSignKeys[sp.signIdx % this.eastShopSignKeys.length];
+        if (skey) {
+          const signYaw = Math.atan2(nx * faceDir, nz * faceDir);
+          this._pushSignQuadWorld(skey, 5.2, sx + nx * faceDir * (offF + 0.11), baseTop + 3.46, sz + nz * faceDir * (offF + 0.11), signYaw, 0.84);
+        }
+      }
+      this.eastGateShopsCount = builtEast.length;
+    }
+
+    // 肖坝路南侧临街商住楼（bld_np_p_05..20）北立面（朝向校园与肖坝路主道）挂装底商彩招，丰富校外南沿街景
+    const npOutsideBlds = this.bundle.buildings.filter(b => b.id && b.id.startsWith('bld_np_p_'));
+    npOutsideBlds.forEach((b, idx) => {
+      if (idx % 2 !== 0) return;
+      const rot = b.rot || 0;
+      const faceSign = -1; // 面向北侧肖坝路
+      const key = (this.shopSignRects && this.shopSignRects.length)
+        ? this.shopSignRects[(idx * 3) % this.shopSignRects.length]
+        : (this.eastShopSignKeys ? this.eastShopSignKeys[idx % this.eastShopSignKeys.length] : null);
+      if (!key) return;
+      this._pushSignOnGroupFace(key, Math.min(5.2, b.w * 0.58), 0.92, b.x, b.baseRelY + 3.85, b.z, rot, 0, 0, b.d * 0.5 + 0.62, faceSign);
+    });
+
+    // 西校门外公交站周边花箱小品（非占道安全位）
+    const westPlanters = [[-66, 33], [-78, 43], [-56, 26]];
+    for (const [wx, wz] of westPlanters) {
+      if (this.terrain.isWater(wx, wz) || this.terrain.pointInBuildingOBB(wx, wz, false) || this._roadClr(wx, wz) < 1.5) continue;
+      const g = this.campus.renderGroundY(wx, wz);
+      this._pushBox(this.mStoneWarm, wx, g + 0.25, wz, 2.2, 0.72, 1.0, 0, -0.52);
+      this._pushShrubBall(this.mLeafGreen, wx, g + 0.78, wz, 1.75, 0.62, 0.95);
     }
   }
 

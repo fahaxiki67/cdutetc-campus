@@ -378,12 +378,19 @@ button:hover { border-color: var(--accent); }
 .walk-alert-pill.stamp-pill .alert-bang,
 .walk-alert-pill.master-pill .alert-bang { background: rgba(185, 46, 35, 0.9); }
 
+/* 漫步外置暖纸底栏（将选人与地标整体移出画布，彻底解放 3D 漫步视野） */
+.walk-dock {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 7px 12px; background: #f6f0e4; border-top: 1px solid var(--border);
+}
+.walk-dock.hidden { display: none !important; }
+
 .walk-role-strip {
-  position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%);
-  display: flex; gap: 5px; pointer-events: auto; max-width: calc(100% - 210px);
+  position: static; transform: none; max-width: 100%;
+  display: inline-flex; align-items: center; gap: 5px; pointer-events: auto;
   overflow-x: auto; scrollbar-width: none;
-  background: rgba(255,252,245,.9); border: 1px solid rgba(120,100,70,.24);
-  border-radius: 999px; padding: 4px 8px; box-shadow: 0 4px 16px rgba(0,0,0,.15);
+  background: rgba(255,252,245,.95); border: 1px solid rgba(120,100,70,.24);
+  border-radius: 999px; padding: 3px 7px; box-shadow: 0 2px 8px rgba(60,45,25,.06);
 }
 .walk-role-strip::-webkit-scrollbar { display: none; }
 .walk-role-chip {
@@ -393,17 +400,37 @@ button:hover { border-color: var(--accent); }
 .walk-role-chip[aria-pressed="true"] { background: #244F45; color: #fff; border-color: #244F45; }
 
 .walk-spots {
-  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
-  display: flex; gap: 5px; pointer-events: auto; max-width: calc(100% - 210px);
+  position: static; transform: none; max-width: 100%;
+  display: inline-flex; align-items: center; gap: 5px; pointer-events: auto;
   overflow-x: auto; scrollbar-width: none;
-  background: rgba(28, 30, 32, 0.72); border-radius: 999px; padding: 4px 8px; backdrop-filter: blur(6px);
+  background: rgba(38, 42, 44, 0.08); border: 1px solid rgba(120,100,70,.18);
+  border-radius: 999px; padding: 3px 7px;
 }
 .walk-spots::-webkit-scrollbar { display: none; }
 .walk-spots button {
-  flex-shrink: 0; border: none; background: rgba(255,255,255,.14); color: #f8f2e6;
-  padding: 4px 11px; font-size: 11.5px; font-weight: 600; border-radius: 999px; white-space: nowrap;
+  flex-shrink: 0; border: 1px solid rgba(120,100,70,.22); background: #fffdf8; color: #362e25;
+  padding: 3.5px 10px; font-size: 11.5px; font-weight: 600; border-radius: 999px; white-space: nowrap;
 }
-.walk-spots button:hover { background: #a93226; color: #fff; }
+.walk-spots button:hover { background: #a93226; color: #fff; border-color: #a93226; }
+
+/* 纯净视角一键清屏与右上恢复轻角标 */
+.wa-btn.pure-view-btn { background: rgba(74, 86, 102, 0.56); border-color: rgba(255, 255, 255, 0.28); }
+.pure-view-exit {
+  position: absolute; top: 10px; right: 10px; z-index: 42;
+  border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px;
+  background: rgba(24, 28, 30, 0.56); color: #fdf6e8; backdrop-filter: blur(8px);
+  padding: 5px 12px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.pure-view-exit:hover { background: rgba(169, 50, 38, 0.86); }
+.campus-stage.pure-view #walkHud,
+.campus-stage.pure-view #joyPad,
+.campus-stage.pure-view #minimapBox,
+.campus-stage.pure-view #danmuLayer,
+.campus-stage.pure-view #peerLabelLayer,
+.campus-stage.pure-view #lmLabelLayer,
+.campus-stage.pure-view #modeNotice,
+.campus-stage.pure-view #readTask,
+.campus-stage.pure-view #mpPanel { display: none !important; }
 
 /* 3D 外置底栏（导览站台 + 届别弹幕输入） */
 .campus-footerbar {
@@ -703,14 +730,15 @@ button:hover { border-color: var(--accent); }
   .walk-joy-base { width: 68px; height: 68px; }
   .walk-joy-knob { width: 24px; height: 24px; }
   .walk-sprint-chip { top: -30px; font-size: 10px; padding: 2.5px 8px; }
-  .walk-jump-btn { right: 12px; bottom: 92px; width: 60px; height: 60px; }
+  .walk-jump-btn { right: 12px; bottom: 18px; width: 58px; height: 58px; opacity: 0.78; }
   .walk-jump-icon { font-size: 15px; }
   .walk-jump-txt { font-size: 10px; }
   .minimap-box { width: 186px; left: 8px; top: 8px; }
-  .walk-hud-top { top: 8px; left: 8px; right: 8px; transform: none; max-width: none; border-radius: 12px; justify-content: space-between; padding: 5px 8px; }
+  .walk-hud-top { top: 8px; left: 8px; right: 8px; transform: none; max-width: none; border-radius: 12px; justify-content: space-between; padding: 5px 7px; }
   .walk-hud-hint { display: none; }
-  .walk-role-strip { left: 88px; right: 8px; transform: none; max-width: none; bottom: 48px; }
-  .walk-spots { left: 88px; right: 8px; transform: none; max-width: none; bottom: 10px; }
+  .walk-dock { padding: 6px 8px; gap: 6px; }
+  .walk-role-strip { width: 100%; max-width: 100%; }
+  .walk-spots { width: 100%; max-width: 100%; }
 
   .campus-footerbar { padding: 7px 9px; gap: 7px; }
   .tour-text { display: none; }
@@ -753,7 +781,7 @@ button:hover { border-color: var(--accent); }
 .walk-role-chip { min-width:35px; height:28px; padding:0 8px; font-size:13px; }
 #walkRoleChoice { cursor:pointer; color:#244f45; background:#fffaf2; border:1px solid #d8cfc0; border-radius:16px; padding:0 6px; height:28px; font-family:inherit; font-weight:600; font-size:12px; min-width:0; }
 @media (max-width: 760px) {
-  .walk-role-strip { right:auto; max-width:calc(100% - 96px); }
+  .walk-role-strip { max-width: 100%; }
 }
 
 #walkOrbitBtn { flex: none; background:#244f45; color:#fffaf2; border-color:#244f45; font-size:12px; }

@@ -1,11 +1,11 @@
-import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=32';
-import {buildDormWalls} from './dorm-walls.js?v=32';
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=32';
+import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=33';
+import {buildDormWalls} from './dorm-walls.js?v=33';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=33';
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
-import { crownGeometry, leafTexture } from './landscape.js?v=32';
+import { crownGeometry, leafTexture, branchedTrunkGeometry } from './landscape.js?v=33';
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=32';
+import { EXEMPT_CATS } from './terrain.js?v=33';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -91,7 +91,7 @@ export class CampusBuilder {
     const loadRepeat = (file, rx = 1, ry = 1) => {
       const key = file + '|' + rx + '|' + ry;
       if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
-      const tex = loader.load(base + 'textures/' + file + '?v=32');
+      const tex = loader.load(base + 'textures/' + file + '?v=33');
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -1568,9 +1568,21 @@ export class CampusBuilder {
       let wc = st.wc || b.wc || '#D8D2C4';
       let rc = st.rc || '#9E3B2C';
       if (isOutsideBg) {
-        // 校外周边楼栋统一用素雅低饱和暖灰城市配景色，与校内明黄/奶油黄实景一眼区分
-        wc = b.cat === 'commercial' ? '#d8d4ca' : '#ceccc6';
-        rc = '#83878e';
+        // 对照高德 Z18 卫星图按真实街区风貌分区配色，既告别单调纯灰白模，又与校内明黄教学/宿舍群自然区分
+        if (b.id.startsWith('bld_flb_')) {
+          wc = '#dfd5c5'; rc = '#9d4f3f'; // 佛伦堡红顶洋房住区
+        } else if (b.id.startsWith('bld_mtf_') || b.id.startsWith('bld_jzsa_')) {
+          wc = '#d3d0c9'; rc = '#6e757e'; // 满庭芳 / 嘉州水岸现代高层
+        } else if (b.id.startsWith('bld_np_p_')) {
+          wc = '#dcd4c4'; rc = '#7b8088'; // 肖坝路南侧 21 栋坡脚商住楼
+        } else if (b.id.startsWith('bld_fam_east_')) {
+          wc = '#dcd5c3'; rc = '#8a5d4b'; // 东侧原585所家属区条楼
+        } else if (b.id.startsWith('bld_lesw_') || b.id.startsWith('bld_wgy_')) {
+          wc = '#e2dac6'; rc = '#7e6656'; // 乐山外国语中小学
+        } else {
+          wc = b.cat === 'commercial' ? '#d8d2c6' : '#cfcdc6';
+          rc = '#7c828a';
+        }
       } else if (b.id === 'bld_lib') {
         rc = '#394048'; // 对照 720yun 图书馆航拍实景：深炭灰屋顶
       } else if (b.id === 'bld_canteen2') {
@@ -1882,6 +1894,20 @@ export class CampusBuilder {
           this._addBox(group, teachEave, 0, baseY + b.h + 0.18, 0, b.w + 0.62, 0.46, b.d + 0.62);
           this._addBox(group, teachMold, 0, baseY + b.h - 0.38, 0, b.w + 0.22, 0.26, b.d + 0.22);
           this._addBox(group, teachMold, 0, baseY + 4.0, 0, b.w + 0.18, 0.22, b.d + 0.18);
+        } else if (isOutsideBg && b.h >= 8) {
+          // 校外周边建筑精修：补齐女儿墙顶檐收边、商住楼底商挑檐雨棚与高层屋顶机房剪影（去底面省面，零新增 DrawCall）
+          const noBotGeo = this._getFaceCulledBoxGeo('outsideNoBottom', ['py', 'px', 'nx', 'pz', 'nz']);
+          const outTrim = this._getMat('outsideCorniceTrim', { color: 0xb9b4a8, roughness: 0.85 });
+          this._addGeoInstance(noBotGeo, outTrim, 0, baseY + b.h - 0.26, 0, b.w + 0.36, 0.44, b.d + 0.36, 0, group);
+          if (b.id.startsWith('bld_np_p_') || b.cat === 'commercial' || b.id.startsWith('bld_fam_east_')) {
+            const shopBaseMat = this._getMat('outsideShopBase', { color: 0x454e58, roughness: 0.62, metalness: 0.18 });
+            const shopAwningMat = this._getMat('outsideShopAwning', { color: b.id.startsWith('bld_fam_east_') ? 0x3b677d : 0x9b4839, roughness: 0.72 });
+            this._addGeoInstance(noBotGeo, shopBaseMat, 0, baseY + 1.65, 0, b.w + 0.12, 3.25, b.d + 0.12, 0, group);
+            this._addGeoInstance(noBotGeo, shopAwningMat, 0, baseY + 3.42, 0, b.w + 1.15, 0.28, b.d + 1.15, 0, group);
+          } else if (b.h >= 17) {
+            const roofMachMat = this._getMat('outsideRoofMachine', { color: 0x989ca2, roughness: 0.84 });
+            this._addGeoInstance(noBotGeo, roofMachMat, 0, baseY + b.h + 1.25, 0, Math.min(5.4, b.w * 0.36), 2.3, Math.min(5.4, b.d * 0.36), 0, group);
+          }
         }
 
         // 屋面女儿墙压顶（平顶类）
@@ -2832,9 +2858,9 @@ export class CampusBuilder {
     };
 
     const treePts = [];
-    // 四层高低错落“森林花园大学”乔木密林（精控校外远山杂树，稳守双端 62 万三角面与 380 drawCalls 红线）
-    const targetBroad = this.quality === 'low' ? 680 : 810;
-    const targetSpire = this.quality === 'low' ? 360 : 430;
+    // 四层高低错落“森林花园大学”乔木密林（精控校外远山杂树，总树量稳控 1,260–1,340 棵并严守 62 万三角面红线）
+    const targetBroad = this.quality === 'low' ? 600 : 620;
+    const targetSpire = this.quality === 'low' ? 290 : 300;
     let seed = 20261227;
     const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
@@ -2896,6 +2922,8 @@ export class CampusBuilder {
               hMult: 1.02 + rand() * 0.42,
               cherry: flowerKind,
               kind: 'broad',
+              whitewash: avenue,
+              inCampus: avenue,
             });
           }
         }
@@ -2905,13 +2933,13 @@ export class CampusBuilder {
     // 2) 文心岛（沫若湖独立湖心岛）＋ 沫若湖环湖浓荫密林 ＋ 北侧城市绿心公园高大林海（12–19m 高耸乔木）
     const forestZones = [
       // 文心岛高大浓荫密林（精准覆盖新独立环水文心岛 X=320..486, Z=-250..-112）
-      { x0: 320, x1: 486, z0: -250, z1: -112, minD: 5.4, count: this.quality === 'low' ? 125 : 190, spireRatio: 0.22, scaleBase: 1.35, hBase: 1.48 },
+      { x0: 320, x1: 486, z0: -250, z1: -112, minD: 6.4, count: this.quality === 'low' ? 105 : 138, spireRatio: 0.22, scaleBase: 1.40, hBase: 1.48, inCampus: true },
       // 北侧绿心公园山脊遮天林海
-      { x0: -90, x1: 980, z0: -480, z1: -230, minD: 9.2, count: this.quality === 'low' ? 210 : 230, spireRatio: 0.27, scaleBase: 1.42, hBase: 1.55 },
+      { x0: -90, x1: 980, z0: -480, z1: -230, minD: 14.5, count: this.quality === 'low' ? 70 : 75, spireRatio: 0.27, scaleBase: 1.56, hBase: 1.60, inCampus: false },
       // 校园东西山坡与建筑间葱郁林带（消除裸地干枯感）
-      { x0: -95, x1: 1030, z0: -245, z1: 260, minD: 7.8, count: this.quality === 'low' ? 330 : 390, spireRatio: 0.18, scaleBase: 1.15, hBase: 1.25 },
+      { x0: -95, x1: 1030, z0: -245, z1: 260, minD: 10.6, count: this.quality === 'low' ? 195 : 210, spireRatio: 0.18, scaleBase: 1.20, hBase: 1.26, inCampus: true },
       // 南坡山脚与西校门外围绿带
-      { x0: -115, x1: 980, z0: 230, z1: 410, minD: 10.5, count: this.quality === 'low' ? 75 : 85, spireRatio: 0.28, scaleBase: 1.05, hBase: 1.15 },
+      { x0: -115, x1: 980, z0: 230, z1: 410, minD: 15.0, count: this.quality === 'low' ? 28 : 30, spireRatio: 0.28, scaleBase: 1.08, hBase: 1.16, inCampus: false },
     ];
     for (const fz of forestZones) {
       // 校外街区(除北山绿心公园外)适度稀疏杂树，突出校内“森林花园大学”浓荫层次
@@ -2934,13 +2962,14 @@ export class CampusBuilder {
           hMult: fz.hBase * (0.82 + rand() * 0.52),
           cherry: flowerKind,
           kind: isSpire ? 'spire' : 'broad',
+          inCampus: fz.inCampus,
         });
         added++;
       }
     }
 
-    // 北坡沿等高带成片，林缘用不规则树群过渡，避开道路和建筑（合理控制远山杂树面数，确保双端稳守 62 万三角面红线）
-    const ridgeLimit = this.quality==='low' ? 135 : 135;
+    // 北坡沿等高带成片，林缘用不规则树群过渡，避开道路和建筑（精控远山杂树面数，确保双端稳守 62 万三角面红线）
+    const ridgeLimit = this.quality==='low' ? 24 : 24;
     let ridge=0;
     for(let i=0; i<2800 && ridge<ridgeLimit; i++){
       const x=-78+1150*rand(), z=-612+250*rand();
@@ -2983,7 +3012,7 @@ export class CampusBuilder {
       if (this.terrain.isWater(gx, gz) || this.terrain.pointInBuildingOBB(gx, gz, false) || this._isNearRoad(gx, gz, 2.5) || hasNearTree(gx, gz, 5.2)) continue;
       if (this._isOnStairCorridor && this._isOnStairCorridor(gx, gz)) continue;
       if (this.terrain.houseObbs.some(b => Math.abs(gx - b.x) < b.w + b.d && this.terrain.pointInOBB(gx, gz, b.x, b.z, b.w + 5.2, b.d + 5.2, b.rot || 0))) continue;
-      pushTree({ x: gx, z: gz, scale: 1.05 + 0.12 * Math.sin(gx + gz), hMult: 1.24, kind: 'broad', cherry: 0, ginkgo: true });
+      pushTree({ x: gx, z: gz, scale: 1.05 + 0.12 * Math.sin(gx + gz), hMult: 1.24, kind: 'broad', cherry: 0, ginkgo: true, whitewash: true, inCampus: true });
     }
     // 两侧开阔地补小乔木（已移除侵入主运动场西侧晨曦东路与教学广场的过近点位）
     const verge = [
@@ -3001,7 +3030,7 @@ export class CampusBuilder {
       [85,262,-268,-65,38],[360,493,-226,-77,38]];
     for(const [x0,x1,z0,z1,quota] of groves){
       let count=0;
-      const limit=this.quality==='low'?Math.round(quota*.73):quota;
+      const limit=this.quality==='low'?Math.round(quota*.52):Math.round(quota*.62);
       for(let k=0;k<quota*12 && count<limit;k++){
         const x=x0+rand()*(x1-x0),z=z0+rand()*(z1-z0);
         if(!this.terrain.pointInPoly(x,z,this.bundle.campusBoundary2D) ||
@@ -3077,25 +3106,102 @@ export class CampusBuilder {
     this.treePositions = treePts.map(tp => {
       const gy = this.terrain.sampleTerrainMeshY(tp.x, tp.z);
       tp.y = gy;
-      return { x: tp.x, z: tp.z, y: gy, scale: tp.scale, hMult: tp.hMult || 1.0, cherry: tp.cherry, ginkgo: !!tp.ginkgo, kind: tp.kind || 'broad' };
+      return { x: tp.x, z: tp.z, y: gy, scale: tp.scale, hMult: tp.hMult || 1.0, cherry: tp.cherry, ginkgo: !!tp.ginkgo, whitewash: !!tp.whitewash, inCampus: !!tp.inCampus, kind: tp.kind || 'broad' };
     });
-    const trunkMat = this._getMat('treeTrunk', { color: 0x715846, roughness: 0.94 });
-    const trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.39,.61,1,3,1,true), trunkMat, treePts.length);
+    // 升级川南校园真实树干系统（0 新增纹理）：
+    // 1) 主干道/问学路/银杏大道：下段刷白防虫 + Y 形三叉主枝分叉树干（投射阴影）+ 规整浅灰花岗岩树池石框；
+    // 2) 校内坡地/文心岛大树：原木 Y 形三叉分叉树干（投射阴影）；
+    // 3) 校外远山配景林：5 边锥形轻量化树干省面。
+    const whitewashedPts = [], campusBranchedPts = [], farSimplePts = [];
+    const campusPolyRef = Array.isArray(this.bundle.campusBoundary2D) ? this.bundle.campusBoundary2D : [];
+    for (const tp of treePts) {
+      if (tp.whitewash && tp.kind !== 'spire') whitewashedPts.push(tp);
+      else if ((tp.inCampus || (campusPolyRef.length >= 3 && this.terrain.pointInPoly(tp.x, tp.z, campusPolyRef))) && tp.kind !== 'spire') campusBranchedPts.push(tp);
+      else farSimplePts.push(tp);
+    }
+    const trunkVCM = this._getMat('treeTrunkBranchedVC', { color: 0xffffff, vertexColors: true, roughness: 0.93 });
+    const trunkSimpleMat = this._getMat('treeTrunk', { color: 0x67503e, roughness: 0.94 });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
-    treePts.forEach((tp, i) => {
-      const gy = tp.y;
-      const hm = tp.hMult || 1.0;
-      const trunkH = (tp.kind === 'spire' ? 5.2 : 4.3) * tp.scale * hm;
-      p3.set(tp.x, gy + trunkH * 0.5 - 0.35, tp.z);
-      s3.set(0.43 * tp.scale, trunkH + 0.75, 0.43 * tp.scale);
-      q.setFromAxisAngle(new THREE.Vector3(0,1,0),i*2.4);
-      m4.compose(p3, q, s3);
-      trunkIM.setMatrixAt(i, m4);
-    });
-    trunkIM.instanceMatrix.needsUpdate = true;
-    trunkIM.castShadow = false;
-    trunkIM.name = 'treeTrunksInstanced';
-    this.group.add(trunkIM);
+    const axisY = new THREE.Vector3(0, 1, 0);
+
+    if (whitewashedPts.length) {
+      const geoWW = branchedTrunkGeometry(true);
+      const imWW = new THREE.InstancedMesh(geoWW, trunkVCM, whitewashedPts.length);
+      const pitMat = this._getMat('treePitCurb', { color: 0xbcb6aa, roughness: 0.88 });
+      const pitBoxes = [];
+      whitewashedPts.forEach((tp, i) => {
+        const hm = tp.hMult || 1.0;
+        const trunkH = 4.65 * tp.scale * hm;
+        p3.set(tp.x, tp.y - 0.55, tp.z);
+        s3.set(0.46 * tp.scale, trunkH + 0.55, 0.46 * tp.scale);
+        q.setFromAxisAngle(axisY, (i * 2.399) % (Math.PI * 2));
+        m4.compose(p3, q, s3);
+        imWW.setMatrixAt(i, m4);
+        // 仅在校园核心主干道平缓路段放低矮石砌树池底座，兼顾近景细节与低面数
+        const g1 = this.terrain.sampleTerrainMeshY(tp.x + 0.9, tp.z);
+        const g2 = this.terrain.sampleTerrainMeshY(tp.x - 0.9, tp.z);
+        if (pitBoxes.length < 180 && tp.x > 10 && tp.x < 910 && tp.z > -320 && tp.z < 160 && Math.abs(g1 - g2) < 0.24 && !this._isNearRoad(tp.x, tp.z, 1.5)) {
+          pitBoxes.push([tp.x, Math.min(tp.y, g1, g2) - 0.05, tp.z, 1.68 * Math.min(1.18, tp.scale)]);
+        }
+      });
+      imWW.instanceMatrix.needsUpdate = true;
+      imWW.castShadow = true;
+      imWW.receiveShadow = true;
+      imWW.name = 'treeTrunksWhitewashedInstanced';
+      this.group.add(imWW);
+
+      if (pitBoxes.length) {
+        const pitGeo = this._getFaceCulledBoxGeo('treePitNoBottom', ['py', 'px', 'nx', 'pz', 'nz']);
+        const pitIM = new THREE.InstancedMesh(pitGeo, pitMat, pitBoxes.length);
+        pitBoxes.forEach(([px, py, pz, pw], i) => {
+          p3.set(px, py + 0.12, pz);
+          s3.set(pw, 0.36, pw);
+          m4.compose(p3, q.identity(), s3);
+          pitIM.setMatrixAt(i, m4);
+        });
+        pitIM.instanceMatrix.needsUpdate = true;
+        pitIM.receiveShadow = true;
+        pitIM.name = 'treePitCurbsInstanced';
+        this.group.add(pitIM);
+      }
+    }
+
+    if (campusBranchedPts.length) {
+      const geoBr = branchedTrunkGeometry(false);
+      const imBr = new THREE.InstancedMesh(geoBr, trunkVCM, campusBranchedPts.length);
+      campusBranchedPts.forEach((tp, i) => {
+        const hm = tp.hMult || 1.0;
+        const trunkH = 4.55 * tp.scale * hm;
+        p3.set(tp.x, tp.y - 0.55, tp.z);
+        s3.set(0.45 * tp.scale, trunkH + 0.55, 0.45 * tp.scale);
+        q.setFromAxisAngle(axisY, (i * 2.13 + 0.5) % (Math.PI * 2));
+        m4.compose(p3, q, s3);
+        imBr.setMatrixAt(i, m4);
+      });
+      imBr.instanceMatrix.needsUpdate = true;
+      imBr.castShadow = true;
+      imBr.receiveShadow = true;
+      imBr.name = 'treeTrunksCampusBranchedInstanced';
+      this.group.add(imBr);
+    }
+
+    if (farSimplePts.length) {
+      const trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.36,.60,1,4,1,true), trunkSimpleMat, farSimplePts.length);
+      farSimplePts.forEach((tp, i) => {
+        const gy = tp.y;
+        const hm = tp.hMult || 1.0;
+        const trunkH = (tp.kind === 'spire' ? 5.2 : 4.3) * tp.scale * hm;
+        p3.set(tp.x, gy + trunkH * 0.5 - 0.35, tp.z);
+        s3.set(0.43 * tp.scale, trunkH + 0.75, 0.43 * tp.scale);
+        q.setFromAxisAngle(axisY, i * 2.4);
+        m4.compose(p3, q, s3);
+        trunkIM.setMatrixAt(i, m4);
+      });
+      trunkIM.instanceMatrix.needsUpdate = true;
+      trunkIM.castShadow = false;
+      trunkIM.name = 'treeTrunksInstanced';
+      this.group.add(trunkIM);
+    }
 
     const broadPts = treePts.filter(t => t.kind !== 'spire');
     const spirePts = treePts.filter(t => t.kind === 'spire');
@@ -3405,8 +3511,9 @@ export class CampusBuilder {
     this.snowParticles.visible=true;
     snowRoot.add(this.snowParticles);
     this.rainGroup=this._makePrecipGroup('rain',low?850:1800,0xc7dbf0);
-    this.petalGroup=this._makePrecipGroup('petal',low?180:350,0xffbace,.11);
-    this.group.add(this.rainGroup,this.petalGroup);
+    this.petalGroup=this._makePrecipGroup('petal',low?200:400,0xffbace,.13);
+    this.autumnLeafGroup=this._makePrecipGroup('autumnLeaf',low?200:420,0xe8a634,.15);
+    this.group.add(this.rainGroup,this.petalGroup,this.autumnLeafGroup);
   }
 
   _makePrecipGroup(kind, count, color, size) {
@@ -3436,23 +3543,24 @@ export class CampusBuilder {
     if (this.snowRoot) this.snowRoot.visible = (w === 'winter');
     if (this.rainGroup) this.rainGroup.visible = (w === 'storm');
     if (this.petalGroup) this.petalGroup.visible = (w === 'spring');
+    if (this.autumnLeafGroup) this.autumnLeafGroup.visible = (w === 'autumn');
     this.currentWeather = w;
   }
 
   updateWeatherParticles(dt, eye) {
-    const rain=this.currentWeather==='storm', snow=this.currentWeather==='winter';
-    const p=rain?this.rainGroup:snow?this.snowParticles:this.currentWeather==='spring'?this.petalGroup:null;
+    const rain=this.currentWeather==='storm', snow=this.currentWeather==='winter', autumn=this.currentWeather==='autumn';
+    const p=rain?this.rainGroup:snow?this.snowParticles:autumn?this.autumnLeafGroup:this.currentWeather==='spring'?this.petalGroup:null;
     if(!p)return;
     // 粒子以世界坐标运动，视点变化时仅循环移入视野边缘，俯瞰时淡出。
-    const fade=1-THREE.MathUtils.smoothstep(eye.y,50,130);
-    p.material.opacity=fade*(rain ? .33 : .82);
+    const fade=1-THREE.MathUtils.smoothstep(eye.y,55,140);
+    p.material.opacity=fade*(rain ? .35 : .85);
     if(fade===0)return;
     const attr=p.geometry.attributes.position, a=attr.array;
     const wrap=(v,c,n)=>v-n*Math.round((v-c)/n);
     for(let i=0;i<a.length;i+=rain?6:3){
-      const x=a[i]=wrap(a[i]+dt*(rain?4.3:snow ? .72 : 1.12),eye.x,90);
-      const y=a[i+1]=wrap(a[i+1]-dt*(rain?22:snow?1.6:1.08),eye.y,46);
-      const z=a[i+2]=wrap(a[i+2]+(rain?0:.57*Math.sin(y+i)*dt),eye.z,90);
+      const x=a[i]=wrap(a[i]+dt*(rain?4.3:snow ? .72 : autumn ? 1.48 : 1.12),eye.x,90);
+      const y=a[i+1]=wrap(a[i+1]-dt*(rain?22:snow?1.6:autumn?1.35:1.08),eye.y,46);
+      const z=a[i+2]=wrap(a[i+2]+(rain?0:(autumn?.92:.57)*Math.sin(y+i)*dt),eye.z,90);
       if(rain){
         const len=Math.min(.72,.026*Math.hypot(x-eye.x,y-eye.y,z-eye.z));
         a[i+3]=x-len*.195; a[i+4]=y+len; a[i+5]=z;

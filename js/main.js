@@ -1,24 +1,24 @@
-import {libraryWalk} from './library-walk.js?v=32';
-import {installBuildingLOD} from './building-lod.js?v=32';
+import {libraryWalk} from './library-walk.js?v=33';
+import {installBuildingLOD} from './building-lod.js?v=33';
 // 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋 + 跑酷金币与趣味图鉴 + 实景补图共建 + 轻量多人同屏）
-import { finishLandscape, lakeReflection } from './landscape.js?v=32';
+import { finishLandscape, lakeReflection } from './landscape.js?v=33';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=32';
-import { CampusBuilder } from './campus.js?v=32';
-import { CameraController, isPortraitMobile } from './controls.js?v=32';
-import { InteriorManager } from './interiors.js?v=32';
-import { CampusLife } from './life.js?v=32';
-import { PanoViewer } from './pano.js?v=32';
-import { LandmarkManager } from './landmarks.js?v=32';
-import { UISystem, escapeHtml } from './ui.js?v=32';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=32';
-import { CampusAtmosphere } from './atmosphere.js?v=32';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=32';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=32';
-import { CampusParkourSystem } from './parkour.js?v=32';
-import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=32';
-import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=32';
-import { MultiplayerUI } from './multiplayer-ui.js?v=32';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=33';
+import { CampusBuilder } from './campus.js?v=33';
+import { CameraController, isPortraitMobile } from './controls.js?v=33';
+import { InteriorManager } from './interiors.js?v=33';
+import { CampusLife } from './life.js?v=33';
+import { PanoViewer } from './pano.js?v=33';
+import { LandmarkManager } from './landmarks.js?v=33';
+import { UISystem, escapeHtml } from './ui.js?v=33';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=33';
+import { CampusAtmosphere } from './atmosphere.js?v=33';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=33';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=33';
+import { CampusParkourSystem } from './parkour.js?v=33';
+import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=33';
+import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=33';
+import { MultiplayerUI } from './multiplayer-ui.js?v=33';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -134,6 +134,32 @@ async function boot() {
   scene.background = new THREE.Color('#67b5ec');
   scene.fog = new THREE.Fog('#c6e3f7', 1080, 2290);
 
+  // 桌面端接入轻量化程序化 PMREM 环境反射（IBL），赋予玻璃幕墙、金属栏杆与 53 栋精模真实通透天光反射；手机端自动跳过保显存
+  let iblRenderTarget = null;
+  if (!mobile) {
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      const skyDome = new THREE.Mesh(
+        new THREE.SphereGeometry(20, 16, 10),
+        new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          vertexShader: 'varying vec3 vPos; void main(){ vPos=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+          fragmentShader: 'varying vec3 vPos; void main(){ float h=clamp(normalize(vPos).y, -1.0, 1.0); vec3 g=vec3(0.42,0.44,0.36); vec3 hor=vec3(0.84,0.91,0.97); vec3 zen=vec3(0.32,0.58,0.86); vec3 c=h<0.0?mix(hor,g,clamp(-h*2.5,0.0,1.0)):mix(hor,zen,pow(h,0.65)); gl_FragColor=vec4(c,1.0); }'
+        })
+      );
+      const sunOrb = new THREE.Mesh(new THREE.SphereGeometry(2.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff6e2 }));
+      sunOrb.position.set(-4, 14, 7);
+      envScene.add(skyDome, sunOrb);
+      iblRenderTarget = pmrem.fromScene(envScene, 0.04);
+      scene.environment = iblRenderTarget.texture;
+      if ('environmentIntensity' in scene) scene.environmentIntensity = 0.42;
+      skyDome.geometry.dispose(); skyDome.material.dispose();
+      sunOrb.geometry.dispose(); sunOrb.material.dispose();
+      pmrem.dispose();
+    } catch (_) {}
+  }
+
   const camera = new THREE.PerspectiveCamera(42, initSz.w / initSz.h, 0.4, 6000);
   window.__activeCamera = camera;
 
@@ -168,7 +194,7 @@ async function boot() {
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=32，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=33，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -419,11 +445,48 @@ async function boot() {
     storm:  { bg: '#455668', fog: '#95a6b6', sun: '#c2d6ed', sunI: 0.63, exp: 0.97 },
   };
 
+  // 漫步态局部高清跟随阴影：漫步时将阴影相机收缩至主角周边 ±78m（清晰度较全校提升 ~8.5 倍），每移动 >8m 按需重绘零帧率负担；退漫步即刻恢复全校静态阴影
+  const shadowFollowState = { local: false, cx: 440, cz: -20, sunVec: new THREE.Vector3(-502, 678, 375) };
+  function updateShadowFrustum(force = false) {
+    const inWalkShadow = (camCtrl && camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active);
+    const sunOff = currentWeather === 'autumn' ? [-760, 226, -480] : [-502, 678, 375];
+    if (inWalkShadow) {
+      const px = camCtrl.walkPos.x, pz = camCtrl.walkPos.z;
+      const moved = Math.hypot(px - shadowFollowState.cx, pz - shadowFollowState.cz);
+      if (force || !shadowFollowState.local || moved > 8.5) {
+        shadowFollowState.local = true;
+        shadowFollowState.cx = px; shadowFollowState.cz = pz;
+        const r = mobile ? 56 : 78;
+        sun.target.position.set(px, camCtrl.walkPos.y || 12, pz);
+        sun.position.set(px + sunOff[0] * 0.42, (camCtrl.walkPos.y || 12) + sunOff[1] * 0.42, pz + sunOff[2] * 0.42);
+        sun.shadow.camera.left = -r; sun.shadow.camera.right = r;
+        sun.shadow.camera.top = r; sun.shadow.camera.bottom = -r;
+        sun.shadow.camera.near = 20; sun.shadow.camera.far = 760;
+        sun.shadow.camera.updateProjectionMatrix();
+        sun.target.updateMatrixWorld();
+        renderer.shadowMap.needsUpdate = true;
+      }
+    } else if (force || shadowFollowState.local) {
+      shadowFollowState.local = false;
+      shadowFollowState.cx = 440; shadowFollowState.cz = -20;
+      sun.target.position.set(440, 12, -20);
+      if (currentWeather === 'autumn') sun.position.set(-320, 238, -500);
+      else sun.position.set(-62, 690, 355);
+      sun.shadow.camera.left = -640; sun.shadow.camera.right = 640;
+      sun.shadow.camera.top = 520; sun.shadow.camera.bottom = -520;
+      sun.shadow.camera.near = 60; sun.shadow.camera.far = 1850;
+      sun.shadow.camera.updateProjectionMatrix();
+      sun.target.updateMatrixWorld();
+      renderer.shadowMap.needsUpdate = true;
+    }
+  }
+
   function applyWeather(w) {
     if (!WEATHER_STYLE[w]) w = 'summer';
     currentWeather = w;
     campus.setWeather(w);
     landmarks.setWeather(w);
+    if (life && typeof life.setWeather === 'function') life.setWeather(w);
     document.querySelectorAll('#weatherBar .wx-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.weather === w);
     });
@@ -440,7 +503,7 @@ async function boot() {
     terrain.climate.uMist.value.copy(scene.fog.color);
     terrain.climate.uSeason.value.set(+(w==='spring'),+(w==='autumn'),+(w==='winter'),+(w==='storm'));
     renderer.toneMappingExposure = st.exp;
-    renderer.shadowMap.needsUpdate = true;
+    updateShadowFrustum(true);
     return { weather: w, canopyVisible: Object.entries(campus.canopySets).filter(([, g]) => g.visible).map(([k]) => k) };
   }
 
@@ -605,6 +668,24 @@ async function boot() {
     if (!modeNotice.hidden && /^(Escape|Key[WASDCV]|Arrow.+|Space)$/.test(e.code)) dismissNotice();
   });
 
+  let pureViewActive = false;
+  const pureViewBtn = document.getElementById('walkPureViewBtn');
+  const pureViewExitBtn = document.getElementById('pureViewExitBtn');
+  function setPureView(on) {
+    pureViewActive = !!on;
+    if (stageEl) stageEl.classList.toggle('pure-view', pureViewActive);
+    if (pureViewBtn) {
+      pureViewBtn.classList.toggle('active', pureViewActive);
+      pureViewBtn.setAttribute('aria-pressed', String(pureViewActive));
+    }
+    if (pureViewExitBtn) pureViewExitBtn.classList.toggle('hidden', !pureViewActive);
+  }
+  if (pureViewBtn) pureViewBtn.addEventListener('click', () => setPureView(!pureViewActive));
+  if (pureViewExitBtn) pureViewExitBtn.addEventListener('click', () => setPureView(false));
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' && pureViewActive) setPureView(false);
+  });
+
   function syncModeUI() {
     const mode = interiors.current ? 'interior' : (panoViewer.active ? 'pano' : camCtrl.mode);
     tourDeck.hidden = mode !== 'tour';
@@ -613,6 +694,7 @@ async function boot() {
       if (tourPause.textContent !== next) tourPause.textContent = next;
     }
     if (mode !== 'walk' && !modeNotice.hidden) dismissNotice();
+    if (mode !== 'walk' && pureViewActive) setPureView(false);
     document.querySelectorAll('.mode-btn').forEach(b => {
       b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
       b.classList.toggle('active', !interiors.current && b.dataset.mode === mode);
@@ -630,11 +712,16 @@ async function boot() {
     if (walkHudEl) {
       walkHudEl.classList.toggle('hidden', mode !== 'walk');
     }
+    const walkDockEl = document.getElementById('walkDock');
+    if (walkDockEl) {
+      walkDockEl.classList.toggle('hidden', mode !== 'walk');
+    }
     if (danmuLayerEl) {
-      danmuLayerEl.style.visibility = (mode === 'walk' || mode === 'interior' || ui.dmEnabled === false) ? 'hidden' : 'visible';
+      danmuLayerEl.style.visibility = (mode === 'walk' || mode === 'interior' || pureViewActive || ui.dmEnabled === false) ? 'hidden' : 'visible';
     }
     const qMini = document.getElementById('walkQuestMiniCnt');
     if (qMini && guideSystem) qMini.textContent = `${guideSystem.visited.size}/${guideSystem.guides.length}`;
+    updateShadowFrustum(false);
   }
 
   function enterInterior(interiorId, dormEra = null) {
@@ -749,7 +836,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=32" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=33" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -1117,7 +1204,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=32'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=33'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1704,6 +1791,7 @@ async function boot() {
     library:   { x: 703.5, z: -51, yaw: 0 },
     t1:        { x: 797, z: -215, yaw: 1.08 },
     track:     { x: 800.0, z: 158.0, yaw: -1.42 },
+    east_gate: { x: 992.0, z: 31.5, yaw: -2.42 },
   };
   document.querySelectorAll('#walkSpots [data-wspot]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1947,6 +2035,7 @@ async function boot() {
     const near=camCtrl.mode==='overview' && camera.position.y>170 ? 5 : .4;
     if(camera.near!==near){ camera.near=near; camera.updateProjectionMatrix(); }
     atmosphere.update(dt);
+    if (terrain.climate && terrain.climate.uWind) terrain.climate.uWind.value = elapsed;
     if (typeof terrain.update === 'function') terrain.update(elapsed);
     landmarks.update(camera, dt, { uiMode: camCtrl.mode });
     life.modeIsWalk = (camCtrl.mode === 'walk');
@@ -1954,6 +2043,7 @@ async function boot() {
     life.update(dt, elapsed, lifeRefXZ, camera.position);
     campus.updateWeatherParticles(dt, camera.position);
     const inWalkNow = camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active;
+    if (inWalkNow) updateShadowFrustum(false);
     if (guideSystem) {
       const blocking = !!ui.activePanel || !modeNotice.hidden || !!camCtrl.orbit || !!(multiplayerUI && multiplayerUI.isOpen);
       guideSystem.update(camera, dt, elapsed, camCtrl.walkPos, inWalkNow, npcBubbleEl, blocking);
@@ -2222,8 +2312,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=32'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=32'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=33'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=33'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -2418,7 +2508,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=32') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=33') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');
@@ -2726,7 +2816,7 @@ async function boot() {
   window.__APP = { buildingLOD, libraryLOD,
     bundle, terrain, campus, camCtrl, interiors, life, landmarks, panoViewer, ui, kp, cleanCopy, photoErrata, bp, renderer, scene, camera, worldRoot,
     parkour: parkourSystem, multiplayer: multiplayerSystem, multiplayerUI, MULTIPLAYER_CONFIG, openContributeModal, MODEL_CONTRIBUTE_FORM_URL,
-    switchMode, applyWeather, applyEra, enterInterior, exitInterior, setInteriorPose, openPano, closePano: closePanoProper,
+    switchMode, applyWeather, applyEra, setPureView, get pureViewActive() { return pureViewActive; }, enterInterior, exitInterior, setInteriorPose, openPano, closePano: closePanoProper,
     testPanoScene, testContextLostRestore, openPostcard, closeModal, drawPostcard, exportPostcardPNG, openAboutModal,
     refreshInteractiveMarkers, get currentWeather() { return currentWeather; },
     triggerWalkJump: () => camCtrl.triggerWalkJump(),

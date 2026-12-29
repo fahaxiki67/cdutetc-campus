@@ -9,17 +9,17 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="成理工程 · 时光影集（3D 山地校园）">
 <meta property="og:description" content="重回乐山肖坝路 222 号：从南坡好汉坡走到沫若湖畔，双年代切换、6 处可步入室内、10 位楼前向导寻访彩蛋与 313 张时光影集。">
-<meta property="og:image" content="https://fahaxiki67.github.io/cdutetc-campus/og-cover.jpg?v=32">
+<meta property="og:image" content="https://fahaxiki67.github.io/cdutetc-campus/og-cover.jpg?v=33">
 <meta property="og:url" content="https://fahaxiki67.github.io/cdutetc-campus/">
 <meta name="twitter:card" content="summary_large_image">
 <title>成理工程 · 时光影集</title>
-<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=32">
-<link rel="apple-touch-icon" href="./og-cover.jpg?v=32">
-<link rel="stylesheet" href="./css/main.css?v=32">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=33">
+<link rel="apple-touch-icon" href="./og-cover.jpg?v=33">
+<link rel="stylesheet" href="./css/main.css?v=33">
 <script type="importmap">
 {
   "imports": {
-    "three": "./vendor/three.module.js?v=32"
+    "three": "./vendor/three.module.js?v=33"
   }
 }
 </script>
@@ -165,14 +165,14 @@
             </div>
             <div class="mm-body" id="mmBody">
               <div class="mm-canvas-wrap" id="mmWrap">
-                <img id="mmBgImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=32" alt="校园小地图底图" draggable="false">
+                <img id="mmBgImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=33" alt="校园小地图底图" draggable="false">
                 <canvas id="mmOverlay" width="1024" height="829"></canvas>
               </div>
               <div class="mm-legend"><span style="color:#ab3024">▲</span> 视线方向　<span style="color:#c0392b">●</span> 红章　<span style="color:#d35400">●</span> 室内入口</div>
             </div>
           </aside>
 
-          <!-- 漫步专属轻 HUD（精简半透明，操作说明收纳进「!」按钮按需展开，不挡跑酷视线） -->
+          <!-- 漫步专属轻 HUD（精简半透明，选人与快捷地标已外置至画布下暖纸条 #walkDock，支持一键纯净视角） -->
           <div id="walkHud" class="walk-hud hidden">
             <div class="walk-hud-top">
               <div class="walk-hud-actions">
@@ -180,6 +180,7 @@
                 <button id="walkOnlineBtn" type="button" class="wa-btn online-btn" title="开启校友在线同屏漫步" aria-expanded="false">🌐 <span class="mp-btn-lbl">同屏</span></button>
                 <button id="walkViewToggleBtn" type="button" class="wa-btn view-toggle" title="快捷键 V">👁 肩后<span class="wa-sub-txt">视角</span></button>
                 <button id="walkQuestQuickBtn" type="button" class="wa-btn" title="快捷键 Q">🎒 <span class="wa-sub-txt">寻访 </span><span id="walkQuestMiniCnt">0/10</span></button>
+                <button id="walkPureViewBtn" type="button" class="wa-btn pure-view-btn" title="隐藏画布内所有控件，纯净欣赏校园风景" aria-pressed="false">✨ <span class="wa-sub-txt">纯净</span></button>
                 <button id="walkNoticeBtn" type="button" class="wa-btn walk-notice-btn" title="展开操作与模式说明" aria-label="展开操作与模式说明" aria-expanded="false">!</button>
                 <button id="walkExitBtn" type="button" class="wa-btn exit-btn">退出<span class="wa-sub-txt">漫游</span></button>
               </div>
@@ -188,20 +189,6 @@
             <div id="walkAlertStack" class="walk-alert-stack" aria-live="polite">
               <button id="npcAlertPill" type="button" class="walk-alert-pill hidden" title="点击展开校园向导对话"><span class="alert-bang">!</span><span id="npcAlertText">校园向导</span></button>
             </div>
-            <div id="walkRoleStrip" class="walk-role-strip" role="group" aria-label="切换漫步师生角色">
-              <button type="button" data-gender="male" class="walk-role-chip" aria-pressed="true">男</button>
-              <button type="button" data-gender="female" class="walk-role-chip" aria-pressed="false">女</button>
-              <select id="walkRoleChoice" aria-label="选择角色（C 键轮换）"></select>
-              <button type="button" id="walkOrbitBtn" class="walk-role-chip" title="环绕人物一周，随时可停下或拖动镜头">↻ 绕一圈</button>
-            </div>
-            <div id="walkSpots" class="walk-spots" role="group" aria-label="漫步快捷地标">
-              <button type="button" data-wspot="nanpo">南坡上山</button>
-              <button type="button" data-wspot="west_gate">西校门</button>
-              <button type="button" data-wspot="lake">沫若湖</button>
-              <button type="button" data-wspot="library">图书馆</button>
-              <button type="button" data-wspot="t1">一教</button>
-              <button type="button" data-wspot="track">主运动场</button>
-            </div>
             <!-- 漫步模式右下角独立三连跳圆键（支持连续三级跳 + 电脑 Space 空格键） -->
             <button id="walkJumpBtn" type="button" class="walk-jump-btn" aria-label="跳跃（支持连续三连跳）" title="点击或按空格键跳跃，空中可连续三连跳！">
               <span class="walk-jump-icon">⬆</span>
@@ -209,6 +196,7 @@
               <span class="walk-jump-dots" id="walkJumpDots"><i></i><i></i><i></i></span>
             </button>
           </div>
+          <button id="pureViewExitBtn" type="button" class="pure-view-exit hidden" title="恢复显示漫步操控与界面">退出纯净视角</button>
 
           <!-- 左下角盐外同款磨砂圆形虚拟小摇杆（持续长按移动满 2 秒触发 5× 快走，中途拐弯换向不中断） -->
           <div id="joyPad" class="walk-joystick" aria-label="前后左右移动虚拟小摇杆" title="拖动小摇杆：全景模式水平移动镜头，漫步模式持续长按移动满 2 秒自动 5× 快走（拐弯不中断）">
@@ -257,6 +245,25 @@
               <button id="panoRetryBtn" type="button" class="pano-retry-btn hidden">全景图加载失败，点这里重试</button>
             </div>
             <div class="pano-footer">拖拽环视 · 滚轮缩放 · 点击画面热点跳转相邻机位</div>
+          </div>
+        </div>
+
+        <!-- 漫步外置暖纸底栏（进漫步显现、退漫步隐藏，彻底解放 3D 画布下方视野） -->
+        <div id="walkDock" class="walk-dock hidden" aria-label="漫步角色与快捷地标">
+          <div id="walkRoleStrip" class="walk-role-strip" role="group" aria-label="切换漫步师生角色">
+            <button type="button" data-gender="male" class="walk-role-chip" aria-pressed="true">男</button>
+            <button type="button" data-gender="female" class="walk-role-chip" aria-pressed="false">女</button>
+            <select id="walkRoleChoice" aria-label="选择角色（C 键轮换）"></select>
+            <button type="button" id="walkOrbitBtn" class="walk-role-chip" title="环绕人物一周，随时可停下或拖动镜头">↻ 绕一圈</button>
+          </div>
+          <div id="walkSpots" class="walk-spots" role="group" aria-label="漫步快捷地标">
+            <button type="button" data-wspot="nanpo">南坡上山</button>
+            <button type="button" data-wspot="west_gate">西校门</button>
+            <button type="button" data-wspot="east_gate">东校门</button>
+            <button type="button" data-wspot="lake">沫若湖</button>
+            <button type="button" data-wspot="library">图书馆</button>
+            <button type="button" data-wspot="t1">一教</button>
+            <button type="button" data-wspot="track">主运动场</button>
           </div>
         </div>
 
@@ -356,6 +363,6 @@
   <!-- 10 位校园向导非侵入暖纸对话卡片 -->
   <div id="npcBubble" class="npc-bubble hidden"></div>
 </div>
-<script type="module" src="./js/main.js?v=32"></script>
+<script type="module" src="./js/main.js?v=33"></script>
 </body>
 </html>

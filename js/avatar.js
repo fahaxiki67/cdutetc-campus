@@ -1,5 +1,5 @@
 // 漫步角色沿用原有配色、身高和速度。
-import { makePerson, poseWalk } from './people.js?v=32';
+import { makePerson, poseWalk } from './people.js?v=33';
 import * as THREE from 'three';
 
 export const WALK_ROLES = [

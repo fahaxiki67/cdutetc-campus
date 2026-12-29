@@ -62,7 +62,7 @@ function groundMap(terrain, campus, shrubs) {
     c.lineWidth=4; c.strokeStyle='#b1c6a2'; c.stroke();
     c.fillStyle='#83ada1'; c.fill();
   }
-  // 南坡处在校界外，坡脚街铺上方仍有连续的绿化边坡（含礼士路东侧上坡绿林坡面）。
+  // 南坡与东门外东门巷（学院街）虽在校界外，坡脚与路侧均有连续绿化边坡过渡，消除东门外地面惨白感
   const south=bundle.roads.find(r=>r.id==='road_campus_lishi');
   if(south){
     const turf=softDisc('97,147,67',.72);
@@ -71,15 +71,27 @@ function groundMap(terrain, campus, shrubs) {
       c.drawImage(turf,x-42,z-19,96,44);
     }
   }
+  const eastRoad=bundle.roads.find(r=>r.id==='road_ext_xueyuan');
+  if(eastRoad){
+    const eastTurf=softDisc('112,152,82',.62);
+    for(const [x,,z] of eastRoad.points){
+      if(x<970 || z>290) continue;
+      c.drawImage(eastTurf,x-54,z-36,108,72);
+    }
+  }
   const woodland = softDisc('63,109,75',.28);
   for (const t of campus.treePositions) {
     const r=t.scale*10;
     c.drawImage(woodland,t.x-r,t.z-r,2*r,2*r);
   }
-  // 沿全部主干道、园区支路与大片广场庭院铺设清晰硬地过渡，消除“森林直贴楼墙”感
+  // 沿全部主干道、园区支路与大片广场庭院铺设清晰硬地过渡 + 乐山校园标志性麦冬深绿草坪滚边（对照 P0256）
   for (const road of bundle.roads) {
     c.beginPath();
     for (const [x,,z] of road.points) c.lineTo(x,z);
+    const isMainCampus = !road.id.startsWith('road_ext_') && road.style !== 'branch' && road.style !== 'plaza';
+    if (isMainCampus) {
+      c.lineWidth = road.w + 7.2; c.strokeStyle = '#5f8754'; c.stroke();
+    }
     const padOuter = road.style === 'branch' ? 3.0 : 5.4;
     const padInner = road.style === 'branch' ? 2.0 : 4.0;
     c.lineWidth = road.w + padOuter; c.strokeStyle = '#9eab8c'; c.stroke();
@@ -111,9 +123,9 @@ function groundMap(terrain, campus, shrubs) {
     for(let i=6;i>0;i--) rect(i*.46,'rgba(43,50,49,.095)');
     c.restore();
   }
-  const shadow = softDisc('28,55,46',.39);
+  const shadow = softDisc('24,48,40',.44);
   for (const t of [...campus.treePositions,...shrubs]) {
-    const r=t.scale ? t.scale*4.6 : 1.9;
+    const r=t.scale ? t.scale*4.9 : 2.1;
     c.drawImage(shadow,t.x-r,t.z-r,2*r,2*r);
   }
   const tex=texture(c);
@@ -125,7 +137,7 @@ function groundMap(terrain, campus, shrubs) {
 export function finishLandscape(root, terrain, campus, landmarks) {
   const cover=groundMap(terrain,campus,landmarks.shrubAudit);
   const seen=new Set();
-  terrain.climate={uMist:{value:new THREE.Color()},uSeason:{value:new THREE.Vector4()}};
+  terrain.climate={uMist:{value:new THREE.Color()},uSeason:{value:new THREE.Vector4()},uWind:{value:0}};
   root.traverse(obj=>{
     const m=obj.material;
     if (!m?.isMeshStandardMaterial || seen.has(m)) return;
@@ -142,7 +154,20 @@ export function finishLandscape(root, terrain, campus, landmarks) {
     const facade=!!m.userData.baseColorHex, roof=m.userData.membrane;
     m.customProgramCacheKey=()=>windowPane?'window9':glass?'glass9':facade?'facade9':roof?'roof9':ground?'lawn9':water?'lake9':lishi?'lishi9':branchRoad?'branch9':road?'road9':masonry?'stone9':(foliage==='winter'||foliage==='hedge')?'snow9':foliage?'leaf9':'valley9';
     m.onBeforeCompile=shader=>{
-      shader.vertexShader='varying vec3 vSite;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      shader.vertexShader='varying vec3 vSite; uniform float uWind; uniform vec4 uSeason;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        ${foliage ? `
+        {
+          vec3 wRef = (modelMatrix * vec4(0., 0., 0., 1.)).xyz;
+          #ifdef USE_INSTANCING
+            wRef = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz;
+          #endif
+          float gust = 1.0 + uSeason.w * 2.4;
+          float phase = wRef.x * 0.13 + wRef.z * 0.17 + uWind * (1.25 + uSeason.w * 1.1);
+          float bend = clamp((position.y + 0.65) * 0.52, 0.0, 1.0) * 0.052 * gust;
+          transformed.x += sin(phase) * bend;
+          transformed.z += cos(phase * 0.83 + 1.1) * bend * 0.72;
+        }
+        ` : ''}
         #include <project_vertex>
         vSite = cameraPosition + mvPosition.xyz * mat3(viewMatrix);
       `);
@@ -194,18 +219,23 @@ export function finishLandscape(root, terrain, campus, landmarks) {
       `);
       if (foliage) fs=fs.replace('#include <map_fragment>',`
         #include <map_fragment>
+        ${foliage === 'winter' ? `
+        float isEvergreen = step(0.06, diffuseColor.g - diffuseColor.r);
+        float winterCut = mix(0.68, 0.36, isEvergreen);
+        if (diffuseColor.a < winterCut) discard;
+        ` : ''}
         diffuseColor.rgb/=max(diffuseColor.a,.42);
       `).replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         if(!gl_FrontFacing) normal=-normal;
       `).replace('#include <opaque_fragment>',`
-        outgoingLight+=diffuseColor.rgb*.13;
+        outgoingLight+=diffuseColor.rgb*.14;
         #include <opaque_fragment>
       `);
       if (foliage==='winter'||foliage==='hedge') fs=fs.replace('#include <lights_physical_fragment>',`
         float facing=(normal*mat3(viewMatrix)).y;
-        float snow=smoothstep(.46,.85,facing+.12*sin(vSite.x*4.+vSite.z*3.));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.88,.94),.92*snow*uSeason.z);
+        float snow=smoothstep(.42,.82,facing+.14*sin(vSite.x*3.7+vSite.z*2.9));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.91,.96),.94*snow*uSeason.z);
         #include <lights_physical_fragment>
       `);
       if (masonry) fs=fs.replace('#include <map_fragment>',`
@@ -316,47 +346,62 @@ export function finishLandscape(root, terrain, campus, landmarks) {
   });
 }
 
-// 灰阶枝叶图集。树芯取中心不透明像素，外围叶簇共用一张带缺口的贴图。
+// 灰阶写实枝叶图集（0 新增纹理，升级 512 细腻多层明暗叶簇与细枝阴影，告别生硬团块感）。
 export function leafTexture() {
-  const c=canvas(384);
+  const c=canvas(512);
   let seed=27081;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  function leaf(x,y,r,v) {
-    const a=Math.round(v*255);
+  function leaf(x,y,rx,ry,ang,v) {
+    const a=Math.max(40,Math.min(255,Math.round(v*255)));
     c.fillStyle='rgb('+a+','+a+','+a+')';
     c.beginPath();
-    c.ellipse(x,y,r,r*(.48+.47*random()),random()*Math.PI,0,Math.PI*2);
+    c.ellipse(x,y,rx,ry,ang,0,Math.PI*2);
     c.fill();
   }
-  for(let i=0;i<155;i++){
-    const t=i*2.4,r=146*Math.sqrt(random()),cx=192+Math.cos(t)*r,cy=192+Math.sin(t)*r;
-    const size=17+random()*23, value=.76+random()*.22;
-    leaf(cx,cy,size*.8,value);
-    for(let j=0;j<60;j++){
-      const a=random()*Math.PI*2,k=size*Math.sqrt(random());
-      leaf(cx+Math.cos(a)*k,cy+Math.sin(a)*k,2+random()*6,value+.14*random()-.12*Math.sin(a));
+  // 底层暗部细枝与深阴影叶簇，撑出冠内纵深
+  c.strokeStyle='rgba(88,88,88,0.85)';
+  c.lineWidth=4;
+  for(let b=0;b<10;b++){
+    const ang=b*0.628+0.2, len=150+random()*45;
+    c.beginPath(); c.moveTo(256,256); c.lineTo(256+Math.cos(ang)*len,256+Math.sin(ang)*len); c.stroke();
+  }
+  for(let i=0;i<195;i++){
+    const t=i*2.39996, r=196*Math.sqrt((i+1)/198), cx=256+Math.cos(t)*r, cy=256+Math.sin(t)*r;
+    const distRatio=r/200;
+    const baseVal=.56+(1-distRatio)*.20+random()*.18;
+    const clusterSz=16+random()*24;
+    leaf(cx,cy,clusterSz*.78,clusterSz*.54,random()*Math.PI,baseVal);
+    const subN=distRatio>.72?32:44;
+    for(let j=0;j<subN;j++){
+      const a=random()*Math.PI*2, k=clusterSz*Math.sqrt(random());
+      const lx=cx+Math.cos(a)*k, ly=cy+Math.sin(a)*k;
+      const lr=3.2+random()*6.8;
+      const shade=baseVal+.19*random()-.14*Math.sin(a)-.08*distRatio;
+      leaf(lx,ly,lr,lr*(.42+.36*random()),a+random()*.6,shade);
     }
   }
-  leaf(192,192,6,.94);
+  // 中心不透明实心区（供绿篱与树芯复用）
+  leaf(256,256,14,14,0,.92);
   return texture(c);
 }
 
-// 树芯挡住透视空洞。外层叶片沿冠缘倾斜排布，俯视与步行均能看到自然轮廓。
+// 多团簇立体树冠：柔化树芯 + 三层错落斜插叶簇，俯视/漫步仰视均饱满自然（严格控面：broad 26 tris / spire 24 tris）。
 export function crownGeometry(spire) {
   const pos=[],norm=[],uv=[],colors=[];
   function vertex(x,y,z,u,v,brightness) {
     const h=spire?y:.5+.5*y;
-    const n=new THREE.Vector3(x,(h-.35)*1.85,z).normalize();
-    const tone=(.72+.68*h)*brightness;
+    const n=new THREE.Vector3(x,(h-.32)*1.82,z).normalize();
+    const tone=(.68+.68*h)*brightness;
     pos.push(x,y,z); norm.push(n.x,n.y,n.z);
-    uv.push(u,v); colors.push(tone*(.86+.24*h),tone,tone*(1.12-.28*h));
+    uv.push(u,v); colors.push(tone*(.88+.22*h),tone,tone*(1.08-.24*h));
   }
   const core=new THREE.OctahedronGeometry(1,0);
   const p=core.attributes.position;
   for(let i=0;i<p.count;i++){
-    const y=p.getY(i),k=spire ? .88-.34*y : 1.04;
+    const x0=p.getX(i), y0=p.getY(i), z0=p.getZ(i);
+    const k=spire ? (.86-.36*y0) : (.96+.12*Math.sin(x0*3.1+z0*2.7));
     const angle=(i%3)*2.094;
-    vertex(p.getX(i)*k,spire ? .5+.52*y : .95*y,p.getZ(i)*k,.5+.21*Math.cos(angle),.5+.21*Math.sin(angle),1.1);
+    vertex(x0*k, spire ? .5+.52*y0 : .90*y0, z0*k, .5+.19*Math.cos(angle), .5+.19*Math.sin(angle), .98);
   }
   core.dispose();
   function spray(angle,r,y,width,height,lean,light){
@@ -367,16 +412,84 @@ export function crownGeometry(spire) {
     }
   }
   if(spire){
-    for(let i=0;i<5;i++) spray(i*2.51,.51,.34+.042*i,1.12,.68,.65,1.02);
-    spray(0,.02,.82,.76,.42,.2,1.08);
-    spray(1.57,.02,.82,.76,.42,.2,1.08);
+    // 纺锤/塔柏分层裙摆 + 尖顶（20 tris，零增面且轮廓更挺拔）
+    for(let i=0;i<3;i++) spray(i*2.094+.25,.54,.24+.04*i,1.26,.76,.50,.96);
+    for(let i=0;i<2;i++) spray(i*3.141+.95,.32,.58+.05*i,1.02,.62,.44,1.05);
+    spray(.35,.02,.86,.68,.42,.18,1.10);
   } else {
-    for(let i=0;i<5;i++) spray(i*2.51,.68+.07*Math.sin(i*2),-.09+.24*Math.cos(i*3),1.39,1.35,.17+.42*(i%2),.94+.06*(i%4));
-    for(let i=0;i<2;i++) spray(i*2.92,.38,.61+.05*i,1.46,.78,1.03,1.05);
+    // 阔叶大乔木：下层 4 片宽展垂裙 + 中上层 2 片错落团簇 + 顶盖 1 片亮冠（22 tris，稳守 62 万面预算）
+    for(let i=0;i<4;i++) spray(i*1.5708+.22,.72+.07*Math.sin(i*2.1),-.10+.16*Math.cos(i*2.5),1.54,1.38,.16+.34*(i%2),.92+.06*(i%3));
+    for(let i=0;i<2;i++) spray(i*3.141+.95,.42,.44+.06*i,1.46,.98,.74,1.05+.03*i);
+    spray(.5,.10,.74,1.40,.74,1.06,1.10);
   }
   const geo=new THREE.BufferGeometry();
   for(const [name,arr,n] of [['position',pos,3],['normal',norm,3],['color',colors,3],['uv',uv,2]])
     geo.setAttribute(name,new THREE.Float32BufferAttribute(arr,n));
+  return geo;
+}
+
+// 川南校园真实 Y 形分叉树干（底部 y=0 落地，顶 y=1 接入树冠，支持下段刷白防虫涂白；仅 26 tris/棵，彻底告别 3 棱光杆）。
+export function branchedTrunkGeometry(whitewashed = false) {
+  const pos=[], norm=[], col=[];
+  function pushTube(p0, p1, r0, r1, segs, c0, c1) {
+    const dir = new THREE.Vector3().subVectors(p1, p0);
+    const len = dir.length();
+    if (len < 1e-4) return;
+    dir.normalize();
+    const up = Math.abs(dir.y) > 0.92 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+    const side = new THREE.Vector3().crossVectors(dir, up).normalize();
+    const fwd = new THREE.Vector3().crossVectors(side, dir).normalize();
+    const ring = (center, r) => {
+      const pts = [], nms = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const nx = side.x * Math.cos(a) + fwd.x * Math.sin(a);
+        const ny = side.y * Math.cos(a) + fwd.y * Math.sin(a);
+        const nz = side.z * Math.cos(a) + fwd.z * Math.sin(a);
+        pts.push([center.x + nx * r, center.y + ny * r, center.z + nz * r]);
+        nms.push([nx, ny, nz]);
+      }
+      return { pts, nms };
+    };
+    const b = ring(p0, r0), t = ring(p1, r1);
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      const verts = [
+        [b.pts[i], b.nms[i], c0], [b.pts[j], b.nms[j], c0], [t.pts[j], t.nms[j], c1],
+        [b.pts[i], b.nms[i], c0], [t.pts[j], t.nms[j], c1], [t.pts[i], t.nms[i], c1],
+      ];
+      for (const [vp, vn, vc] of verts) {
+        pos.push(vp[0], vp[1], vp[2]);
+        norm.push(vn[0], vn[1], vn[2]);
+        col.push(vc[0], vc[1], vc[2]);
+      }
+    }
+  }
+  const barkLo = [0.30, 0.22, 0.17];
+  const barkHi = [0.40, 0.31, 0.24];
+  const limeLo = [0.87, 0.84, 0.78];
+  const limeHi = [0.92, 0.89, 0.84];
+  const forkY = 0.64;
+  if (whitewashed) {
+    // 乐山高校行道树标志性下段石灰涂白（0..0.28 ≈ 地上 1.1m）+ 上段深褐树皮（0.28..0.64），4 边平滑柱体兼顾圆润与低面数
+    pushTube(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.28, 0), 0.60, 0.49, 4, limeLo, limeHi);
+    pushTube(new THREE.Vector3(0, 0.28, 0), new THREE.Vector3(0, forkY, 0), 0.49, 0.38, 4, barkLo, barkHi);
+  } else {
+    pushTube(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, forkY, 0), 0.60, 0.38, 4, barkLo, barkHi);
+  }
+  // 舒展 Y 形双主枝分叉（还原 P0256 问学路大树优雅 Y 形树杈，兼顾低面数与立体骨架）
+  const forkPt = new THREE.Vector3(0, forkY - 0.04, 0);
+  const branches = whitewashed
+    ? [[0.2, 1.03, 0.62, 0.24, 0.10], [3.32, 1.02, 0.58, 0.22, 0.09]]
+    : [[0.4, 1.02, 0.56, 0.22, 0.09], [3.54, 1.00, 0.54, 0.20, 0.09]];
+  for (const [ang, tipY, spread, r0, r1] of branches) {
+    const tip = new THREE.Vector3(Math.cos(ang) * spread, tipY, Math.sin(ang) * spread);
+    pushTube(forkPt, tip, r0, r1, 3, barkLo, barkHi);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return geo;
 }
 

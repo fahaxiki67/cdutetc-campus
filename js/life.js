@@ -1,5 +1,5 @@
 // 路人与车辆全实例化（铁律 6）：只在硬化路面生成并切年代脱困自救；车辆遇行人/漫步玩家刹停亮鲜红刹车灯＋行人侧让
-import { farShapes, crowdShapes, workerShapes } from './people.js?v=32';
+import { farShapes, crowdShapes, workerShapes } from './people.js?v=33';
 import * as THREE from 'three';
 
 export class CampusLife {
@@ -33,7 +33,73 @@ export class CampusLife {
     this._buildPedestrianInstancing(quality === 'low' ? 110 : 210, quality === 'low' ? 52 : 96);
     this._buildVehicleInstancing(14);
     this._buildSanitationSystem();
+    this._buildSkyBirds(quality === 'low' ? 8 : 14);
     this._refreshAllMatrices(0);
+  }
+
+  _buildSkyBirds(count) {
+    this.birds = [];
+    // 4 面轻量化展翅飞鸟几何（1 次 DrawCall，0 新增纹理）
+    const pos = new Float32Array([
+      0, 0, 0.42,  -0.95, 0.16, -0.18,  0, 0.04, -0.32,
+      0, 0, 0.42,   0, 0.04, -0.32,     0.95, 0.16, -0.18,
+      0, 0, 0.42,   0, 0.04, -0.32,    -0.95, 0.16, -0.18,
+      0, 0, 0.42,   0.95, 0.16, -0.18,  0, 0.04, -0.32,
+    ]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ color: 0x3b444f, roughness: 0.72, side: THREE.DoubleSide });
+    this.birdIM = new THREE.InstancedMesh(geo, mat, count);
+    this.birdIM.name = 'campusSkyBirdsIM';
+    this.birdIM.frustumCulled = false;
+    this.birdIM.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.group.add(this.birdIM);
+    const hubs = [
+      [280, -155, 88, 56], // 沫若湖与文心岛上空
+      [690, -170, 96, 66], // 图书馆与教学区上空
+      [530, 80, 82, 62],   // 南坡与运动场上空
+    ];
+    for (let i = 0; i < count; i++) {
+      const [cx, cz, rx, alt] = hubs[i % hubs.length];
+      this.birds.push({
+        cx: cx + ((i * 37) % 60 - 30),
+        cz: cz + ((i * 53) % 60 - 30),
+        rx: rx * (0.72 + (i % 4) * 0.16),
+        rz: rx * (0.62 + ((i + 2) % 4) * 0.14),
+        alt: alt + (i % 5) * 6.5,
+        speed: (0.14 + (i % 4) * 0.035) * (i % 2 === 0 ? 1 : -1),
+        phase: i * 1.37,
+        scale: 0.85 + (i % 3) * 0.22,
+      });
+    }
+    this._updateBirds(0);
+  }
+
+  setWeather(w) {
+    if (this.birdIM) this.birdIM.visible = (w !== 'storm');
+  }
+
+  _updateBirds(time) {
+    if (!this.birdIM || !this.birdIM.visible || !this.birds.length) return;
+    for (let i = 0; i < this.birds.length; i++) {
+      const b = this.birds[i];
+      const a = b.phase + time * b.speed;
+      const x = b.cx + Math.cos(a) * b.rx;
+      const z = b.cz + Math.sin(a) * b.rz;
+      const vx = -Math.sin(a) * b.rx * b.speed;
+      const vz = Math.cos(a) * b.rz * b.speed;
+      const y = b.alt + Math.sin(time * 0.9 + b.phase) * 3.2;
+      const flap = 0.72 + 0.48 * Math.sin(time * 7.5 + b.phase * 2.1);
+      const yaw = Math.atan2(vx, vz);
+      this._e.set(0, yaw, Math.sin(a) * 0.12);
+      this._q.setFromEuler(this._e);
+      this._p.set(x, y, z);
+      this._s.set(b.scale, b.scale * flap, b.scale);
+      this._m4.compose(this._p, this._q, this._s);
+      this.birdIM.setMatrixAt(i, this._m4);
+    }
+    this.birdIM.instanceMatrix.needsUpdate = true;
   }
 
   _inNonExemptOBBExpanded(x, z, marginM = 1.4) {
@@ -527,6 +593,7 @@ export class CampusLife {
       p.yieldTarget = 0;
     }
     this._updateSanitation(dt, time, playerPosXZ);
+    this._updateBirds(time);
     this._refreshAllMatrices(time);
   }
 
