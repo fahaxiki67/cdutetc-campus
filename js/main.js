@@ -1,22 +1,22 @@
-import {libraryWalk} from './library-walk.js?v=30';
-import {installBuildingLOD} from './building-lod.js?v=30';
+import {libraryWalk} from './library-walk.js?v=31';
+import {installBuildingLOD} from './building-lod.js?v=31';
 // 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋 + 跑酷金币与趣味图鉴 + 实景补图共建）
-import { finishLandscape, lakeReflection } from './landscape.js?v=30';
+import { finishLandscape, lakeReflection } from './landscape.js?v=31';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=30';
-import { CampusBuilder } from './campus.js?v=30';
-import { CameraController, isPortraitMobile } from './controls.js?v=30';
-import { InteriorManager } from './interiors.js?v=30';
-import { CampusLife } from './life.js?v=30';
-import { PanoViewer } from './pano.js?v=30';
-import { LandmarkManager } from './landmarks.js?v=30';
-import { UISystem, escapeHtml } from './ui.js?v=30';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=30';
-import { CampusAtmosphere } from './atmosphere.js?v=30';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=30';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=30';
-import { CampusParkourSystem } from './parkour.js?v=30';
-import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=30';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=31';
+import { CampusBuilder } from './campus.js?v=31';
+import { CameraController, isPortraitMobile } from './controls.js?v=31';
+import { InteriorManager } from './interiors.js?v=31';
+import { CampusLife } from './life.js?v=31';
+import { PanoViewer } from './pano.js?v=31';
+import { LandmarkManager } from './landmarks.js?v=31';
+import { UISystem, escapeHtml } from './ui.js?v=31';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=31';
+import { CampusAtmosphere } from './atmosphere.js?v=31';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=31';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=31';
+import { CampusParkourSystem } from './parkour.js?v=31';
+import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=31';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -166,7 +166,7 @@ async function boot() {
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=30，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=31，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -745,7 +745,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=30" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=31" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -1107,7 +1107,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=30'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=31'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1354,19 +1354,31 @@ async function boot() {
     ];
     const itemHtml = items.map(([t, d]) => `<div class="info-card" style="margin-bottom:8px;padding:8px 10px"><h3 style="margin:0 0 4px;font-size:13px">${escapeHtml(t)}</h3><p style="margin:0;font-size:12px;line-height:1.5">${escapeHtml(d)}</p></div>`).join('');
     mask.innerHTML = `
-      <div class="pc-dialog" role="dialog" aria-label="导览说明" style="display:flex;flex-direction:column;width:min(640px,94vw);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:hidden">
+      <div class="pc-dialog" role="dialog" aria-label="导览说明与免责声明" style="display:flex;flex-direction:column;width:min(650px,94vw);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:hidden">
         <div class="pc-head" style="flex-shrink:0;display:flex;justify-content:space-between;align-items:center;padding:10px 14px">
-          <strong>ⓘ 校园导览与公益说明 · ${escapeHtml(cleanText(motto.title || '成理工程时光影集'))}</strong>
+          <strong>ⓘ 公益免责声明与校园导览 · ${escapeHtml(cleanText(motto.title || '成理工程时光影集'))}</strong>
           <button id="aboutCloseBtn" class="pill-btn" type="button">关闭</button>
         </div>
-        <div class="pc-body" style="flex-direction:column;display:block;overflow-y:auto;min-height:0;padding:4px 14px 12px">
-          ${itemHtml}
+        <div class="pc-body" style="flex-direction:column;display:block;overflow-y:auto;min-height:0;padding:8px 14px 14px">
+          <div id="aboutDisclaimerCard" class="disclaimer-card">
+            <h3>⚖️ 公益免责声明 · 严禁商用 · 联系站长</h3>
+            <ul>
+              <li><strong>非官网与严禁商用：</strong>本站由校友 <strong>fahaxiki67</strong> 自发公益制作，仅用于成都理工大学工程技术学院师生及校友怀念母校、回顾校园风貌与非营利学习交流，<strong>非学校官方网站</strong>，不收取任何费用；<strong>严禁任何个人、自媒体或商业机构将本站代码、3D 校园画面、实景图片、文字及音视频用于商业用途、付费传播或盈利活动</strong>。</li>
+              <li><strong>公众号图文、3D 建模参考与音乐版权：</strong>站内校园实景照片、历史影像，以及 3D 校园建筑外观、空间布局、航拍视角与校园地图等建模参考素材，部分整理自成都理工大学工程技术学院官方微信公众号及公开资料；背景音乐《起风了》《把回忆拼好给你》及全部图文、摄影、设计素材版权均归校方与原作者/权利人所有。3D 校园与室内模型系基于公开资料所做的公益示意与艺术还原，不作为官方测绘、档案或权威依据。</li>
+              <li><strong>侵权与异议速删：</strong>如站内任何图文、3D 建模参考或音频涉及版权、肖像权、个人隐私或展示不当之处，请联系站长，核实后将第一时间配合修改或删除下架。</li>
+            </ul>
+            <div class="disclaimer-actions">
+              <a class="card-btn primary" href="https://github.com/fahaxiki67/cdutetc-campus/issues/new" target="_blank" rel="noopener noreferrer">📮 联系站长（GitHub 反馈 / 侵权下架）</a>
+              <a class="card-btn" href="https://github.com/fahaxiki67/cdutetc-campus/issues" target="_blank" rel="noopener noreferrer">查看反馈记录</a>
+            </div>
+          </div>
           <div class="info-card" style="margin-bottom:8px;padding:10px 12px;background:#fff7e8;border-color:#d8b36a">
             <h3 style="margin:0 0 4px;font-size:13px;color:#8a4310">📷 共建 3D 校园 · 校友实景补图</h3>
             <p style="margin:0 0 7px;font-size:12px;line-height:1.55;color:#4a3d2e">手里有教学楼侧面、宿舍院落、食堂门头或昔日校园清晰实拍？欢迎点下方按钮选定位置后上传原图，帮我们把母校 3D 模型修得更像。</p>
             <button id="aboutContributeBtn" type="button" class="card-btn primary" style="margin:0">📷 打开补图建校窗口</button>
           </div>
-          <p style="font-size:11px;color:#7b6f5d;line-height:1.65;margin:8px 2px 2px">${escapeHtml(cleanText(motto.motto || ''))} ${escapeHtml(cleanText(motto.schoolSongNote || ''))}<br><strong>公益免责声明：</strong>本页面由校友 <strong>fahaxiki67</strong> 自发制作，纯属公益性质的母校情怀留念与校园风貌展示，非成都理工大学工程技术学院官方网站，不作任何商业用途、不收取任何费用。3D 校园与室内空间依公开资料、航拍实景及 2019/2020 官方校园地图整理还原；站内实景照片整理自成都理工大学工程技术学院官方微信公众号及公开资料，背景音乐《起风了》《把回忆拼好给你》及图文版权归校方与原作者所有，如有版权或展示不当之处请告知，核实后第一时间修改或移除。</p>
+          ${itemHtml}
+          <p style="font-size:11px;color:#7b6f5d;line-height:1.65;margin:8px 2px 2px">${escapeHtml(cleanText(motto.motto || ''))} ${escapeHtml(cleanText(motto.schoolSongNote || ''))}</p>
         </div>
       </div>`;
     document.body.appendChild(mask);
@@ -1381,11 +1393,18 @@ async function boot() {
     mask.addEventListener('click', (e) => { if (e.target === mask) closeModal('aboutModal'); });
   }
 
-  function openAboutModal() {
+  function openAboutModal(opts = {}) {
     closeModal('postcardModal');
+    closeModal('contributeModal');
     hideDanmuComposer();
     const mask = document.getElementById('aboutModal');
     mask.classList.remove('hidden');
+    const bodyEl = mask.querySelector('.pc-body');
+    if (bodyEl) bodyEl.scrollTop = 0;
+    const discCard = mask.querySelector('#aboutDisclaimerCard');
+    if (discCard) {
+      discCard.classList.toggle('highlight', !!opts.focusDisclaimer);
+    }
     const d = mask.querySelector('.pc-dialog');
     const r = d.getBoundingClientRect();
     const vw = window.innerWidth, vh = window.innerHeight;
@@ -1710,6 +1729,8 @@ async function boot() {
   if (btnModelContribute) btnModelContribute.addEventListener('click', () => openContributeModal());
   const footerModelContribute = document.getElementById('footerModelContribute');
   if (footerModelContribute) footerModelContribute.addEventListener('click', () => openContributeModal());
+  const footerDisclaimerBtn = document.getElementById('footerDisclaimerBtn');
+  if (footerDisclaimerBtn) footerDisclaimerBtn.addEventListener('click', () => openAboutModal({ focusDisclaimer: true }));
 
   // #btnAbout 打开导览说明（位于 feature-group 内，避免被抽屉逻辑覆盖在捕获阶段处理）
   const btnAbout = document.getElementById('btnAbout');
@@ -2167,8 +2188,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=30'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=30'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=31'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=31'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -2363,7 +2384,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=30') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=31') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');

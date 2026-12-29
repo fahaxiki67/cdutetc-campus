@@ -1,5 +1,5 @@
 // 平场高密 DEM 地形（渲染网格绑定非豁免 pad 水平面、2.5m 缓冲裙边与门斗 6m 高程柔和压平）
-import {seatPads} from './grade.js?v=30';
+import {seatPads} from './grade.js?v=31';
 import * as THREE from 'three';
 
 export const EXEMPT_CATS = new Set(['open_paved', 'sports_ground', 'parking', 'corridor', 'bus_stop']);
@@ -377,7 +377,7 @@ export class GradedTerrain {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.95, metalness: 0.0, flatShading: false,
     });
-    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/forest_hillside.webp?v=30';
+    const texUrl = (window.__V2A_BASE || new URL('./assets/web_ready_assets/v2_polish/', location.href).href) + 'textures/forest_hillside.webp?v=31';
     new THREE.TextureLoader().load(texUrl, (tex) => {
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;

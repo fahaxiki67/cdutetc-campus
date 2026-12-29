@@ -2,8 +2,8 @@
 // 说明：新建成理工程专属腾讯文档收集表后，只需将 URL 填入下方常量即可全站生效；严禁填入其他学校表单链接。
 export const MODEL_CONTRIBUTE_FORM_URL = '';
 
-import { cleanText, countForbiddenTerms } from './text_utils.js?v=30';
-import { escapeHtml } from './ui.js?v=30';
+import { cleanText, countForbiddenTerms } from './text_utils.js?v=31';
+import { escapeHtml } from './ui.js?v=31';
 
 export const CONTRIBUTE_ZONES = [
   {
@@ -233,6 +233,7 @@ export function createContributeModal() {
         </div>
 
         <div id="contribFeedback" class="contrib-feedback hidden" role="status" aria-live="polite"></div>
+        <p class="contrib-legal-note">公益免责提示：本站为校友公益纪念项目，非学校官网，严禁任何商业用途；您提供的校园实拍仅用于对照完善 3D 校园模型，版权归原拍摄者所有。如涉及版权、肖像或需撤回删除，请点击页面底部「免责声明与联系站长」及时联系处理。</p>
       </div>
       <div class="contrib-foot">
         <button id="contribCopyBtn" type="button" class="card-btn">📋 仅复制定位说明</button>
