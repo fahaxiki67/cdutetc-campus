@@ -1,8 +1,8 @@
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=17';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=18';
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=17';
-import { EXEMPT_CATS } from './terrain.js?v=17';
+import { cleanText } from './text_utils.js?v=18';
+import { EXEMPT_CATS } from './terrain.js?v=18';
 
 class SignAtlas {
   constructor() {
@@ -739,8 +739,10 @@ export class LandmarkManager {
       for(const u of [-1.34,-.67,.67,1.34])put(mSandDeep,u,baseTop+6.86,2.56,.019,8.43,.025);
       put(mSandRelief,0,baseTop+6.94,2.7,.68,.68,.22);
     };
+    this._lodBid = isLodBuilding('bld_gate_west_main') ? 'bld_gate_west_main' : null;
     makeMonolith(wg.northPiers, wg.northApex, 1);   // 北翼向 +Z（中轴）折翼
     makeMonolith(wg.southPiers, wg.southApex, -1);  // 南翼向 -Z（中轴）折翼
+    this._lodBid = null;
 
     // 红褐斜切花岗岩校名卧石（正对西门广场来向，阶梯式米白花岗岩台基）
     const st = wg.stone || { x: -91.2, z: 1.6, length: 13.8, height: 2.35, thickness: 1.65 };
@@ -893,9 +895,11 @@ export class LandmarkManager {
       mMesh.name = 'mergedStonePlazas';
       this.group.add(mMesh);
     }
-    // 三阶浅红灰花岗岩台基（深埋不悬空）
+    // 三阶浅红灰花岗岩台基（深埋不悬空；近景 LOD 激活时由精细四级仪式宽阶替换）
+    this._lodBid = isLodBuilding('bld_gate_west_main') ? 'bld_gate_west_main' : null;
     this._pushBox(this.mStoneLight, st.x, (botY + baseTop - 0.18) * 0.5, st.z, L + 2.4, baseTop - 0.18 - botY, D + 2.2, 0, yawStone, 0);
     this._pushBox(this.mStoneWarm, st.x, (botY + baseTop) * 0.5, st.z, L + 1.1, baseTop - botY, D + 1.1, 0, yawStone, 0);
+    this._lodBid = null;
     // 斜切卧石的题字沿坡面排布，背面按相反方向正读。
     const stone=this.unitBox.clone(), sp=stone.attributes.position;
     for(let i=0;i<sp.count;i++){
@@ -1137,6 +1141,7 @@ export class LandmarkManager {
     if (!cap) return;
     const port = mb.portico || { widthM: 22, depthM: 4.2, heightM: 8.6 };
 
+    this._lodBid = isLodBuilding(b.id) ? b.id : null;
     // 4 根门廊立柱：避开中间门斗（x_dg ∈ [-2.2, 2.2]），放在 x_dg = ±5.7, ±10.3，z_dg = 1.85（门斗正前方之外不挡门）
     const colXs = [-10.3, -5.7, 5.7, 10.3];
     const topBeamBot = port.heightM || 8.6;
@@ -1209,6 +1214,7 @@ export class LandmarkManager {
       const c = Math.cos(b.rot || 0), s = Math.sin(b.rot || 0);
       this._pushBox(archMat, b.x + lx * c, ly, b.z - lx * s, 0.68, 0.16, lengthZ * 0.7, 0, b.rot || 0, (ang - Math.PI * 0.5) * 0.35);
     }
+    this._lodBid = null;
 
     // 国保碑（立于门廊侧前方空地，花岗岩碑座深埋 + 碑身 + 刻文）
     const steleDef = mb.stele || { localXDg: -10.5, localZDg: 5.2 };
