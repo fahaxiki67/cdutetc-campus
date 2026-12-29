@@ -743,7 +743,7 @@ export class InteriorManager {
     window.__activeCamera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
 
-  update(dt) {
+  update(dt, joy=null) {
     if (!this.current) return;
     dt = Math.min(dt, 0.08);
     if (this.autoTour) {
@@ -763,13 +763,13 @@ export class InteriorManager {
       return;
     }
 
-    let fwd = 0, st = 0;
+    let fwd = -(joy?.y||0), st = joy?.x||0;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) fwd += 1;
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) fwd -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) st += 1;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) st -= 1;
     if (fwd || st) {
-      const sp = 3.2 * dt;
+      const sp = (joy ? (this.keys.has('ShiftLeft')?7:4.55) : 3.2) * dt;
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
       const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
       let mx = fx * fwd + rx * st, mz = fz * fwd + rz * st;
@@ -792,6 +792,7 @@ export class InteriorManager {
   _hitsWall(x, z) {
     const ob = this._ob();
     const padX = 0.32;
+    if(this.slideExit && (z<.46 || z>38.53 || Math.abs(x)>(z<9?5.53:9.53)))return true;
     if (x < (ob.minX ?? -10) - 2.5 || x > (ob.maxX ?? 10) + 2.5 || z < (ob.minZ ?? -10) - 3.5 || z > (ob.maxZ ?? 10) + 2.5) return true;
     for (const w of this.wallColliders) {
       const dx = x - w.cx, dz = z - w.cz;

@@ -636,3 +636,18 @@ button:hover { border-color: var(--accent); }
   .era-floater-badge > div:first-child::after { content: '2011 → 2026'; font-size: 10px; }
   .era-floater-badge > div:last-child { overflow: hidden; text-overflow: ellipsis; }
 }
+
+#readTask,#libraryAction{position:absolute;left:50%;transform:translateX(-50%);z-index:46;max-width:94%;border:1px solid #f5e8ca;border-radius:22px;box-shadow:0 3px 12px #0002;white-space:nowrap;font-weight:600;letter-spacing:.02em}
+#readTask{top:61px;background:#fff9ebed;color:#214838;padding:9px 17px;font-size:13px}
+#readTask:disabled{opacity:1;cursor:default}
+#libraryAction{left:min(calc(50% + 104px),100% - 76px);bottom:116px;min-width:120px;color:white;background:#963b26;padding:11px 18px;font-size:16px}
+.library-inside #readTask{top:14px}
+.library-inside #interiorBar{left:113px;bottom:12px;right:10px}
+.library-inside #ibBasis,.library-inside #ibBasisInfoBtn{display:none}
+.library-inside .ib-btns{justify-content:center}
+#libraryBook{max-width:min(90vw,420px);padding:28px;border:0;background:#fffcf3;border-radius:14px;color:#41392b;line-height:1.85}
+#libraryBook::backdrop{background:#101d21a8}
+#libraryBook small{color:#93573c;letter-spacing:2px}
+#libraryBook h2{margin:6px 0 14px;font-family:serif}
+#libraryBook button{border:0;border-radius:22px;background:#225145;color:white;padding:9px 21px}
+@media(max-width:700px){#readTask{top:52px;font-size:12px}.library-inside #interiorBar{left:89px}.library-inside .ib-info{display:none}.library-inside .pill-btn{padding:8px 10px}}

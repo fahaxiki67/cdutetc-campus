@@ -1,4 +1,5 @@
 // 平场高密 DEM 地形（渲染网格绑定非豁免 pad 水平面、2.5m 缓冲裙边与门斗 6m 高程柔和压平）
+import {seatPads} from './grade.js';
 import * as THREE from 'three';
 
 export const EXEMPT_CATS = new Set(['open_paved', 'sports_ground', 'parking', 'corridor', 'bus_stop']);
@@ -9,7 +10,8 @@ function smoothstep01(t) {
 }
 
 export class GradedTerrain {
-  constructor(gradedObj, bundle, doorPads = []) {
+  constructor(gradedObj, bundle, doorPads = [], entrances = []) {
+    this.entrances=entrances;
     this.g = gradedObj;
     this.bundle = bundle;
     this.baseElevationM = gradedObj.baseElevationM;
@@ -344,6 +346,8 @@ export class GradedTerrain {
       }
     }
 
+    seatPads(this,this.entrances);
+    for(let i=0;i<this.meshVertY.length;i++)positions[i*3+1]=this.meshVertY[i];
     const indices = [];
     for (let i = 0; i < rnx - 1; i++) {
       for (let j = 0; j < rnz - 1; j++) {

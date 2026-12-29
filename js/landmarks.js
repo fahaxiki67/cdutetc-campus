@@ -1,3 +1,4 @@
+import {rememberLibrary} from './library-detail.js';
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
 import { cleanText } from './text_utils.js?v=15';
@@ -348,6 +349,7 @@ export class LandmarkManager {
     const key = mat.uuid + '_' + geo.uuid;
     let b = this.buckets.get(key);
     if (!b) { b = { mat, geo, mats: [], trackRail: trackRail && geo === this.unitBox }; this.buckets.set(key, b); }
+    if(this._libraryBody)matrix.libraryFacade=true;
     b.mats.push(matrix);
     if (trackRail && geo === this.unitBox) this.landmarkRailQuats.push(matrix);
   }
@@ -474,7 +476,8 @@ export class LandmarkManager {
     for (const b of [...this.buckets.values(), ...shared.values()]) {
       if (!b.mats.length) continue;
       const im = new THREE.InstancedMesh(b.geo, b.mat, b.mats.length);
-      b.mats.forEach((m, i) => im.setMatrixAt(i, m));
+      b.mats.forEach((m,i)=>{im.setMatrixAt(i,m);rememberLibrary(im,i,m);});
+      if (b.colors && b.geo === this.unitBox) this.campus.libraryBatch = im;
       if (b.colors) b.colors.forEach((c,i)=>im.setColorAt(i,c));
       im.instanceMatrix.needsUpdate = true;
       const isDetailNoShadow = b.mat.transparent || b.mat === this.mWindowGlass || b.mat === this.mGold || b.mat === this.mSteelSilver;
@@ -1044,6 +1047,7 @@ export class LandmarkManager {
       this._pushShrubBall(potGreen, px, pg + 1.02, pz, 1.15, 1.08, 1.15);
     }
 
+    this._libraryBody=true;
     // 通高框架 8 根方柱 + 柱础 + 左右两榀石梁（绝不横穿门斗中轴线）
     const col = lb.colonnade;
     if (col) {
@@ -1121,6 +1125,7 @@ export class LandmarkManager {
       const [px, , pz] = this._bLocalToWorld(b, lx, 0, b.d * 0.5 + 0.06);
       this._pushBox(this.mStoneWhite, px, b.baseRelY + b.h * 0.5, pz, 0.65, b.h - 0.5, 0.18, 0, b.rot || 0, 0);
     }
+    this._libraryBody=false;
   }
 
   // ---------------- 3. 核聚变博物馆 ----------------

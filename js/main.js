@@ -1,3 +1,5 @@
+import {libraryWalk} from './library-walk.js';
+import {installLibrary} from './library-detail.js';
 // 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋）
 import { finishLandscape, lakeReflection } from './landscape.js?v=15';
 import * as THREE from 'three';
@@ -212,7 +214,7 @@ async function boot() {
   // ---------------- 地形与校园建筑 ----------------
   // 两处靠近台地边缘的门外补齐踏步平台，避免改变其他门的既有平场。
   const ledges = kp.doorVestibuleCapsV2.filter(c=>c.bid==='bld_bmy_es'||c.bid==='bld_track_stand');
-  const terrain = new GradedTerrain(graded, bundle, ledges);
+  const terrain = new GradedTerrain(graded, bundle, ledges, kp.doorVestibuleCapsV2);
   worldRoot.add(terrain.group);
 
   const campus = new CampusBuilder(bundle, styles, terrain, kp, quality, {
@@ -489,6 +491,7 @@ async function boot() {
   const topRightControlsEl = document.querySelector('.top-right-controls');
   const weatherBarEl = document.getElementById('weatherBar');
   const lightboxEl = document.getElementById('lightbox');
+  let readWalk=null;
   let savedOutdoorView = null;
   let interiorApproachTarget = null;
 
@@ -535,7 +538,7 @@ async function boot() {
       }
       const ch = s.ceilingHeightM ? `净高约 ${Number(s.ceilingHeightM).toFixed(1)} m` : '层高按实景还原';
       if (stElev) stElev.textContent = `${zone} · ${ch}`;
-      if (stHint) stHint.textContent = '拖拽环视 · 方向键移动 · 下方按钮返回校园';
+      if (stHint) stHint.textContent = readWalk?.inside?'拖拽环视 · 摇杆或 WASD 移动 · 在正门出馆':'拖拽环视 · 方向键移动 · 下方按钮返回校园';
     } else {
       if (stCoord) stCoord.textContent = `坐标 ${Math.round(camera.position.x)}, ${Math.round(camera.position.z)}`;
       if (stElev) stElev.textContent = `高程 ${terrain.sampleOfficialY(camera.position.x, camera.position.z).toFixed(1)} m`;
@@ -551,10 +554,10 @@ async function boot() {
     const stMode = document.getElementById('stMode');
     if (stMode) stMode.textContent = mode === 'interior' ? '🏫 室内漫游' : mode === 'walk' ? '南坡漫步' : mode === 'tour' ? '自动导览' : mode === 'pano' ? '全景环视' : '全景';
     if (joyPadEl) {
-      const showJoy = (mode === 'overview' || mode === 'walk') && !panoViewer.active;
+      const showJoy = (mode === 'overview' || mode === 'walk'||readWalk?.inside) && !panoViewer.active;
       joyPadEl.classList.toggle('hidden', !showJoy);
       const jl = document.getElementById('joyLbl');
-      if (jl) jl.textContent = mode === 'walk' ? '行走' : '平移';
+      if (jl) jl.textContent = (mode === 'walk'||readWalk?.inside) ? '行走' : '平移';
     }
     const walkHudEl = document.getElementById('walkHud');
     if (walkHudEl) {
@@ -587,6 +590,7 @@ async function boot() {
 
     const de = dormEra || (interiorId === 'int_dorm' ? (document.getElementById('eraSelect').value || '2026') : '2026');
     interiors.autoTour = false;
+    if(readWalk?.inside)readWalk.detach();
     const ok = interiors.enter(interiorId, de);
     camCtrl.mode = 'interior';
     landmarks.update(camera,0,{uiMode:'interior'});
@@ -619,6 +623,7 @@ async function boot() {
 
   function exitInterior() {
     if (!interiors.current) return { ok: false, wasInside: false };
+    const fromWalk=readWalk?.detach();
     interiors.exit();
     renderer.shadowMap.needsUpdate = true;
     const s = savedOutdoorView;
@@ -652,7 +657,8 @@ async function boot() {
     if (danmuLayerEl) danmuLayerEl.classList.remove('hidden');
     syncModeUI();
     updateStatusBarText();
-    landmarks.update(camera, 0.016, { uiMode: 'overview' });
+    if(fromWalk)readWalk.outside();
+    landmarks.update(camera, 0.016, { uiMode: camCtrl.mode });
     renderer.render(scene, camera);
     return { ok: true, texturesRemaining: renderer.info.memory.textures, baseRootVisible: worldRoot.visible };
   }
@@ -1424,7 +1430,7 @@ async function boot() {
     nanpo:     { x: 532.16, z: 261.5, yaw: -0.218 },
     west_gate: { x: 7, z: -26, yaw: -.55 },
     lake:      { x: 141.0, z: -83.0, yaw: -0.82 },
-    library:   { x: 696, z: -54, yaw: -.47 },
+    library:   { x: 703.5, z: -51, yaw: 0 },
     t1:        { x: 797, z: -215, yaw: 1.08 },
     track:     { x: 800.0, z: 158.0, yaw: -1.42 },
   };
@@ -1495,7 +1501,7 @@ async function boot() {
     b.addEventListener('click', () => applyWeather(b.dataset.weather));
   });
   const ibExit = document.getElementById('ibExitBtn');
-  if (ibExit) ibExit.addEventListener('click', () => exitInterior());
+  if (ibExit) ibExit.addEventListener('click', () => readWalk?.inside?readWalk.returnDoor():exitInterior());
   const ibBasisInfoBtn = document.getElementById('ibBasisInfoBtn');
   if (ibBasisInfoBtn) ibBasisInfoBtn.addEventListener('click', () => openInteriorBasisModal());
   const ibDorm = document.getElementById('ibDormEraBtn');
@@ -1506,6 +1512,7 @@ async function boot() {
   });
   const ibTour = document.getElementById('ibTourBtn');
   if (ibTour) ibTour.addEventListener('click', () => {
+    if(readWalk?.inside)return readWalk.view();
     interiors.autoTour = !interiors.autoTour;
     updateInteriorBarText();
   });
@@ -1621,6 +1628,8 @@ async function boot() {
     return true;
   }
 
+  readWalk=libraryWalk({camCtrl,interiors,walkAvatar,worldRoot,camera,campus,ui,enterInterior,exitInterior,syncModeUI,updateInteriorBarText,switchMode});
+  const libraryLOD=installLibrary({campus,camera,bundle,worldRoot});
   function animate(now) {
     requestAnimationFrame(animate);
     const dt = Math.min(0.1, Math.max(0.001, (now - lastT) / 1000));
@@ -1628,6 +1637,7 @@ async function boot() {
     elapsed += dt;
     frameCounter++;
 
+    const takingStep=readWalk.update(dt);
     if (ui.activeView && ui.activeView !== 'campus') return;
 
     if (panoViewer.active) {
@@ -1637,13 +1647,15 @@ async function boot() {
     }
 
     if (interiors.current) {
-      interiors.update(dt);
+      if(!takingStep&&!readWalk.inside)interiors.update(dt);
+      uiSyncAccum+=dt;if(uiSyncAccum>.18){uiSyncAccum=0;updateStatusBarText();}
       window.__activeCamera = camera;
       renderer.render(scene, camera);
       return;
     }
 
-    camCtrl.update(dt);
+    if(!takingStep)camCtrl.update(dt);
+    libraryLOD.update();
     // 拉高时收紧深度范围，避免高空看见相差数厘米的铺装和草地交替闪烁。
     const near=camCtrl.mode==='overview' && camera.position.y>170 ? 5 : .4;
     if(camera.near!==near){ camera.near=near; camera.updateProjectionMatrix(); }
@@ -1707,6 +1719,7 @@ async function boot() {
     // 室内触发环提示
     let bestIt = null, bestD = Infinity;
     for (const it of kp.interiorTriggers) {
+      if(it.interiorId==='int_library')continue;
       const d = Math.hypot(px - it.x, pz - it.z);
       const rr = Math.min(it.triggerRadiusM || 6, 9);
       if (d <= rr && d < bestD) { bestIt = it; bestD = d; }
@@ -2370,7 +2383,7 @@ async function boot() {
     __bp: bp, __kp: kp, __bundle: bundle, __cleanCopy: cleanCopy,
   });
   function closePanoProper() { if (panoViewer.active) panoViewer.close(); }
-  window.__APP = {
+  window.__APP = { libraryLOD,
     bundle, terrain, campus, camCtrl, interiors, life, landmarks, panoViewer, ui, kp, cleanCopy, photoErrata, bp, renderer, scene, camera, worldRoot,
     switchMode, applyWeather, applyEra, enterInterior, exitInterior, setInteriorPose, openPano, closePano: closePanoProper,
     testPanoScene, testContextLostRestore, openPostcard, closeModal, drawPostcard, exportPostcardPNG, openAboutModal,
@@ -2419,6 +2432,23 @@ async function boot() {
       window.__coldStartMetrics.trianglesBudgetOK && window.__coldStartMetrics.drawCallsBudgetOK &&
       window.__coldStartMetrics.texturesLT80 && window.__coldStartMetrics.imgLE10;
     window.__SCENE_READY = true;
+    if(location.hash==='#nanpo'){
+      switchMode('walk');
+      camCtrl.teleportTo(559,94,-.054);
+      camCtrl.pitchTarget=camCtrl.pitch=.025;
+    }
+    if(location.hash==='#walk-library') readWalk.approach();
+    if(location.hash==='#moruo') {
+      window.__setPresetView([719,42,-34],[703.5,34,-66],camera.aspect<1?62:49);
+      if(landmarks.labelsVisible)document.getElementById('btnLabels').click();
+      const btn=document.createElement('button');
+      btn.textContent='对比原版';
+      btn.style.cssText='position:fixed;bottom:62px;right:6%;border:1px solid #d4b99b;color:#73442a;background:#fff8ec;padding:9px 17px;z-index:6000;border-radius:24px;cursor:pointer';
+      btn.onclick=()=>{const useOld=libraryLOD.state.mode==='auto';libraryLOD.state.mode=useOld?'original':'auto';btn.textContent=useOld?'查看新版':'对比原版';libraryLOD.update()};
+      document.body.append(btn);
+      const syncButton=()=>{btn.hidden=camCtrl.mode!=='overview'||panoViewer.active||!!interiors.current||ui.activeView!=='campus'||libraryLOD.state.distance>78||libraryLOD.state.status!=='ready'};
+      syncButton();setInterval(syncButton,350);
+    }
   }, 1200);
 }
 

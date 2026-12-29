@@ -367,22 +367,22 @@ export class CameraController {
   getWalkSurfaceY(x, z) {
     const deck = this.campus.deckAt(x,z);
     if (deck) return deck.topY;
-    let gy = Math.max(this.terrain.sampleOfficialY(x, z), this.terrain.sampleTerrainMeshY ? this.terrain.sampleTerrainMeshY(x, z) : -1e9);
+    let gy = this.terrain.sampleTerrainMeshY(x,z);
     if (this.campus && typeof this.campus.roadHeightAt === 'function') {
       const ry = this.campus.roadHeightAt(x, z);
       if (ry !== null && ry !== undefined && ry > gy) gy = ry;
     }
     const sidewalk=this.campus.sidewalkHeightAt(x,z);
     if(sidewalk!==null)gy=Math.max(gy,sidewalk);
-    // 石梯踏步与过渡石板可踩（仅接受脚底下 0.85m 内可踏上高度，避免隔层瞬移）
+    // 索引只含实心踏步、桥面衔接和平台。用实体顶面落脚，坡地台基下的土面可能低数米。
     const k = Math.floor(x / 10) + ',' + Math.floor(z / 10);
     const cand = this.stairStepBuckets.get(k) || [];
     for (const s of cand) {
       const dx = x - s.cx, dz = z - s.cz;
       const co = Math.cos(s.rot || 0), si = Math.sin(s.rot || 0);
       const u = dx * co - dz * si, v = dx * si + dz * co;
-      if (Math.abs(u) <= (s.w || 3) * 0.5 + 0.12 && Math.abs(v) <= (s.depth || 1) * 0.5 + 0.12) {
-        if (s.topY <= gy + 0.85 && s.topY > gy) gy = s.topY;
+      if (Math.abs(u) <= (s.w || 3) * 0.5 + 0.005 && Math.abs(v) <= (s.depth || 1) * 0.5 + 0.005) {
+        if (s.topY > gy) gy = s.topY;
       }
     }
     return gy;
@@ -427,7 +427,7 @@ export class CameraController {
       const sx = this.walkPos.x - fx * d * cosP;
       const sz = this.walkPos.z - fz * d * cosP;
       const hbCam = this.terrain.pointInBuildingOBB(sx, sz, true);
-      if ((hbCam && hbCam.cat !== 'gate') || (this.campus && this.campus.pointInVestibuleOBB && this.campus.pointInVestibuleOBB(sx, sz))) {
+      if (this.campus.blocksWalk(sx,sz) || (hbCam && hbCam.cat !== 'gate') || (this.campus && this.campus.pointInVestibuleOBB && this.campus.pointInVestibuleOBB(sx, sz))) {
         safeDist = Math.max(0.75, ((s - 1) / 8) * maxDist);
         break;
       }

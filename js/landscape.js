@@ -367,12 +367,12 @@ export function crownGeometry(spire) {
     }
   }
   if(spire){
-    for(let i=0;i<6;i++) spray(i*2.4,.51,.34+.042*i,1.12,.68,.65,1.02);
+    for(let i=0;i<5;i++) spray(i*2.51,.51,.34+.042*i,1.12,.68,.65,1.02);
     spray(0,.02,.82,.76,.42,.2,1.08);
     spray(1.57,.02,.82,.76,.42,.2,1.08);
   } else {
-    for(let i=0;i<7;i++) spray(i*2.4,.68+.07*Math.sin(i*2),-.09+.24*Math.cos(i*3),1.39,1.35,.17+.42*(i%2),.94+.06*(i%4));
-    for(let i=0;i<3;i++) spray(i*2.1,.38,.61+.05*i,1.46,.78,1.03,1.05);
+    for(let i=0;i<5;i++) spray(i*2.51,.68+.07*Math.sin(i*2),-.09+.24*Math.cos(i*3),1.39,1.35,.17+.42*(i%2),.94+.06*(i%4));
+    for(let i=0;i<2;i++) spray(i*2.92,.38,.61+.05*i,1.46,.78,1.03,1.05);
   }
   const geo=new THREE.BufferGeometry();
   for(const [name,arr,n] of [['position',pos,3],['normal',norm,3],['color',colors,3],['uv',uv,2]])

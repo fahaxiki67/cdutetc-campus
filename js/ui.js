@@ -742,6 +742,13 @@ export class UISystem {
     banner.innerHTML = done
       ? `<strong>🏆 恭喜集齐 ${total}/${total} 位校园向导！</strong><br>已解锁限定金边红章「成理工程全校通」，可在「校友明信片」中盖章留念。`
       : `<strong>🎒 校园寻访进度：${visCnt} / ${total}</strong><br>漫步走近楼前向导会转身挥手并分享校园彩蛋，集齐 ${total} 位解锁限定「成理工程全校通」金边明信片印章。`;
+    if(this.readingQuest&&this.camCtrl.mode==='walk'){
+      const first=document.createElement('button');
+      first.className='quest-card';
+      first.textContent=this.readingQuest.step()+'　·　前往图书馆正门';
+      first.onclick=()=>this.readingQuest.approach();
+      body.appendChild(first);
+    }
     body.appendChild(banner);
 
     if (gs.guideLineGroup && gs.guideLineGroup.visible) {
