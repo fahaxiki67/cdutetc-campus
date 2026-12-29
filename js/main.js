@@ -1,20 +1,20 @@
-import {libraryWalk} from './library-walk.js?v=22';
-import {installBuildingLOD} from './building-lod.js?v=22';
+import {libraryWalk} from './library-walk.js?v=23';
+import {installBuildingLOD} from './building-lod.js?v=23';
 // 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋）
-import { finishLandscape, lakeReflection } from './landscape.js?v=22';
+import { finishLandscape, lakeReflection } from './landscape.js?v=23';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=22';
-import { CampusBuilder } from './campus.js?v=22';
-import { CameraController, isPortraitMobile } from './controls.js?v=22';
-import { InteriorManager } from './interiors.js?v=22';
-import { CampusLife } from './life.js?v=22';
-import { PanoViewer } from './pano.js?v=22';
-import { LandmarkManager } from './landmarks.js?v=22';
-import { UISystem, escapeHtml } from './ui.js?v=22';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=22';
-import { CampusAtmosphere } from './atmosphere.js?v=22';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=22';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=22';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=23';
+import { CampusBuilder } from './campus.js?v=23';
+import { CameraController, isPortraitMobile } from './controls.js?v=23';
+import { InteriorManager } from './interiors.js?v=23';
+import { CampusLife } from './life.js?v=23';
+import { PanoViewer } from './pano.js?v=23';
+import { LandmarkManager } from './landmarks.js?v=23';
+import { UISystem, escapeHtml } from './ui.js?v=23';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=23';
+import { CampusAtmosphere } from './atmosphere.js?v=23';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=23';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=23';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -164,7 +164,7 @@ async function boot() {
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=22，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=23，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -678,7 +678,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=22" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=23" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -1030,7 +1030,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=22'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=23'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1629,7 +1629,7 @@ async function boot() {
   }
 
   readWalk=libraryWalk({camCtrl,interiors,walkAvatar,worldRoot,camera,campus,ui,enterInterior,exitInterior,syncModeUI,updateInteriorBarText,switchMode});
-  const buildingLOD=installBuildingLOD({campus,camera,bundle,worldRoot});
+  const buildingLOD=installBuildingLOD({campus,camera,bundle,worldRoot,isMobile:mobile});
   const libraryLOD=buildingLOD.libraryLOD;
   function animate(now) {
     requestAnimationFrame(animate);
@@ -1922,8 +1922,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=22'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=22'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=23'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=23'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -2118,7 +2118,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=22') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=23') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');
@@ -2447,7 +2447,7 @@ async function boot() {
       btn.style.cssText='position:fixed;bottom:62px;right:6%;border:1px solid #d4b99b;color:#73442a;background:#fff8ec;padding:9px 17px;z-index:6000;border-radius:24px;cursor:pointer';
       btn.onclick=()=>{const useOld=libraryLOD.state.mode==='auto';libraryLOD.state.mode=useOld?'original':'auto';btn.textContent=useOld?'查看新版':'对比原版';libraryLOD.update()};
       document.body.append(btn);
-      const syncButton=()=>{btn.hidden=camCtrl.mode!=='overview'||panoViewer.active||!!interiors.current||ui.activeView!=='campus'||libraryLOD.state.distance>78||libraryLOD.state.status!=='ready'};
+      const syncButton=()=>{btn.hidden=camCtrl.mode!=='overview'||panoViewer.active||!!interiors.current||ui.activeView!=='campus'||libraryLOD.state.distance>(libraryLOD.state.farM||380)||libraryLOD.state.status!=='ready'};
       syncButton();setInterval(syncButton,350);
     }
   }, 1200);

@@ -1,42 +1,63 @@
 import * as THREE from 'three';
 
-// 通用多建筑近景按需 LOD 引擎（支持全校核心地标分批接入）
-// 冷启动 0 额外 drawCall / 0 额外纹理；走近 (<60m) 按需加载轻量化单位立方体 GLB 并隐藏原合批槽位，
-// 远离 (>78m) 自动回退原合批模型；同一时刻最多活跃 <= 3 栋以严守移动端显存与绘制上限。
+// 通用多建筑按需精细 LOD 引擎（全校 52 栋主力实体建筑全覆盖）
+// 冷启动高空总览 0 额外 drawCall / 0 额外纹理；进入正常漫游与中远距离（桌面 320m / 手机 160m）
+// 全范围平滑切换轻量化单位立方体精细 GLB（不再 60m 就退回粗模），仅在极高空鸟瞰（桌面 >380m / 手机 >200m）回退合批。
 
 export const LOD_BUILDING_REGISTRY = [
-  { id: 'bld_lib',            url: '../assets/moruo-exterior.glb?v=22',       nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_t1',             url: '../assets/models/bld_t1.glb?v=22',        nearM: 60, farM: 78, heightBias: 12 },
-  { id: 'bld_t2',             url: '../assets/models/bld_t2.glb?v=22',        nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_t3',             url: '../assets/models/bld_t3.glb?v=22',        nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_t4',             url: '../assets/models/bld_t4.glb?v=22',        nearM: 60, farM: 78, heightBias: 6 },
-  { id: 'bld_museum',         url: '../assets/models/bld_museum.glb?v=22',    nearM: 60, farM: 78, heightBias: 7 },
-  { id: 'bld_lab_engtrain',   url: '../assets/models/bld_lab_engtrain.glb?v=22', nearM: 60, farM: 78, heightBias: 9 },
-  { id: 'bld_nuc_lab',        url: '../assets/models/bld_nuc_lab.glb?v=22',   nearM: 60, farM: 78, heightBias: 8 },
-  { id: 'bld_gate_west_main', url: '../assets/models/bld_gate_west_main.glb?v=22', nearM: 60, farM: 78, heightBias: 6 },
-  { id: 'bld_t6',             url: '../assets/models/bld_t6.glb?v=22',        nearM: 60, farM: 78, heightBias: 6 },
-  { id: 'bld_t7',             url: '../assets/models/bld_t7.glb?v=22',        nearM: 60, farM: 78, heightBias: 6 },
-  { id: 'bld_t8',             url: '../assets/models/bld_t8.glb?v=22',        nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_track_stand',    url: '../assets/models/bld_track_stand.glb?v=22', nearM: 60, farM: 78, heightBias: 5 },
-  { id: 'bld_canteen2',       url: '../assets/models/bld_canteen2.glb?v=22',  nearM: 60, farM: 78, heightBias: 5 },
-  { id: 'bld_canteen_chenxi', url: '../assets/models/bld_canteen_chenxi.glb?v=22', nearM: 60, farM: 78, heightBias: 7 },
-  { id: 'bld_fl_e_h3',        url: '../assets/models/bld_fl_e_h3.glb?v=22',   nearM: 60, farM: 78, heightBias: 5 },
-  { id: 'bld_gym_blue',       url: '../assets/models/bld_gym_blue.glb?v=22',  nearM: 60, farM: 78, heightBias: 6 },
-  { id: 'bld_clinic_585',     url: '../assets/models/bld_clinic_585.glb?v=22', nearM: 60, farM: 78, heightBias: 5 },
-  { id: 'bld_gym_dome',       url: '../assets/models/bld_gym_dome.glb?v=22',  nearM: 60, farM: 78, heightBias: 7 },
-  { id: 'bld_canteen_lake',   url: '../assets/models/bld_canteen_lake.glb?v=22', nearM: 60, farM: 78, heightBias: 5 },
-  { id: 'bld_pavilion_lake',  url: '../assets/models/bld_pavilion_lake.glb?v=22', nearM: 60, farM: 78, heightBias: 3 },
-  { id: 'bld_gate_south_main', url: '../assets/models/bld_gate_south_main.glb?v=22', nearM: 60, farM: 78, heightBias: 4 },
-  { id: 'bld_gate_east_main', url: '../assets/models/bld_gate_east_main.glb?v=22', nearM: 60, farM: 78, heightBias: 4 },
-  { id: 'bld_bmy_nw',         url: '../assets/models/bld_bmy_nw.glb?v=22',    nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_bmy_wm',         url: '../assets/models/bld_bmy_wm.glb?v=22',    nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_bmy_ws',         url: '../assets/models/bld_bmy_ws.glb?v=22',    nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_bmy_en',         url: '../assets/models/bld_bmy_en.glb?v=22',    nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_bmy_em',         url: '../assets/models/bld_bmy_em.glb?v=22',    nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_bmy_es',         url: '../assets/models/bld_bmy_es.glb?v=22',    nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_cxy_w',          url: '../assets/models/bld_cxy_w.glb?v=22',     nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_cxy_m',          url: '../assets/models/bld_cxy_m.glb?v=22',     nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_cxy_e',          url: '../assets/models/bld_cxy_e.glb?v=22',     nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_lib',            url: '../assets/moruo-exterior.glb?v=23',       heightBias: 10 },
+  { id: 'bld_t1',             url: '../assets/models/bld_t1.glb?v=23',        heightBias: 12 },
+  { id: 'bld_t2',             url: '../assets/models/bld_t2.glb?v=23',        heightBias: 10 },
+  { id: 'bld_t3',             url: '../assets/models/bld_t3.glb?v=23',        heightBias: 10 },
+  { id: 'bld_t4',             url: '../assets/models/bld_t4.glb?v=23',        heightBias: 6 },
+  { id: 'bld_museum',         url: '../assets/models/bld_museum.glb?v=23',    heightBias: 7 },
+  { id: 'bld_lab_engtrain',   url: '../assets/models/bld_lab_engtrain.glb?v=23', heightBias: 9 },
+  { id: 'bld_nuc_lab',        url: '../assets/models/bld_nuc_lab.glb?v=23',   heightBias: 8 },
+  { id: 'bld_gate_west_main', url: '../assets/models/bld_gate_west_main.glb?v=23', heightBias: 6 },
+  { id: 'bld_t6',             url: '../assets/models/bld_t6.glb?v=23',        heightBias: 6 },
+  { id: 'bld_t7',             url: '../assets/models/bld_t7.glb?v=23',        heightBias: 6 },
+  { id: 'bld_t8',             url: '../assets/models/bld_t8.glb?v=23',        heightBias: 10 },
+  { id: 'bld_track_stand',    url: '../assets/models/bld_track_stand.glb?v=23', heightBias: 5 },
+  { id: 'bld_canteen2',       url: '../assets/models/bld_canteen2.glb?v=23',  heightBias: 5 },
+  { id: 'bld_canteen_chenxi', url: '../assets/models/bld_canteen_chenxi.glb?v=23', heightBias: 7 },
+  { id: 'bld_fl_e_h3',        url: '../assets/models/bld_fl_e_h3.glb?v=23',   heightBias: 5 },
+  { id: 'bld_gym_blue',       url: '../assets/models/bld_gym_blue.glb?v=23',  heightBias: 6 },
+  { id: 'bld_clinic_585',     url: '../assets/models/bld_clinic_585.glb?v=23', heightBias: 5 },
+  { id: 'bld_gym_dome',       url: '../assets/models/bld_gym_dome.glb?v=23',  heightBias: 7 },
+  { id: 'bld_canteen_lake',   url: '../assets/models/bld_canteen_lake.glb?v=23', heightBias: 5 },
+  { id: 'bld_pavilion_lake',  url: '../assets/models/bld_pavilion_lake.glb?v=23', heightBias: 3 },
+  { id: 'bld_gate_south_main', url: '../assets/models/bld_gate_south_main.glb?v=23', heightBias: 4 },
+  { id: 'bld_gate_east_main', url: '../assets/models/bld_gate_east_main.glb?v=23', heightBias: 4 },
+  { id: 'bld_bmy_nw',         url: '../assets/models/bld_bmy_nw.glb?v=23',    heightBias: 10 },
+  { id: 'bld_bmy_wm',         url: '../assets/models/bld_bmy_wm.glb?v=23',    heightBias: 10 },
+  { id: 'bld_bmy_ws',         url: '../assets/models/bld_bmy_ws.glb?v=23',    heightBias: 10 },
+  { id: 'bld_bmy_en',         url: '../assets/models/bld_bmy_en.glb?v=23',    heightBias: 10 },
+  { id: 'bld_bmy_em',         url: '../assets/models/bld_bmy_em.glb?v=23',    heightBias: 10 },
+  { id: 'bld_bmy_es',         url: '../assets/models/bld_bmy_es.glb?v=23',    heightBias: 10 },
+  { id: 'bld_cxy_w',          url: '../assets/models/bld_cxy_w.glb?v=23',     heightBias: 10 },
+  { id: 'bld_cxy_m',          url: '../assets/models/bld_cxy_m.glb?v=23',     heightBias: 10 },
+  { id: 'bld_cxy_e',          url: '../assets/models/bld_cxy_e.glb?v=23',     heightBias: 10 },
+  { id: 'bld_fl_a',           url: '../assets/models/bld_fl_a.glb?v=23',      heightBias: 10 },
+  { id: 'bld_fl_c',           url: '../assets/models/bld_fl_c.glb?v=23',      heightBias: 10 },
+  { id: 'bld_fl_d',           url: '../assets/models/bld_fl_d.glb?v=23',      heightBias: 10 },
+  { id: 'bld_fl_e',           url: '../assets/models/bld_fl_e.glb?v=23',      heightBias: 10 },
+  { id: 'bld_fl_nw',          url: '../assets/models/bld_fl_nw.glb?v=23',     heightBias: 8 },
+  { id: 'bld_fl_court',       url: '../assets/models/bld_fl_court.glb?v=23',  heightBias: 10 },
+  { id: 'bld_fl_mid_s',       url: '../assets/models/bld_fl_mid_s.glb?v=23',  heightBias: 10 },
+  { id: 'bld_fl_s',           url: '../assets/models/bld_fl_s.glb?v=23',      heightBias: 10 },
+  { id: 'bld_fl_se1',         url: '../assets/models/bld_fl_se1.glb?v=23',    heightBias: 10 },
+  { id: 'bld_fl_e_n1',        url: '../assets/models/bld_fl_e_n1.glb?v=23',   heightBias: 10 },
+  { id: 'bld_wj_n_w1',        url: '../assets/models/bld_wj_n_w1.glb?v=23',   heightBias: 11 },
+  { id: 'bld_wj_nw_slope',    url: '../assets/models/bld_wj_nw_slope.glb?v=23', heightBias: 11 },
+  { id: 'bld_wj_w_red',       url: '../assets/models/bld_wj_w_red.glb?v=23',  heightBias: 11 },
+  { id: 'bld_wj_n_big',       url: '../assets/models/bld_wj_n_big.glb?v=23',  heightBias: 11 },
+  { id: 'bld_wj_n_mid_h',     url: '../assets/models/bld_wj_n_mid_h.glb?v=23', heightBias: 11 },
+  { id: 'bld_wj_n_e_sq',      url: '../assets/models/bld_wj_n_e_sq.glb?v=23', heightBias: 11 },
+  { id: 'bld_wj_c_north',     url: '../assets/models/bld_wj_c_north.glb?v=23', heightBias: 11 },
+  { id: 'bld_wj_c_south',     url: '../assets/models/bld_wj_c_south.glb?v=23', heightBias: 11 },
+  { id: 'bld_wj_pink',        url: '../assets/models/bld_wj_pink.glb?v=23',   heightBias: 11 },
+  { id: 'bld_wj_e_slope',     url: '../assets/models/bld_wj_e_slope.glb?v=23', heightBias: 11 },
+  { id: 'bld_wj_51',          url: '../assets/models/bld_wj_51.glb?v=23',     heightBias: 11 },
 ];
 
 const LOD_ID_SET = new Set(LOD_BUILDING_REGISTRY.map(r => r.id));
@@ -66,10 +87,13 @@ export function rememberBuildingSlot(mesh, index, matrix) {
 export const rememberLibrary = rememberBuildingSlot;
 
 const HIDDEN_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
-const MAX_ACTIVE_BUILDINGS = 3;
-const MAX_CACHED_MODELS = 8;
+const MAX_CONCURRENT_LOADS = 4;
 
-export function installBuildingLOD({ campus, camera, bundle, worldRoot }) {
+export function installBuildingLOD({ campus, camera, bundle, worldRoot, isMobile = false }) {
+  const defaultNearM = isMobile ? 160 : 320;
+  const defaultFarM = isMobile ? 200 : 380;
+  const maxActiveBuildings = isMobile ? 10 : 24;
+  const maxCachedModels = isMobile ? 16 : 36;
   const original = campus.libraryBatch;
   const parentGroup = (original && original.parent) || worldRoot;
   const lodRoot = new THREE.Group();
@@ -81,7 +105,7 @@ export function installBuildingLOD({ campus, camera, bundle, worldRoot }) {
   let gltfLoaderPromise = null;
   function getLoader() {
     if (!gltfLoaderPromise) {
-      gltfLoaderPromise = import('../vendor/loaders/GLTFLoader.js?v=22')
+      gltfLoaderPromise = import('../vendor/loaders/GLTFLoader.js?v=23')
         .then(m => new m.GLTFLoader());
     }
     return gltfLoaderPromise;
@@ -89,15 +113,18 @@ export function installBuildingLOD({ campus, camera, bundle, worldRoot }) {
 
   const entries = new Map();
   let useSeq = 0;
+  let inFlightLoads = 0;
 
   for (const cfg of LOD_BUILDING_REGISTRY) {
     const b = bundle.buildings.find(item => item.id === cfg.id);
     if (!b) continue;
     const perMesh = slotsByBid.get(cfg.id) || new Map();
     const slotCount = [...perMesh.values()].reduce((n, arr) => n + arr.length, 0);
+    const nearM = cfg.nearM ?? defaultNearM;
+    const farM = cfg.farM ?? defaultFarM;
     const entry = {
       id: cfg.id,
-      cfg,
+      cfg: { ...cfg, nearM, farM },
       b,
       perMesh,
       group: null,
@@ -111,6 +138,8 @@ export function installBuildingLOD({ campus, camera, bundle, worldRoot }) {
         status: 'idle',
         distance: Infinity,
         count: slotCount,
+        nearM,
+        farM,
       },
     };
     entries.set(cfg.id, entry);
@@ -162,17 +191,16 @@ export function installBuildingLOD({ campus, camera, bundle, worldRoot }) {
 
   function pruneCacheIfNeeded() {
     const loaded = [...entries.values()].filter(e => e.group !== null);
-    if (loaded.length <= MAX_CACHED_MODELS) return;
+    if (loaded.length <= maxCachedModels) return;
     const evictable = loaded.filter(e => !e.state.near).sort((a, b) => a.lastUsed - b.lastUsed);
-    while (loaded.length - (loaded.length - evictable.length) > 0 &&
-           [...entries.values()].filter(e => e.group !== null).length > MAX_CACHED_MODELS &&
-           evictable.length > 0) {
+    while ([...entries.values()].filter(e => e.group !== null).length > maxCachedModels && evictable.length > 0) {
       disposeEntryModel(evictable.shift());
     }
   }
 
   async function loadEntry(entry) {
     entry.state.status = 'loading';
+    inFlightLoads++;
     try {
       if (!original?.geometry || !original?.material) {
         throw new Error('missing shared landmark batch');
@@ -252,6 +280,8 @@ export function installBuildingLOD({ campus, camera, bundle, worldRoot }) {
       entry.state.status = 'fallback';
       entry.retryAt = performance.now() + 30000;
       console.warn(`建筑 ${entry.id} 近景保留原模型`, err);
+    } finally {
+      inFlightLoads = Math.max(0, inFlightLoads - 1);
     }
   }
 
@@ -267,15 +297,18 @@ export function installBuildingLOD({ campus, camera, bundle, worldRoot }) {
       if (eligible) candidates.push(entry);
     }
 
-    // 严格按距离最近排序，活跃上限 <= MAX_ACTIVE_BUILDINGS (3)
+    // 严格按距离最近排序，桌面最多活跃 24 栋、手机最多 10 栋；并发拉取限 4 栋防瞬时网络峰值
     candidates.sort((a, b) => a.state.distance - b.state.distance);
-    const activeSet = new Set(candidates.slice(0, MAX_ACTIVE_BUILDINGS).map(e => e.id));
+    const activeList = candidates.slice(0, maxActiveBuildings);
+    const activeSet = new Set(activeList.map(e => e.id));
 
-    for (const entry of entries.values()) {
-      const wantActive = activeSet.has(entry.id);
-      if (wantActive && !entry.group && entry.state.status !== 'loading' && now >= entry.retryAt) {
+    for (const entry of activeList) {
+      if (!entry.group && entry.state.status !== 'loading' && now >= entry.retryAt && inFlightLoads < MAX_CONCURRENT_LOADS) {
         loadEntry(entry);
       }
+    }
+    for (const entry of entries.values()) {
+      const wantActive = activeSet.has(entry.id);
       if (entry.group) {
         setEntryVisible(entry, wantActive);
       }
@@ -306,7 +339,9 @@ export function installBuildingLOD({ campus, camera, bundle, worldRoot }) {
       slots: e.state.count,
     }));
     return {
-      maxActive: MAX_ACTIVE_BUILDINGS,
+      maxActive: maxActiveBuildings,
+      nearM: defaultNearM,
+      farM: defaultFarM,
       activeIds: list.filter(x => x.near).map(x => x.id),
       loadedIds: list.filter(x => x.status === 'ready').map(x => x.id),
       buildings: list,

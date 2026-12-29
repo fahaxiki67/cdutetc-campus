@@ -307,9 +307,9 @@ export function finishLandscape(root, terrain, campus, landmarks) {
         vec2 gap=min(vSite.xz-vec2(-180.,-700.),vec2(1620.,800.)-vSite.xz);
         float edge=1.-smoothstep(0.,160.,min(gap.x,gap.y));
         float aerial=smoothstep(90.,550.,cameraPosition.y);
-        float outer=smoothstep(520.,825.,length((vSite.xz-vec2(492.,-105.))*vec2(.96,1.38)));
-        float veil=max(edge,outer*aerial*.92);
-        veil=max(veil,(1.-aerial)*smoothstep(185.,1090.,vFogDepth)*.62);
+        float outer=smoothstep(560.,860.,length((vSite.xz-vec2(492.,-105.))*vec2(.96,1.38)));
+        float veil=max(edge,outer*aerial*.88);
+        veil=max(veil,(1.-aerial)*smoothstep(420.,1350.,vFogDepth)*.35);
         gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(uMist,1.)).rgb,veil);
       `);
     };
