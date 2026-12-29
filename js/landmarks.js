@@ -1,8 +1,8 @@
-import {rememberLibrary} from './library-detail.js?v=16';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=17';
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=16';
-import { EXEMPT_CATS } from './terrain.js?v=16';
+import { cleanText } from './text_utils.js?v=17';
+import { EXEMPT_CATS } from './terrain.js?v=17';
 
 class SignAtlas {
   constructor() {
@@ -349,7 +349,7 @@ export class LandmarkManager {
     const key = mat.uuid + '_' + geo.uuid;
     let b = this.buckets.get(key);
     if (!b) { b = { mat, geo, mats: [], trackRail: trackRail && geo === this.unitBox }; this.buckets.set(key, b); }
-    if(this._libraryBody)matrix.libraryFacade=true;
+    if(this._lodBid)matrix.lodBid=this._lodBid;
     b.mats.push(matrix);
     if (trackRail && geo === this.unitBox) this.landmarkRailQuats.push(matrix);
   }
@@ -476,7 +476,7 @@ export class LandmarkManager {
     for (const b of [...this.buckets.values(), ...shared.values()]) {
       if (!b.mats.length) continue;
       const im = new THREE.InstancedMesh(b.geo, b.mat, b.mats.length);
-      b.mats.forEach((m,i)=>{im.setMatrixAt(i,m);rememberLibrary(im,i,m);});
+      b.mats.forEach((m,i)=>{im.setMatrixAt(i,m);rememberBuildingSlot(im,i,m);});
       if (b.colors && b.geo === this.unitBox) this.campus.libraryBatch = im;
       if (b.colors) b.colors.forEach((c,i)=>im.setColorAt(i,c));
       im.instanceMatrix.needsUpdate = true;
@@ -1047,7 +1047,7 @@ export class LandmarkManager {
       this._pushShrubBall(potGreen, px, pg + 1.02, pz, 1.15, 1.08, 1.15);
     }
 
-    this._libraryBody=true;
+    this._lodBid='bld_lib';
     // 通高框架 8 根方柱 + 柱础 + 左右两榀石梁（绝不横穿门斗中轴线）
     const col = lb.colonnade;
     if (col) {
@@ -1125,7 +1125,7 @@ export class LandmarkManager {
       const [px, , pz] = this._bLocalToWorld(b, lx, 0, b.d * 0.5 + 0.06);
       this._pushBox(this.mStoneWhite, px, b.baseRelY + b.h * 0.5, pz, 0.65, b.h - 0.5, 0.18, 0, b.rot || 0, 0);
     }
-    this._libraryBody=false;
+    this._lodBid=null;
   }
 
   // ---------------- 3. 核聚变博物馆 ----------------
@@ -1238,6 +1238,7 @@ export class LandmarkManager {
     for (const b of this.bundle.buildings) {
       const id=b.id.slice(4),cap=this._findMainCap(b.id);
       if (!cap || b.zone==='outside' && id!=='clinic_585') continue;
+      this._lodBid = isLodBuilding(b.id) ? b.id : null;
       const door=(x,y,z,w,h,d,mat)=>{
         const p=this._dgLocalToWorld(b,cap,x,y,z);
         this._pushBox(mat,p.x,p.y,p.z,w,h,d,0,p.yaw);
@@ -1347,6 +1348,7 @@ export class LandmarkManager {
         for(const i of [-1,1]) door(i*22.2,7.65,-1.86,15,2.9,.35,glass);
         for(let i=-5;i<=5;i++) if(Math.abs(i)>=3) door(i*5.7,7.65,-1.5,.24,3,.47,cream);
       }
+      this._lodBid = null;
     }
     for(const b of this.bundle.landmarkFootprints) {
       if (b.id === 'bld_conference') continue;

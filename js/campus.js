@@ -1,11 +1,11 @@
-import {finishRoadBed,smoothRows} from './grade.js?v=16';
-import {buildDormWalls} from './dorm-walls.js?v=16';
-import {rememberLibrary} from './library-detail.js?v=16';
+import {finishRoadBed,smoothRows} from './grade.js?v=17';
+import {buildDormWalls} from './dorm-walls.js?v=17';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=17';
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
-import { crownGeometry, leafTexture } from './landscape.js?v=16';
+import { crownGeometry, leafTexture } from './landscape.js?v=17';
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=16';
+import { EXEMPT_CATS } from './terrain.js?v=17';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -91,7 +91,7 @@ export class CampusBuilder {
     const loadRepeat = (file, rx = 1, ry = 1) => {
       const key = file + '|' + rx + '|' + ry;
       if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
-      const tex = loader.load(base + 'textures/' + file + '?v=16');
+      const tex = loader.load(base + 'textures/' + file + '?v=17');
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -308,7 +308,7 @@ export class CampusBuilder {
         new THREE.Vector3(sx, sy, sz)
       );
       const world = new THREE.Matrix4().multiplyMatrices(parent.matrixWorld, local);
-    if (this._libraryBody) world.libraryFacade = true;
+    if (this._lodBid) world.lodBid = this._lodBid;
       let bucket = this._staticBoxBuckets.get(mat.uuid);
       if (!bucket) { bucket = { mat, matrices: [] }; this._staticBoxBuckets.set(mat.uuid, bucket); }
       if(this._libraryLeaf)world.libraryLeaf=this._libraryLeaf;
@@ -333,7 +333,7 @@ export class CampusBuilder {
       new THREE.Vector3(sx, sy, sz)
     );
     const world = new THREE.Matrix4().multiplyMatrices(parent.matrixWorld, local);
-    if (this._libraryBody) world.libraryFacade = true;
+    if (this._lodBid) world.lodBid = this._lodBid;
     const k = geo.uuid + '_' + mat.uuid;
     if (!this._geoInstBuckets.has(k)) this._geoInstBuckets.set(k, { geo, mat, matrices: [] });
     this._geoInstBuckets.get(k).matrices.push(world);
@@ -344,7 +344,7 @@ export class CampusBuilder {
       if (!bucket.matrices.length) continue;
       const geo=bucket.mat.userData.baseColorHex?this.geoPool.facade:this.geoPool.unitBox;
       const im = new THREE.InstancedMesh(geo, bucket.mat, bucket.matrices.length);
-      bucket.matrices.forEach((m, i) => {im.setMatrixAt(i, m); rememberLibrary(im,i,m); if(m.libraryLeaf)(this.libraryLeaves??=[]).push([im,i,m,m.libraryLeaf]);});
+      bucket.matrices.forEach((m, i) => {im.setMatrixAt(i, m); rememberBuildingSlot(im,i,m); if(m.libraryLeaf)(this.libraryLeaves??=[]).push([im,i,m,m.libraryLeaf]);});
       im.instanceMatrix.needsUpdate = true;
       im.castShadow = true;
       im.receiveShadow = true;
@@ -355,7 +355,7 @@ export class CampusBuilder {
     for (const bucket of this._geoInstBuckets.values()) {
       if (!bucket.matrices.length) continue;
       const im = new THREE.InstancedMesh(bucket.geo, bucket.mat, bucket.matrices.length);
-      bucket.matrices.forEach((m, i) => {im.setMatrixAt(i, m); rememberLibrary(im,i,m);});
+      bucket.matrices.forEach((m, i) => {im.setMatrixAt(i, m); rememberBuildingSlot(im,i,m);});
       im.instanceMatrix.needsUpdate = true;
       im.receiveShadow = true;
       im.castShadow = bucket.geo===this.geoPool.tileRoof || bucket.geo===this.geoPool.roofPrism;
@@ -1585,7 +1585,7 @@ export class CampusBuilder {
         }
       }
 
-      this._libraryBody = b.id === 'bld_lib';
+      this._lodBid = isLodBuilding(b.id) ? b.id : null;
       const skipBody = b.cat === 'gate' || b.cat === 'monument';
       if (!skipBody) {
         this._addBox(group, wallMat, 0, baseY + b.h * 0.5, 0, b.w, b.h, b.d);
@@ -1751,7 +1751,7 @@ export class CampusBuilder {
         }
       }
 
-      this._libraryBody = false;
+      this._lodBid = null;
       // 全部非豁免建筑：按 doorVestibuleCapsV2 生成深嵌实心玻璃门斗（校门与卧石另建实体）
       for (const cap of (this._doorCapsByBid.get(b.id) || [])) {
         this._buildSolidDoorVestibule(group, b, st, cap);
@@ -1759,6 +1759,7 @@ export class CampusBuilder {
 
       // 教学楼一楼架空通透柱廊连廊＋侧边明黄折跑室外楼梯＋中间主入口双跑直上二楼大楼梯（对照实拍图8/图9与3/4/7教全景）
       if (!isOutsideBg && ['bld_t1', 'bld_t2', 'bld_t3', 'bld_t4', 'bld_t6', 'bld_t7', 'bld_t8'].includes(b.id)) {
+        this._lodBid = isLodBuilding(b.id) ? b.id : null;
         const mainCaps = this._doorCapsByBid.get(b.id) || [];
         const longAlongZ = b.d > b.w;
         const fAxis = longAlongZ ? 'x' : 'z';
@@ -1868,6 +1869,7 @@ export class CampusBuilder {
             }
           }
         }
+        this._lodBid = null;
       }
     }
   }
@@ -1880,7 +1882,7 @@ export class CampusBuilder {
       new THREE.Vector3(sx, sy, 1)
     );
     const matrix = new THREE.Matrix4().multiplyMatrices(parent.matrixWorld, local);
-    if(this._libraryBody) matrix.libraryFacade=true;
+    if(this._lodBid) matrix.lodBid=this._lodBid;
     this.windowMatrices.push(matrix);
   }
 
@@ -1891,7 +1893,7 @@ export class CampusBuilder {
     const im = new THREE.InstancedMesh(this.geoPool.quadXY, mat, this.windowMatrices.length);
     const tint = new THREE.Color();
     this.windowMatrices.forEach((m, i) => {
-      rememberLibrary(im,i,m);
+      rememberBuildingSlot(im,i,m);
       im.setMatrixAt(i, m);
       const e=m.elements;
       const n=Math.sin(e[12]*12.91+e[13]*21.7+e[14]*4.53);
