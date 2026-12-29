@@ -1,22 +1,24 @@
-import {libraryWalk} from './library-walk.js?v=31';
-import {installBuildingLOD} from './building-lod.js?v=31';
-// 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋 + 跑酷金币与趣味图鉴 + 实景补图共建）
-import { finishLandscape, lakeReflection } from './landscape.js?v=31';
+import {libraryWalk} from './library-walk.js?v=32';
+import {installBuildingLOD} from './building-lod.js?v=32';
+// 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋 + 跑酷金币与趣味图鉴 + 实景补图共建 + 轻量多人同屏）
+import { finishLandscape, lakeReflection } from './landscape.js?v=32';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=31';
-import { CampusBuilder } from './campus.js?v=31';
-import { CameraController, isPortraitMobile } from './controls.js?v=31';
-import { InteriorManager } from './interiors.js?v=31';
-import { CampusLife } from './life.js?v=31';
-import { PanoViewer } from './pano.js?v=31';
-import { LandmarkManager } from './landmarks.js?v=31';
-import { UISystem, escapeHtml } from './ui.js?v=31';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=31';
-import { CampusAtmosphere } from './atmosphere.js?v=31';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=31';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=31';
-import { CampusParkourSystem } from './parkour.js?v=31';
-import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=31';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=32';
+import { CampusBuilder } from './campus.js?v=32';
+import { CameraController, isPortraitMobile } from './controls.js?v=32';
+import { InteriorManager } from './interiors.js?v=32';
+import { CampusLife } from './life.js?v=32';
+import { PanoViewer } from './pano.js?v=32';
+import { LandmarkManager } from './landmarks.js?v=32';
+import { UISystem, escapeHtml } from './ui.js?v=32';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=32';
+import { CampusAtmosphere } from './atmosphere.js?v=32';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=32';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=32';
+import { CampusParkourSystem } from './parkour.js?v=32';
+import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=32';
+import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=32';
+import { MultiplayerUI } from './multiplayer-ui.js?v=32';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -166,7 +168,7 @@ async function boot() {
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=31，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=32，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -654,6 +656,8 @@ async function boot() {
     closeModal('eraDiffModal');
     closeModal('interiorBasisModal');
     if (parkourSystem) parkourSystem.setVisible(false);
+    if (multiplayerUI) multiplayerUI.close();
+    if (multiplayerSystem && multiplayerSystem.status !== 'offline') multiplayerSystem.disconnect({ reason: '' });
 
     const de = dormEra || (interiorId === 'int_dorm' ? (document.getElementById('eraSelect').value || '2026') : '2026');
     interiors.autoTour = false;
@@ -745,7 +749,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=31" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=32" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -829,6 +833,8 @@ async function boot() {
     closeModal('aboutModal');
     closeModal('contributeModal');
     if (parkourSystem) parkourSystem.setVisible(false);
+    if (multiplayerUI) multiplayerUI.close();
+    if (multiplayerSystem && multiplayerSystem.status !== 'offline') multiplayerSystem.disconnect({ reason: '' });
     await panoViewer.open(panoId || null);
     camCtrl.mode = 'pano';
     landmarks.update(camera,0,{uiMode:'pano'});
@@ -875,6 +881,10 @@ async function boot() {
       const inWalkNow = (m === 'walk' && !interiors.current && !panoViewer.active);
       parkourSystem.setVisible(inWalkNow);
       if (inWalkNow) parkourSystem.ensureNearby(camCtrl.walkPos, camCtrl.walkYaw);
+    }
+    if (m !== 'walk') {
+      if (multiplayerUI) multiplayerUI.close();
+      if (multiplayerSystem && multiplayerSystem.status !== 'offline') multiplayerSystem.disconnect({ reason: '' });
     }
     landmarks.update(camera, 0.016, { uiMode: camCtrl.mode });
     syncModeUI();
@@ -1107,7 +1117,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=31'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=32'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1345,7 +1355,7 @@ async function boot() {
     const items = [
       ['全景俯瞰', '左键拖拽旋转 · 右键或左下磨砂小摇杆或方向键水平平移 · 滚轮缩放，一键归位看遍森林山地校园与明黄教学楼。'],
       ['自动导览', '10 处校园经典风景点平滑舒缓巡游，随时可拖动画面或切换模式接管。'],
-      ['🚶 南坡上山漫步', '默认从南坡下南门口出发，沿礼士路与好汉坡走上山！点「男」「女」和角色名选择 6 位师生（C 键轮换）。站定后拖动画面看各个角度，或点「绕一圈」自动环视，点「停在这」可暂停，再点「归位」返回。持续长按移动 2 秒可切入 5 倍速冲刺（中途拐弯换向不中断，松手即恢复），空格/右下键三连跳吃金币、撞破奇趣块收集 18 件成理与乐山趣味图鉴；V 键切换肩后或第一视角，走近 6 处真室内门洞按 E 或点击提示即可推门参观。'],
+      ['🚶 南坡上山漫步', '默认从南坡下南门口出发，沿礼士路与好汉坡走上山！点「男」「女」和角色名选择 6 位师生（C 键轮换）。站定后拖动画面看各个角度，或点「绕一圈」自动环视，点「停在这」可暂停，再点「归位」返回。持续长按移动 2 秒可切入 5 倍速冲刺（中途拐弯换向不中断，松手即恢复），空格/右下键三连跳吃金币、撞破奇趣块收集 18 件成理与乐山趣味图鉴；顶栏点「🌐 同屏」可与此刻同游校园的校友实时同屏漫步、挥手互动或传送同行；V 键切换肩后或第一视角，走近 6 处真室内门洞按 E 或点击提示即可推门参观。'],
       ['🎒 10 位楼前向导彩蛋', '西校门、图书馆、青年影院、一教、核聚变博物馆、二食堂、半亩园、操场、南坡早点铺、肖坝车站 10 位向导等你拜访，走近自动转身挥手、点亮金色指引线并触发专属彩蛋，集齐解锁限定「成理工程全校通」金边明信片印章。'],
       ['五态四季与沫若湖荷花', '默认盛夏浓荫，沫若湖荷叶田田、粉白荷花盛开，春樱、秋叶、冬雪、雷雨一键切换。'],
       ['2014 ↔ 2026 双年代', '一键重温 2011–2014 昔日母校记忆与 2026 今日母校新貌，宿舍内还可切换 2014 铁架上下铺与 2026 上床下桌。'],
@@ -1441,6 +1451,8 @@ async function boot() {
   (walkAlertStack || document.body).appendChild(pkToastEl);
   let pkToastTimer = null;
   let parkourSystem = null;
+  let multiplayerSystem = null;
+  let multiplayerUI = null;
 
   function syncParkourHud(stats, bump = false) {
     const cEl = document.getElementById('pkCoinCnt');
@@ -1625,6 +1637,21 @@ async function boot() {
   ui.parkourSystem = parkourSystem;
   syncParkourHud(parkourSystem.getHudStats(), false);
 
+  multiplayerSystem = new CampusMultiplayerSystem({
+    terrain, campus, camCtrl, walkAvatar, camera, stageEl,
+    labelLayer: document.getElementById('peerLabelLayer'),
+    onStateChange: (snap) => { if (multiplayerUI) multiplayerUI.render(snap); },
+  });
+  worldRoot.add(multiplayerSystem.group);
+  multiplayerUI = new MultiplayerUI({
+    system: multiplayerSystem,
+    walkHudEl: document.getElementById('walkHud'),
+    onStatusHint: (txt) => {
+      const el = document.getElementById('stHint');
+      if (el) el.textContent = cleanText(txt);
+    },
+  });
+
   createPostcardModal();
   createAboutModal();
   createContributeModal();
@@ -1645,6 +1672,7 @@ async function boot() {
       const role = WALK_ROLES[i];
       rolePicker.add(new Option(role.name, String(i), false, index === i));
     }
+    if (multiplayerSystem && multiplayerSystem.status === 'online') multiplayerSystem.setProfile({});
   }
   genderButtons.forEach((btn,i) => btn.addEventListener('click', () => {
     const pair = Math.floor(Number(rolePicker.value) / 2);
@@ -1659,7 +1687,7 @@ async function boot() {
   const toggleWalkView = () => {
     const next = camCtrl.walkViewMode === 'third' ? 'first' : 'third';
     camCtrl.setWalkViewMode(next);
-    if (walkViewToggleBtn) walkViewToggleBtn.textContent = next === 'third' ? '👁 肩后视角' : '👁 第一视角';
+    if (walkViewToggleBtn) walkViewToggleBtn.innerHTML = next === 'third' ? '👁 肩后<span class="wa-sub-txt">视角</span>' : '👁 第一<span class="wa-sub-txt">视角</span>';
   };
   if (walkViewToggleBtn) walkViewToggleBtn.addEventListener('click', toggleWalkView);
   const walkParkourBtn = document.getElementById('walkParkourBtn');
@@ -1927,12 +1955,15 @@ async function boot() {
     campus.updateWeatherParticles(dt, camera.position);
     const inWalkNow = camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active;
     if (guideSystem) {
-      const blocking = !!ui.activePanel || !modeNotice.hidden || !!camCtrl.orbit;
+      const blocking = !!ui.activePanel || !modeNotice.hidden || !!camCtrl.orbit || !!(multiplayerUI && multiplayerUI.isOpen);
       guideSystem.update(camera, dt, elapsed, camCtrl.walkPos, inWalkNow, npcBubbleEl, blocking);
     }
     if (parkourSystem) {
       parkourSystem.setVisible(inWalkNow);
       if (inWalkNow) parkourSystem.update(dt, camCtrl.walkPos, camCtrl.walkJump.y || 0, camCtrl.walkEyeHeight);
+    }
+    if (multiplayerSystem) {
+      multiplayerSystem.update(dt, inWalkNow);
     }
     if (ui.dmEnabled !== false) ui.updateDanmu(dt);
 
@@ -1959,6 +1990,9 @@ async function boot() {
     if (nearAccum >= 0.3) {
       nearAccum = 0;
       handleProximityInteractions();
+      if (multiplayerUI && multiplayerUI.isOpen && multiplayerSystem && multiplayerSystem.status === 'online') {
+        multiplayerUI.render(multiplayerSystem.getSnapshot());
+      }
     }
   }
 
@@ -2188,8 +2222,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=31'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=31'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=32'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=32'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -2384,7 +2418,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=31') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=32') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');
@@ -2471,6 +2505,20 @@ async function boot() {
       ...parkourSystem.audit(),
       hiddenOutsideWalk: !parkourSystem.group.visible || saveMode === 'walk',
     } : { passed: false };
+    const multiplayerAudit = multiplayerSystem ? (() => {
+      const a = multiplayerSystem.audit();
+      const panelEl = document.getElementById('mpPanel');
+      const panelForbidden = panelEl ? countForbiddenTerms((panelEl.innerText || '') + (panelEl.textContent || '')) : 0;
+      const btnExists = !!document.getElementById('walkOnlineBtn');
+      const layerExists = !!document.getElementById('peerLabelLayer');
+      return {
+        ...a,
+        btnExists,
+        layerExists,
+        panelForbidden,
+        passed: !!(a.passed && btnExists && layerExists && panelForbidden === 0),
+      };
+    })() : { passed: false };
     const contributeModalCheck = (() => {
       const info = openContributeModal();
       const nonYanwai = !String(info.formUrl || '').includes('yanwai') && !String(info.formUrl || '').includes('DQ2R3');
@@ -2567,6 +2615,7 @@ async function boot() {
       sanitation,
       guideSystem: guidesAudit,
       parkourAudit,
+      multiplayerAudit,
       contributeModal: contributeModalCheck,
       wavingFlags: flagsAudit,
       roadLayoutAudit,
@@ -2643,6 +2692,7 @@ async function boot() {
       sanitation.passed &&
       guidesAudit.passed &&
       parkourAudit.passed &&
+      multiplayerAudit.passed &&
       contributeModalCheck.passed &&
       flagsAudit.passed &&
       roadLayoutAudit.passed &&
@@ -2675,7 +2725,7 @@ async function boot() {
   function closePanoProper() { if (panoViewer.active) panoViewer.close(); }
   window.__APP = { buildingLOD, libraryLOD,
     bundle, terrain, campus, camCtrl, interiors, life, landmarks, panoViewer, ui, kp, cleanCopy, photoErrata, bp, renderer, scene, camera, worldRoot,
-    parkour: parkourSystem, openContributeModal, MODEL_CONTRIBUTE_FORM_URL,
+    parkour: parkourSystem, multiplayer: multiplayerSystem, multiplayerUI, MULTIPLAYER_CONFIG, openContributeModal, MODEL_CONTRIBUTE_FORM_URL,
     switchMode, applyWeather, applyEra, enterInterior, exitInterior, setInteriorPose, openPano, closePano: closePanoProper,
     testPanoScene, testContextLostRestore, openPostcard, closeModal, drawPostcard, exportPostcardPNG, openAboutModal,
     refreshInteractiveMarkers, get currentWeather() { return currentWeather; },

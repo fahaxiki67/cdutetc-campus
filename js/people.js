@@ -1,6 +1,6 @@
 // 人物统一面向 +Z，以米为单位。每个活动关节合并成一份带顶点色的几何体。
 import * as T from 'three';
-import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js?v=31';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js?v=32';
 
 const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: .82 });
 const ivory = 0xfff6e7, ink = 0x272330, tan = 0xc78549, brass = 0xf9bf61;

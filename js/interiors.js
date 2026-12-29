@@ -204,7 +204,7 @@ export class InteriorManager {
       draw(ct.cv.getContext('2d'), ct.cv.width, ct.cv.height, img);
       ct.tex.needsUpdate = true;
     };
-    img.src = TEX_BASE() + 'chalkboard_lesson.webp?v=31';
+    img.src = TEX_BASE() + 'chalkboard_lesson.webp?v=32';
     return ct.tex;
   }
 
@@ -229,7 +229,7 @@ export class InteriorManager {
       draw(ct.cv.getContext('2d'), ct.cv.width, ct.cv.height, img);
       ct.tex.needsUpdate = true;
     };
-    img.src = TEX_BASE() + 'bookshelf_spines.webp?v=31';
+    img.src = TEX_BASE() + 'bookshelf_spines.webp?v=32';
     return ct.tex;
   }
 
