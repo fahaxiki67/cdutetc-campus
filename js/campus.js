@@ -1,11 +1,11 @@
-import {finishRoadBed,smoothRows} from './grade.js?v=23';
-import {buildDormWalls} from './dorm-walls.js?v=23';
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=23';
+import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=24';
+import {buildDormWalls} from './dorm-walls.js?v=24';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=24';
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
-import { crownGeometry, leafTexture } from './landscape.js?v=23';
+import { crownGeometry, leafTexture } from './landscape.js?v=24';
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=23';
+import { EXEMPT_CATS } from './terrain.js?v=24';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -91,7 +91,7 @@ export class CampusBuilder {
     const loadRepeat = (file, rx = 1, ry = 1) => {
       const key = file + '|' + rx + '|' + ry;
       if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
-      const tex = loader.load(base + 'textures/' + file + '?v=23');
+      const tex = loader.load(base + 'textures/' + file + '?v=24');
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -365,14 +365,16 @@ export class CampusBuilder {
     this._geoInstBuckets.clear();
   }
 
-  // 道路平滑条带：生成带 UV 的索引外三角面、精确登记三角形重心插值表，并把所有道路合并为单网格
-  _makeSmoothRoadRibbon(points3, widthM, bucketKey, baseLiftM) {
+  // Pass 1：道路平滑骨架采样（去除 sampleOfficialY 虚高污染，南坡礼士路保持既有样板零退化）
+  _sampleRoadRibbonRows(r, rIdx, bucketKey, baseLiftM, opts) {
+    const points3 = r.points;
+    const widthM = r.w;
     const raw = points3.map(p => ({ x: p[0], z: p.length === 3 ? p[2] : p[1] }));
-    if (raw.length < 2) return;
+    if (raw.length < 2) return null;
     const cum = [0];
     for (let i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i].x - raw[i - 1].x, raw[i].z - raw[i - 1].z));
     const total = cum[cum.length - 1];
-    if (total < 3) return;
+    if (total < 3) return null;
     const nBase = Math.max(3, Math.ceil(total / 2.4));
     const centers = [];
     let segIdx = 0;
@@ -400,6 +402,15 @@ export class CampusBuilder {
     };
     const baseHalf = widthM * 0.5;
     const uFracs = [-1, 0, 1];
+    const isLishi = bucketKey === 'lishi';
+    const waterGuard = (px, pz, y) => {
+      for (const wb of (this.terrain.waterBodies || [])) {
+        if (this.terrain.pointInPoly(px, pz, wb.polygonXZ || [])) {
+          if (wb.waterRelY + 0.35 > y) return wb.waterRelY + 0.35;
+        }
+      }
+      return y;
+    };
     const buildRow = (sArc) => {
       const s = clamp(sArc, 0, scTotal);
       const c = centerAt(s);
@@ -409,17 +420,34 @@ export class CampusBuilder {
       tx /= tl; tz /= tl;
       const nx = -tz, nz = tx;
       // 南坡礼士路在半亩园夹道以南(z>25)恢复真实宽阔校园大道(8.4m)，夹道段平顺收至6.8m不擦楼
-      const half = bucketKey === 'lishi' ? (baseHalf + 0.8 * smoothstep01((c.z - 25) / 30)) : baseHalf;
+      const half = isLishi ? (baseHalf + 0.8 * smoothstep01((c.z - 25) / 30)) : baseHalf;
       const row = [];
       for (const uf of uFracs) {
         const px = c.x + nx * half * uf, pz = c.z + nz * half * uf;
-        let rawGy = Math.max(this.terrain.sampleOfficialY(px, pz), this.terrain.sampleTerrainMeshY(px, pz)) + baseLiftM;
-        if (uf === 0 && bucketKey !== 'lishi') {
-          // 兼顾左右四分之一断面高度，彻底杜绝宽路面中线处被底下地形凸包戳出白斑破洞！
-          for (const mu of [-0.5, 0.5]) {
-            const mx = c.x + nx * half * mu, mz = c.z + nz * half * mu;
-            const mg = Math.max(this.terrain.sampleOfficialY(mx, mz), this.terrain.sampleTerrainMeshY(mx, mz)) + baseLiftM;
-            if (mg > rawGy) rawGy = mg;
+        let rawGy;
+        if (isLishi) {
+          rawGy = Math.max(this.terrain.sampleOfficialY(px, pz), this.terrain.sampleTerrainMeshY(px, pz)) + baseLiftM;
+        } else if (uf === 0) {
+          // 中线采用三点加权平均并锚定压平后的渲染地形，避免单侧山坡把整条路架空
+          const gC = this.terrain.sampleTerrainMeshY(px, pz);
+          const gL = this.terrain.sampleTerrainMeshY(c.x - nx * half * 0.45, c.z - nz * half * 0.45);
+          const gR = this.terrain.sampleTerrainMeshY(c.x + nx * half * 0.45, c.z + nz * half * 0.45);
+          rawGy = waterGuard(px, pz, (gL * 0.2 + gC * 0.6 + gR * 0.2) + baseLiftM);
+          // 紧邻实体楼平场台地的狭窄支路顺势微抬，防因不可削楼导致单侧浅埋
+          for (const sgn of [-1, 1]) {
+            const ox = c.x + nx * (half + 1.2) * sgn, oz = c.z + nz * (half + 1.2) * sgn;
+            if (this.terrain.pointInBuildingOBB(ox, oz, true)) {
+              const padG = this.terrain.sampleTerrainMeshY(ox, oz);
+              if (padG - rawGy > 0.04 && padG - rawGy < 2.60) rawGy = Math.max(rawGy, Math.min(padG + 0.14, rawGy + 0.62));
+            }
+          }
+        } else {
+          rawGy = waterGuard(px, pz, this.terrain.sampleTerrainMeshY(px, pz) + baseLiftM);
+          // 若紧邻路缘 1.2m 处恰落在实体楼平场台地上且高于路面 >0.04m，顺势微抬路面防路侧浅埋
+          const ox = px + nx * uf * 1.2, oz = pz + nz * uf * 1.2;
+          if (this.terrain.pointInBuildingOBB(ox, oz, true)) {
+            const padG = this.terrain.sampleTerrainMeshY(ox, oz);
+            if (padG - rawGy > 0.04 && padG - rawGy < 2.60) rawGy = Math.max(rawGy, Math.min(padG + 0.14, rawGy + 0.65));
           }
         }
         const gy = this._roadApronAdjust(px, pz, rawGy);
@@ -429,17 +457,15 @@ export class CampusBuilder {
     };
     const sInKey = (v) => Math.round(v * 1000);
     // 自适应细分：基础步长 ≤6m，当弦高差 >0.035m 或中心线曲率偏移 >0.18m 时对半细分（最大深度 5）
-    const sArr = [0, scTotal];
+    const sArr = [];
     const nInit = Math.max(3, Math.ceil(scTotal / 6.0));
-    sArr.length = 0;
     for (let i = 0; i <= nInit; i++) sArr.push((i / nInit) * scTotal);
-    // 步台两端伸进横路一小段后贴路收口，坡脚关键断面不被六米采样跳过。
-    if(bucketKey==='lishi'){
-      for(const z of [309,307,305,303,300,252,250,248,136,133,130,127,124,-39,-42,-44,-46,-48]){
-        const i=centers.findIndex(c=>c.z<=z);
-        if(i<1)continue;
-        const t=(centers[i-1].z-z)/(centers[i-1].z-centers[i].z);
-        sArr.push(sc[i-1]+t*(sc[i]-sc[i-1]));
+    if (isLishi) {
+      for (const z of [309, 307, 305, 303, 300, 252, 250, 248, 136, 133, 130, 127, 124, -39, -42, -44, -46, -48]) {
+        const i = centers.findIndex(c => c.z <= z);
+        if (i < 1) continue;
+        const t = (centers[i - 1].z - z) / (centers[i - 1].z - centers[i].z);
+        sArr.push(sc[i - 1] + t * (sc[i] - sc[i - 1]));
       }
     }
     const rowCache = new Map();
@@ -463,47 +489,45 @@ export class CampusBuilder {
         refine(sM, sB, depth + 1);
       }
     };
-    // 固定遍历初始分段，递归中插入的点只参加最后排序，避免重复细分。
     for (let i = 0; i < nInit; i++) refine(sArr[i], sArr[i + 1], 0);
     const finalS = Array.from(new Set(sArr.map(sInKey))).sort((a, b) => a - b).map(v => v / 1000);
     const rows = finalS.map(sVal => getRow(sVal));
-    smoothRows(rows);
-    // Merge nearly straight neighbouring strips after grading. Test both edges
-    // and the centre. Preserve junctions, sidewalk stations and sharp changes.
-    if(bucketKey!=='lishi'&&bucketKey!=='xiaoba'){
-      for(let i=rows.length-2;i>0;i-=2){
-        const a=rows[i-1],m=rows[i],b=rows[i+1],L=a[1].distanceTo(b[1]);
-        if(L<.01||L>9)continue;
-        const u=a[1].distanceTo(m[1])/L;
-        if(m.every((p,j)=>p.distanceTo(a[j].clone().lerp(b[j],u))<.022))rows.splice(i,1);
-      }
-    }
-    if(bucketKey==='lishi'){
+    smoothRows(rows, isLishi ? { legacyLishi: true } : opts);
+    if (isLishi) {
       // 校医院入口位于红砖道外缘。按入口标高向两侧缓接，预留下沉路缘石的高度。
-      const door=this.kp.doorVestibuleCapsV2.find(d=>d.bid==='bld_clinic_585');
-      if(door)for(const row of rows){
-        const weight=1-smoothstep01((Math.abs(row[1].z-door.z)-4)/13);
-        const drop=weight*Math.max(0,row[1].y-door.padRelY+.32);
-        for(const v of row)v.y-=drop;
+      const door = this.kp.doorVestibuleCapsV2.find(d => d.bid === 'bld_clinic_585');
+      if (door) for (const row of rows) {
+        const weight = 1 - smoothstep01((Math.abs(row[1].z - door.z) - 4) / 13);
+        const drop = weight * Math.max(0, row[1].y - door.padRelY + .32);
+        for (const v of row) v.y -= drop;
       }
-      this.southRows=rows;
     }
+    return {
+      id: r.id, rIdx, bucketKey, w: widthM,
+      priority: opts.priority, locked: isLishi, maxGrade: opts.maxGrade,
+      rows,
+    };
+  }
+
+  // Pass 3：统一烘焙已解算完成的路网顶面三角网与步行高程索引（直段抽稀已在 solveRoadNetwork 锁死前完成，保证同构零漂移）
+  _emitRoadTopSurface(entry) {
+    const { bucketKey, rows } = entry;
+    if (bucketKey === 'lishi') this.southRows = rows;
 
     let b = this._roadGeoBuckets.get(bucketKey);
     if (!b) { b = { pos: [], uv: [] }; this._roadGeoBuckets.set(bucketKey, b); }
-    // 西物大道穿过迎宾广场时沿用同一组铺装坐标，路面三角形和步行采高保持一致。
-    const plazaYaw=this.blueprints.westGate.yaw;
-    const co=Math.cos(plazaYaw),si=Math.sin(plazaYaw);
+    const plazaYaw = this.blueprints.westGate.yaw;
+    const co = Math.cos(plazaYaw), si = Math.sin(plazaYaw);
     const pushTri = (p1, p2, p3) => {
-      if (bucketKey==='normal' && p1.x<52 && p1.z>-60 && p1.z<22) {
-        const x=(p1.x+p2.x+p3.x)/3-4, z=(p1.z+p2.z+p3.z)/3+16;
-        if(Math.abs(x*co-z*si)<31.5 && Math.abs(x*si+z*co)<22.5){
-          if(!this._roadGeoBuckets.has('gatePaving'))this._roadGeoBuckets.set('gatePaving',{pos:[],uv:[]});
-          const apron=this._roadGeoBuckets.get('gatePaving');
-          for(const p of [p1,p2,p3]){
-            const dx=p.x-4,dz=p.z+16;
-            apron.pos.push(p.x,p.y,p.z);
-            apron.uv.push((dx*co-dz*si+31.5)/4.8,(dx*si+dz*co+22.5)/4.8);
+      if (bucketKey === 'normal' && p1.x < 52 && p1.z > -60 && p1.z < 22) {
+        const x = (p1.x + p2.x + p3.x) / 3 - 4, z = (p1.z + p2.z + p3.z) / 3 + 16;
+        if (Math.abs(x * co - z * si) < 31.5 && Math.abs(x * si + z * co) < 22.5) {
+          if (!this._roadGeoBuckets.has('gatePaving')) this._roadGeoBuckets.set('gatePaving', { pos: [], uv: [] });
+          const apron = this._roadGeoBuckets.get('gatePaving');
+          for (const p of [p1, p2, p3]) {
+            const dx = p.x - 4, dz = p.z + 16;
+            apron.pos.push(p.x, p.y, p.z);
+            apron.uv.push((dx * co - dz * si + 31.5) / 4.8, (dx * si + dz * co + 22.5) / 4.8);
           }
           return;
         }
@@ -512,13 +536,10 @@ export class CampusBuilder {
       const uvS = bucketKey === 'plazaRoad' ? (1 / 4.8) : 0.14;
       b.uv.push(p1.x * uvS, p1.z * uvS, p2.x * uvS, p2.z * uvS, p3.x * uvS, p3.z * uvS);
     };
-    const down = (v) => new THREE.Vector3(v.x, Math.min(v.y - 1.25,this.terrain.sampleTerrainMeshY(v.x,v.z)-.32), v.z);
-    const mc = uFracs.length - 1;
+    const mc = 2;
     for (let i = 0; i < rows.length - 1; i++) {
       const r0 = rows[i], r1 = rows[i + 1];
-      // 南坡礼士路可见三角面截断在肖坝路北路缘(Z<=307.45)绝不压盖肖坝大马路与双黄线，但仍完整登记步行高程索引保证人车无缝平顺过路口！
       const skipRenderOverXiaoba = (bucketKey === 'lishi' && Math.max(r0[1].z, r1[1].z) > 307.45);
-      // 下面顺序与 pushTri 完全一一对应，保证 roadHeightAt 与渲染三角面同构
       for (let k = 0; k < mc; k++) {
         this._indexRoadTriangle(r0[k], r0[k + 1], r1[k]);
         this._indexRoadTriangle(r0[k + 1], r1[k + 1], r1[k]);
@@ -527,61 +548,168 @@ export class CampusBuilder {
           pushTri(r0[k + 1], r1[k + 1], r1[k]);
         }
       }
-      if (!skipRenderOverXiaoba) {
-        const skirtLimit=bucketKey==='xiaoba' ? .36 : .45;
-        const gL0 = this.terrain.sampleTerrainMeshY(r0[0].x, r0[0].z);
-        const gL1 = this.terrain.sampleTerrainMeshY(r1[0].x, r1[0].z);
-        if (r0[0].y - gL0 > skirtLimit || r1[0].y - gL1 > skirtLimit) {
-          pushTri(down(r0[0]), down(r1[0]), r1[0]);
-          pushTri(down(r0[0]), r1[0], r0[0]);
+    }
+  }
+
+  // Pass 5：双向护坡完成后再按真实剩余落差补齐裙边（校内真陡坡高差 >0.85m 合并为长段毛石挡墙，严控三角面与零新增 drawCall）
+  _emitRoadEdgeSkirts(entry) {
+    const { id, bucketKey, rows } = entry;
+    const isCampus = !id.startsWith('road_ext_');
+    let b = this._roadGeoBuckets.get(bucketKey);
+    if (!b) { b = { pos: [], uv: [] }; this._roadGeoBuckets.set(bucketKey, b); }
+    const uvS = bucketKey === 'plazaRoad' ? (1 / 4.8) : 0.14;
+    const pushSkirtTri = (p1, p2, p3) => {
+      b.pos.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z);
+      b.uv.push(p1.x * uvS, p1.z * uvS, p2.x * uvS, p2.z * uvS, p3.x * uvS, p3.z * uvS);
+    };
+    const down = (v, g) => new THREE.Vector3(v.x, Math.min(v.y - 0.85, g - 0.34), v.z);
+    const flushRubbleRun = (run) => {
+      if (!run) return;
+      const { p0, p1, c0, c1, minG } = run;
+      const dx = p1.x - p0.x, dz = p1.z - p0.z;
+      const segL = Math.hypot(dx, dz);
+      if (segL < 0.25) return;
+      let inX = ((c0.x + c1.x) - (p0.x + p1.x)) * 0.5;
+      let inZ = ((c0.z + c1.z) - (p0.z + p1.z)) * 0.5;
+      const inL = Math.hypot(inX, inZ) || 1;
+      inX = (inX / inL) * 0.18; inZ = (inZ / inL) * 0.18;
+      const mx = (p0.x + p1.x) * 0.5 + inX, mz = (p0.z + p1.z) * 0.5 + inZ;
+      const topMid = (p0.y + p1.y) * 0.5 - 0.10 - (run.sag || 0);
+      const botY = Math.min(minG, p0.y - 0.8, p1.y - 0.8) - 0.55;
+      const h = Math.max(0.5, topMid - botY);
+      const yaw = Math.atan2(dx, dz);
+      const m4 = new THREE.Matrix4().compose(
+        new THREE.Vector3(mx, (topMid + botY) * 0.5, mz),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)),
+        new THREE.Vector3(0.32, h, segL + 0.12)
+      );
+      m4.elements[9] = (p1.y - p0.y) * (1 + 0.12 / segL);
+      this._roadRubbleSkirtMatrices.push(m4);
+    };
+    const skirtLimit = isCampus ? 0.45 : (bucketKey === 'xiaoba' ? 0.42 : 0.78);
+    const rubbleLimit = 1.25;
+    for (const side of [0, 2]) {
+      let run = null;
+      for (let i = 0; i < rows.length - 1; i++) {
+        const r0 = rows[i], r1 = rows[i + 1];
+        if (bucketKey === 'lishi' && Math.max(r0[1].z, r1[1].z) > 307.45) {
+          flushRubbleRun(run); run = null; continue;
         }
-        const gR0 = this.terrain.sampleTerrainMeshY(r0[mc].x, r0[mc].z);
-        const gR1 = this.terrain.sampleTerrainMeshY(r1[mc].x, r1[mc].z);
-        if (r0[mc].y - gR0 > skirtLimit || r1[mc].y - gR1 > skirtLimit) {
-          pushTri(r0[mc], r1[mc], down(r1[mc]));
-          pushTri(r0[mc], down(r1[mc]), down(r0[mc]));
+        const p0 = r0[side], p1 = r1[side];
+        const g0 = this.terrain.sampleTerrainMeshY(p0.x, p0.z);
+        const g1 = this.terrain.sampleTerrainMeshY(p1.x, p1.z);
+        const drop = Math.max(p0.y - g0, p1.y - g1);
+        if (isCampus && drop > rubbleLimit) {
+          const dx = p1.x - p0.x, dz = p1.z - p0.z;
+          const sl = Math.hypot(dx, dz) || 1;
+          const ux = dx / sl, uz = dz / sl;
+          const grade = (p1.y - p0.y) / sl;
+          if (run) {
+            const runL = Math.hypot(p1.x - run.p0.x, p1.z - run.p0.z);
+            const dot = run.ux * ux + run.uz * uz;
+            const gradeDiff = Math.abs(grade - run.grade);
+            if (runL > 12.0 || dot < 0.975 || gradeDiff > 0.055) {
+              flushRubbleRun(run);
+              run = { p0, p1, c0: r0[1], c1: r1[1], minG: Math.min(g0, g1), ux, uz, grade, sag: 0 };
+            } else {
+              run.p1 = p1; run.c1 = r1[1]; run.minG = Math.min(run.minG, g0, g1);
+            }
+          } else {
+            run = { p0, p1, c0: r0[1], c1: r1[1], minG: Math.min(g0, g1), ux, uz, grade, sag: 0 };
+          }
+        } else {
+          flushRubbleRun(run); run = null;
+          if (drop > skirtLimit) {
+            const d0 = down(p0, g0), d1 = down(p1, g1);
+            if (side === 0) { pushSkirtTri(d0, d1, p1); pushSkirtTri(d0, p1, p0); }
+            else { pushSkirtTri(p0, p1, d1); pushSkirtTri(p0, d1, d0); }
+          }
         }
       }
+      flushRubbleRun(run);
     }
   }
 
   _buildRoadsAndLots() {
     this._roadGeoBuckets = new Map();
+    this._roadRubbleSkirtMatrices = [];
     const curbMat = this._getMat('curbStone', { color: 0xd3cdbf, roughness: 0.85 });
     const curbMatrices = [];
+    const roadEntries = [];
 
+    // Pass 1：全校 71 条道路采集初始压平地形骨架
     this.bundle.roads.forEach((r, rIdx) => {
       const isPlazaRoad = r.style === 'plaza' || r.id === 'road_campus_teach_axis';
-      const isArterial = r.id === 'road_ext_xiaoba' || r.id === 'road_ext_lvxin' || r.id === 'road_ext_bridge';
-      const bucketKey = r.id === 'road_campus_lishi' ? 'lishi'
+      const isArterial = r.id === 'road_ext_xiaoba' || r.id === 'road_ext_lvxin' || r.id === 'road_ext_bridge' || r.id === 'road_ext_xueyuan';
+      const isLishi = r.id === 'road_campus_lishi';
+      const bucketKey = isLishi ? 'lishi'
         : r.id === 'road_ext_xiaoba' ? 'xiaoba'
         : isPlazaRoad ? 'plazaRoad'
         : r.style === 'branch' ? 'branch'
         : 'normal';
-      // 道路渲染严格分层标高：外部大马路(0.285m) > 校内主干路(0.255m) > 园区支路(0.215m) > 广场铺地(0.175m)，零混色零盖压！
-      const tierLift = isArterial ? 0.285 : (bucketKey === 'lishi' || bucketKey === 'normal' ? 0.255 : (bucketKey === 'branch' ? 0.215 : 0.175));
-      const baseLiftM = tierLift + (rIdx % 12) * 0.0008;
-      this._makeSmoothRoadRibbon(r.points, r.w, bucketKey, baseLiftM);
+      // 等级基准抬高收窄至 1cm 渲染层级（略抬 +4cm 防路侧贴楼浅埋；礼士路保持既有样板 0.255m 零退化）
+      const tierLift = isLishi ? 0.255
+        : isArterial ? 0.225
+        : bucketKey === 'normal' ? 0.215
+        : bucketKey === 'plazaRoad' ? 0.205
+        : 0.195;
+      const baseLiftM = tierLift + (rIdx % 12) * 0.0005;
+      const isCampusMain = r.id.startsWith('road_campus_') && !isLishi;
+      const priority = isLishi ? 1.0
+        : isArterial ? 0.95
+        : (isCampusMain && r.id !== 'road_campus_teach_axis') ? 0.85
+        : (r.id === 'road_campus_teach_axis' || isPlazaRoad) ? 0.68
+        : 0.42;
+      const longWin = ['road_campus_xiwu', 'road_campus_wanjing_n', 'road_campus_teach_axis', 'road_campus_wenxue'].includes(r.id);
+      const smoothOpts = {
+        priority,
+        winR: longWin ? 13 : (isArterial || isCampusMain ? 11 : 8),
+        maxGrade: isArterial ? 0.125 : (isCampusMain ? 0.125 : 0.165),
+        maxCross: (isArterial || isCampusMain) ? 0.032 : 0.040,
+      };
+      const entry = this._sampleRoadRibbonRows(r, rIdx, bucketKey, baseLiftM, smoothOpts);
+      if (entry) roadEntries.push(entry);
 
       const pts = r.points;
       for (let i = 0; i < pts.length - 1; i++) {
         const x0 = pts[i][0], z0 = pts[i][2], x1 = pts[i + 1][0], z1 = pts[i + 1][2];
-        const segLen = Math.hypot(x1 - x0, z1 - z0);
-        const effHalfW = r.id === 'road_campus_lishi' ? (r.w * 0.5 + 0.8 * smoothstep01((((z0 + z1) * 0.5) - 25) / 30)) : (r.w * 0.5);
+        const effHalfW = isLishi ? (r.w * 0.5 + 0.8 * smoothstep01((((z0 + z1) * 0.5) - 25) / 30)) : (r.w * 0.5);
         this.roadSegments2D.push({ x0, z0, x1, z1, halfW: effHalfW, id: r.id });
+      }
+    });
+
+    // Pass 2：全校路网路口高程统一解算 + 纵坡限幅 + 高优路面逐顶点精确锁死
+    solveRoadNetwork(roadEntries);
+
+    // Pass 3：统一烘焙路面顶面与步行高程索引
+    for (const entry of roadEntries) this._emitRoadTopSurface(entry);
+
+    // Pass 4：路侧双向护坡融合（下坡安全软回填 + 上坡外扩削坡）
+    finishRoadBed(this, roadEntries);
+
+    // Pass 5：基于护坡后的真实地形补齐路侧裙边与陡坡毛石挡墙
+    for (const entry of roadEntries) this._emitRoadEdgeSkirts(entry);
+
+    // Pass 6：基于最终定型路面布置大干道路缘石
+    this.bundle.roads.forEach((r) => {
+      const placeCurb = (r.w >= 10.5 || r.id === 'road_ext_xiaoba');
+      if (!placeCurb) return;
+      const pts = r.points;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const x0 = pts[i][0], z0 = pts[i][2], x1 = pts[i + 1][0], z1 = pts[i + 1][2];
+        const segLen = Math.hypot(x1 - x0, z1 - z0);
         if (segLen < 0.6) continue;
         const yaw = Math.atan2(x1 - x0, z1 - z0);
         const nx = -(z1 - z0) / segLen, nz = (x1 - x0) / segLen;
-        const placeCurb = (r.w >= 10.5 || r.id === 'road_ext_xiaoba');
-        const subN = placeCurb ? Math.max(1, Math.ceil(segLen / 13)) : 0;
+        const subN = Math.max(1, Math.ceil(segLen / 13));
         for (let k = 0; k < subN; k++) {
           const tm = (k + 0.5) / subN;
           const subL = segLen / subN;
           for (const side of [-1, 1]) {
             const cx = x0 + (x1 - x0) * tm + nx * side * (r.w * 0.5 + 0.14);
             const cz = z0 + (z1 - z0) * tm + nz * side * (r.w * 0.5 + 0.14);
-        // 肖坝路口预留整条礼士路开口，横向路缘不可伸进宽阔坡脚车道与红砖人行道。
-        if(r.id==='road_ext_xiaoba' && Math.hypot(cx-519,cz-307)<subL*.5+7.8) continue;
+            // 肖坝路口预留整条礼士路开口，横向路缘不可伸进宽阔坡脚车道与红砖人行道。
+            if (r.id === 'road_ext_xiaoba' && Math.hypot(cx - 519, cz - 307) < subL * .5 + 7.8) continue;
             // 门斗压平区 4.8m 内不摆放横穿入口的路缘石
             if (this._isInDoorApronCore(cx, cz, 4.8)) continue;
             // 横跨石梯时不摆路缘石（石梯自身有侧护墙）
@@ -598,8 +726,6 @@ export class CampusBuilder {
         }
       }
     });
-
-    finishRoadBed(this);
     // 道路按沥青、肖坝路、园区支路与广场铺地分组。
     for (const [key, b] of this._roadGeoBuckets.entries()) {
       if (!b.pos.length) continue;
@@ -641,18 +767,28 @@ export class CampusBuilder {
     this._buildEntranceWalkways();
   }
 
-  // 全校楼栋门斗自动入户硬化连通路：精准停在道路外缘路缘（绝不扎进车行道或红砖道内，严格低于沥青主路！）
+  // 全校楼栋门斗自动入户硬化连通路：起点锁门斗底坪、终点锁接驳处 roadHeightAt，中间顺坡封裙、超陡自动补规整微台阶
   _buildEntranceWalkways() {
     const caps = (this.kp && this.kp.doorVestibuleCapsV2) || [];
     const bldById = new Map((this.bundle.buildings || []).map(b => [b.id, b]));
     const pos = [], uv = [];
-    const pushQuad = (a, b, c, d) => {
-      this._indexRoadTriangle(a,b,c,this._walkTriBuckets);
-      this._indexRoadTriangle(c,b,d,this._walkTriBuckets);
+    const pushQuad = (a, b, c, d, walkable = true) => {
+      if (walkable) {
+        this._indexRoadTriangle(a, b, c, this._walkTriBuckets);
+        this._indexRoadTriangle(c, b, d, this._walkTriBuckets);
+      }
       for (const v of [a, b, c, c, b, d]) {
         pos.push(v.x, v.y, v.z);
         uv.push(v.x * 0.22, v.z * 0.22);
       }
+    };
+    const pushSkirt = (p0, p1) => {
+      const g0 = this.terrain.sampleTerrainMeshY(p0.x, p0.z);
+      const g1 = this.terrain.sampleTerrainMeshY(p1.x, p1.z);
+      if (p0.y - g0 <= 0.08 && p1.y - g1 <= 0.08) return;
+      const b0 = new THREE.Vector3(p0.x, Math.min(g0, p0.y) - 0.42, p0.z);
+      const b1 = new THREE.Vector3(p1.x, Math.min(g1, p1.y) - 0.42, p1.z);
+      pushQuad(p0, p1, b0, b1, false);
     };
     const nearestRoadPt = (x, z) => {
       let best = null, bestD = Infinity;
@@ -665,7 +801,6 @@ export class CampusBuilder {
       }
       return best;
     };
-    const mkGroundV = (x, z) => new THREE.Vector3(x, this.terrain.sampleTerrainMeshY(x, z) + 0.035, z);
     for (const c of caps) {
       const b = bldById.get(c.bid);
       // 跳过校门与保安亭（如南校门保安亭旁绝不乱拉斜石板扎进大马路！）
@@ -676,32 +811,46 @@ export class CampusBuilder {
       const xStart = c.x + sx * 1.4, zStart = c.z + sz * 1.4;
       const nr = nearestRoadPt(xStart, zStart);
       if (!nr) continue;
-      this.entrancePaths.push([c.x,c.z,nr.x,nr.z]);
-      // 目标路有效外缘半径（礼士路带红砖人行道时止于红砖道外缘，其他路止于路缘内 0.20m 藏头于主路下）
+      this.entrancePaths.push([c.x, c.z, nr.x, nr.z]);
       const isLishiBrick = nr.id === 'road_campus_lishi' && nr.z > 35;
       const stopRadius = isLishiBrick ? (nr.halfW + 2.20) : Math.max(0.5, nr.halfW - 0.20);
       const gap = nr.d - stopRadius;
-      // 1) 门前硬质石板迎宾小坪（自动收缩不越过路缘）
-      const landDepth = Math.min(2.8, Math.max(0.9, gap + 0.35));
+      const gStart = this.terrain.sampleTerrainMeshY(xStart, zStart);
+      // 门前底坪严格保留门斗下步空间（<= b.baseRelY - 0.25）且贴地不埋土
+      const yDoor = Math.max(gStart + 0.035, Math.min(b.baseRelY - 0.25, gStart + 0.04));
+
+      const rYCenter = this.roadHeightAt(nr.x, nr.z);
+      const baseRoadY0 = rYCenter !== null ? rYCenter : (gStart + 0.04);
+      const yRoad0 = isLishiBrick
+        ? ((this.sidewalkHeightAt(nr.x, nr.z) ?? (baseRoadY0 + 0.11)) - 0.015)
+        : (baseRoadY0 - 0.02);
+
+      // 1) 门前硬质石板迎宾小坪（近路短距时自动收短并向路缘顺接，防形成孤立台阶坪）
+      const isShortApproach = nr.d < 10.0;
+      const landDepth = isShortApproach ? Math.min(0.55, Math.max(0.35, gap * 0.15)) : (gap < 7.5 ? Math.min(0.85, Math.max(0.45, gap * 0.20)) : Math.min(2.2, Math.max(0.9, gap + 0.35)));
       if (gap > -0.3) {
-        const landPts = [[-2.1, 0.2], [2.1, 0.2], [-2.1, 0.2 + landDepth], [2.1, 0.2 + landDepth]].map(([u, v]) => {
+        const slopeLanding = gap < 2.2;
+        const landPts = [[-2.1, 0.2], [2.1, 0.2], [-2.1, 0.2 + landDepth], [2.1, 0.2 + landDepth]].map(([u, v], idx) => {
           const px = xStart + nx * u + sx * v, pz = zStart + nz * u + sz * v;
-          return mkGroundV(px, pz);
+          const baseY = (slopeLanding && idx >= 2) ? yRoad0 : yDoor;
+          const py = Math.max(baseY, this.terrain.sampleTerrainMeshY(px, pz) + 0.03);
+          return new THREE.Vector3(px, py, pz);
         });
-        pushQuad(landPts[0], landPts[1], landPts[2], landPts[3]);
+        pushQuad(landPts[0], landPts[1], landPts[2], landPts[3], true);
       }
-      // 2) 若门口距目标路外缘在 2.0m~34m 之间，自动铺 2.4m 宽石板直抵目标路外缘（绝不伸进车道或黄线上！）
-      if (gap < 2.0 || gap > 34.0) continue;
-      const xA = xStart + sx * (0.2 + landDepth - 0.2), zA = zStart + sz * (0.2 + landDepth - 0.2);
+
+      // 2) 若门口距目标路外缘在 1.2m~34m 之间，双端标高锁死直抵目标路外缘
+      if (gap < 1.2 || gap > 34.0) continue;
+      const xA = xStart + sx * (0.2 + landDepth - 0.15), zA = zStart + sz * (0.2 + landDepth - 0.15);
       const toRoadDx = nr.x - xA, toRoadDz = nr.z - zA;
       const toRoadLen = Math.hypot(toRoadDx, toRoadDz);
-      if (toRoadLen <= stopRadius + 0.6) continue;
+      if (toRoadLen <= stopRadius + 0.5) continue;
       const ux = toRoadDx / toRoadLen, uz = toRoadDz / toRoadLen;
       const runL = toRoadLen - stopRadius;
       const xB = xA + ux * runL, zB = zA + uz * runL;
       const pxN = -uz * 1.2, pzN = ux * 1.2;
       let blocked = false;
-      const segs = Math.max(2, Math.ceil(runL / 3.2));
+      const segs = Math.max(4, Math.ceil(runL / 1.5));
       for (let i = 1; i < segs; i++) {
         const t = i / segs;
         const mx = xA + ux * runL * t, mz = zA + uz * runL * t;
@@ -710,11 +859,71 @@ export class CampusBuilder {
         if (hitB && hitB.id !== b.id) { blocked = true; break; }
       }
       if (blocked) continue;
+
+      const rY = this.roadHeightAt(nr.x, nr.z);
+      const rEdgeY = this.roadHeightAt(xB, zB);
+      const baseRoadY = rY !== null ? rY : (rEdgeY !== null ? rEdgeY : (this.terrain.sampleTerrainMeshY(xB, zB) + 0.04));
+      const yRoad = isLishiBrick
+        ? ((this.sidewalkHeightAt(xB, zB) ?? (baseRoadY + 0.11)) - 0.015)
+        : (baseRoadY - 0.02);
+      const dyTotal = yRoad - yDoor;
+      const gradeAbs = Math.abs(dyTotal) / Math.max(1.0, runL);
+      // 路侧留出平顺齐平颈部（短距高差在门前步梯段快速收坡，靠路侧平接 yRoad）
+      const collarDist = isShortApproach ? Math.max(2.6, runL * 0.78) : Math.min(3.4, Math.max(1.8, runL * 0.52));
+      const tCollar = clamp(1.0 - collarDist / runL, 0.16, 0.72);
+      const profileY = (t, px, pz) => {
+        let base;
+        if (t >= tCollar) {
+          base = yRoad;
+        } else {
+          const u = clamp(t / tCollar, 0, 1);
+          const blend = 0.35 * u + 0.65 * smoothstep01(u);
+          base = yDoor + dyTotal * blend;
+        }
+        // 靠路齐平颈部严格贴齐马路标高，不被旁侧局部高坡顶高
+        if (t >= tCollar) return base;
+        return Math.max(base, this.terrain.sampleTerrainMeshY(px, pz) + 0.02);
+      };
+
       for (let i = 0; i < segs; i++) {
         const t0 = i / segs, t1 = (i + 1) / segs;
         const p0x = xA + ux * runL * t0, p0z = zA + uz * runL * t0;
         const p1x = xA + ux * runL * t1, p1z = zA + uz * runL * t1;
-        pushQuad(mkGroundV(p0x - pxN, p0z - pzN), mkGroundV(p0x + pxN, p0z + pzN), mkGroundV(p1x - pxN, p1z - pzN), mkGroundV(p1x + pxN, p1z + pzN));
+        const aL = new THREE.Vector3(p0x - pxN, profileY(t0, p0x - pxN, p0z - pzN), p0z - pzN);
+        const aR = new THREE.Vector3(p0x + pxN, profileY(t0, p0x + pxN, p0z + pzN), p0z + pzN);
+        const bL = new THREE.Vector3(p1x - pxN, profileY(t1, p1x - pxN, p1z - pzN), p1z - pzN);
+        const bR = new THREE.Vector3(p1x + pxN, profileY(t1, p1x + pxN, p1z + pzN), p1z + pzN);
+        pushQuad(aL, aR, bL, bR, true);
+        pushSkirt(aL, bL);
+        pushSkirt(bR, aR);
+      }
+
+      // 超陡入户道（总高差 >0.65m 或纵坡 >16%）自动在斜坡中段铺设嵌入式规整石台阶（复用 stairStepInstances，零新增 drawCall）
+      if (Math.abs(dyTotal) > 0.65 || gradeAbs > 0.16) {
+        const spanL = runL * tCollar * 0.9;
+        const nMicro = clamp(Math.ceil(Math.abs(dyTotal) / 0.155), 3, Math.max(3, Math.floor(spanL / 0.36)));
+        const stepDepth = spanL / nMicro + 0.04;
+        const walkYaw = Math.atan2(ux, uz);
+        const qStep = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, walkYaw, 0));
+        for (let k = 0; k < nMicro; k++) {
+          const tm = (0.04 + ((k + 0.5) / nMicro) * 0.90) * tCollar;
+          const sxM = xA + ux * runL * tm, szM = zA + uz * runL * tm;
+          const topY = profileY(tm, sxM, szM) + 0.035;
+          const gMin = Math.min(
+            this.terrain.sampleTerrainMeshY(sxM, szM),
+            this.terrain.sampleTerrainMeshY(sxM - pxN, szM - pzN),
+            this.terrain.sampleTerrainMeshY(sxM + pxN, szM + pzN)
+          );
+          const botY = Math.min(gMin, topY - 0.16) - 0.36;
+          this.stairStepInstances.push({
+            matrix: new THREE.Matrix4().compose(
+              new THREE.Vector3(sxM, (topY + botY) * 0.5, szM), qStep,
+              new THREE.Vector3(2.36, topY - botY, stepDepth)
+            ),
+            cx: sxM, cz: szM, topY, botY, stairId: 'walkway_' + b.id + '_' + k,
+          });
+          this.walkableExtraSteps.push({ cx: sxM, cz: szM, topY, w: 2.36, depth: stepDepth, rot: walkYaw });
+        }
       }
     }
     if (pos.length) {
@@ -787,7 +996,10 @@ export class CampusBuilder {
            this.terrain.pointInBuildingOBB(c.x,c.z,true)){close(prev);prev=null;continue;}
         const blend=smoothstep01(Math.min(306.6-center.z,center.z+48)/8);
         const outerG=Math.min(this.terrain.sampleTerrainMeshY(c.x,c.z)+.06, center.y+.18);
-        const top=Math.max(center.y+.13,curb.y+.055,outerG);
+        // 半亩园东通道 T 口(side===0, z≈15.8)采用平滑下沉路缘坡口，人车无台阶进出
+        const bmyMouthDip = (side === 0) ? (1 - smoothstep01(Math.max(0, Math.abs(center.z - 15.8) - 1.5) / 2.6)) : 0;
+        const curbLift = 0.13 * (1 - bmyMouthDip) + 0.03 * bmyMouthDip;
+        const top=Math.max(center.y + curbLift, curb.y + (0.055 * (1 - bmyMouthDip) + 0.015 * bmyMouthDip), outerG * (1 - bmyMouthDip) + (center.y + 0.03) * bmyMouthDip);
         for(const p of [a,b,c]){
           const end=this.roadHeightAt(p.x,p.z) ?? curb.y;
           p.y=(end+.018)*(1-blend)+top*blend;
@@ -2165,15 +2377,22 @@ export class CampusBuilder {
       const segDepth = L / nSteps + 0.06;
       const raw = [];
       const qYaw = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0));
+      // 动态锚定起止端真实步行面 renderGroundY（配合阶段 D 石梯床基层削平，双端差严控 <=0.16m）
+      const yFootOut = this.renderGroundY(sx - ux * 1.8, sz - uz * 1.8);
+      const yHeadOut = this.renderGroundY(ex + ux * 1.8, ez + uz * 1.8);
+      const yStartEdge = this.renderGroundY(sx + ux * 0.4, sz + uz * 0.4);
+      const yEndEdge = this.renderGroundY(ex - ux * 0.4, ez - uz * 0.4);
+      const startAnchorY = Math.max(yStartEdge + 0.025, yFootOut + clamp(yStartEdge - yFootOut, -0.04, 0.08));
+      const endAnchorY = Math.max(yEndEdge + 0.025, yHeadOut + clamp(yEndEdge - yHeadOut, -0.04, 0.08));
 
       for (let i = 0; i < nSteps; i++) {
         const t0 = i / nSteps, t1 = (i + 1) / nSteps, tm = (t0 + t1) * 0.5;
         const cx = sx + dx * tm, cz = sz + dz * tm;
-        // 中间缓步平台区（如一教下教学广场双联大石梯）：跳过普通踏步，改在循环后铺设整块水平花岗岩缓步平台（图7实景！）
+        // 中间缓步平台区（如一教下教学广场双联大石梯）：跳过普通踏步，改在循环后铺设整块水平花岗岩缓步平台
         if (midL && Math.abs(tm - midFrac) <= midHalfFrac) {
-          const midY = st.startTopY + (st.endTopY - st.startTopY) * midFrac;
+          const midY = startAnchorY + (endAnchorY - startAnchorY) * midFrac;
           const fpM = this._footprintMinMaxG(cx, cz, w, segDepth, yaw, 4);
-          raw.push({ cx, cz, topY: Math.max(midY + 0.12, fpM.maxG + 0.14), botY: fpM.minG - 0.46, isMid: true });
+          raw.push({ cx, cz, topY: Math.max(midY + 0.04, fpM.gC + 0.06), botY: fpM.minG - 0.46, isMid: true });
           continue;
         }
         const fpSt = this._footprintMinMaxG(cx, cz, w, segDepth, yaw, 12);
@@ -2184,9 +2403,12 @@ export class CampusBuilder {
           if (tm < midFrac - midHalfFrac) effT = (tm / Math.max(0.05, midFrac - midHalfFrac)) * midFrac;
           else effT = midFrac + ((tm - (midFrac + midHalfFrac)) / Math.max(0.05, 1.0 - (midFrac + midHalfFrac))) * (1.0 - midFrac);
         }
-        const linY = st.startTopY + (st.endTopY - st.startTopY) * effT;
-        // 严格高于台阶全宽最高地面与广场铺地(gMax + 0.16m)，彻底杜绝半边埋阶/锯齿穿模！
-        const topY = gateStair ? Math.max(gMax + 0.108, linY + 0.09) : Math.max(linY + 0.12, gMax + 0.165);
+        const linY = startAnchorY + (endAnchorY - startAnchorY) * effT;
+        const endFade = smoothstep01(Math.min(tm, 1 - tm) / 0.14);
+        const sideLift = Math.min(gMax + 0.04, linY + 0.18);
+        const topY = gateStair
+          ? Math.max(gC + 0.035, linY)
+          : Math.max(linY, gC + 0.045, linY * (1 - endFade) + sideLift * endFade);
         const botY = gMin - 0.46;
         raw.push({ cx, cz, topY, botY });
         this.stairStepInstances.push({
@@ -2200,8 +2422,8 @@ export class CampusBuilder {
         const mLen = (midL.lenM || 2.8) + 0.18;
         const mCx = sx + dx * midFrac, mCz = sz + dz * midFrac;
         const mFp = this._footprintMinMaxG(mCx, mCz, w + 0.16, mLen, yaw, 6);
-        const midLinY = st.startTopY + (st.endTopY - st.startTopY) * midFrac;
-        const mTop = Math.max(midLinY + 0.13, mFp.maxG + 0.175);
+        const midLinY = startAnchorY + (endAnchorY - startAnchorY) * midFrac;
+        const mTop = Math.max(midLinY + 0.04, mFp.gC + 0.06);
         const mBot = mFp.minG - 0.48;
         this.landingSlabMatrices.push(new THREE.Matrix4().compose(
           new THREE.Vector3(mCx, (mTop + mBot) * 0.5, mCz), qYaw, new THREE.Vector3(w + 0.16, mTop - mBot, mLen)
@@ -2210,17 +2432,18 @@ export class CampusBuilder {
         this.walkableExtraSteps.push({ cx: mCx, cz: mCz, topY: mTop, w: w + 0.16, depth: mLen, rot: yaw });
       }
 
-      // 顶底平整过渡石板（紧贴台阶全宽最高地面 +0.06m 且绝不伸上马路）
+      // 顶底平整过渡石板（加长至 2.15m 形成真实梯口休息平台，平顺衔接首尾踏步 <=0.12m 且绝不伸上马路）
       for (const endIdx of [0, 1]) {
         const anchor = endIdx === 0 ? raw[0] : raw[raw.length - 1];
         const dirSign = endIdx === 0 ? -1 : 1;
-        const lDepth = 1.45;
+        const endOutY = endIdx === 0 ? yFootOut : yHeadOut;
+        const lDepth = 2.15;
         const lxC = anchor.cx + ux * dirSign * (lDepth * 0.5 + segDepth * 0.5);
         const lzC = anchor.cz + uz * dirSign * (lDepth * 0.5 + segDepth * 0.5);
         if (this._roadClearanceAt(lxC, lzC) < 0.45) continue;
         const lFp = this._footprintMinMaxG(lxC, lzC, w + 0.35, lDepth, yaw, 4);
-        const topY = Math.max(lFp.maxG + 0.06, anchor.topY - 0.10);
-        const botY = lFp.minG - 0.42;
+        const topY = Math.max(lFp.gC + 0.035, anchor.topY - 0.11, Math.min(anchor.topY - 0.04, endOutY + 0.08));
+        const botY = lFp.minG - 0.44;
         this.landingSlabMatrices.push(new THREE.Matrix4().compose(
           new THREE.Vector3(lxC, (topY + botY) * 0.5, lzC),
           new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)),
@@ -2383,6 +2606,9 @@ export class CampusBuilder {
           rwMatrices.push(cut);
         }
       }
+    }
+    if (this._roadRubbleSkirtMatrices && this._roadRubbleSkirtMatrices.length) {
+      for (const rm of this._roadRubbleSkirtMatrices) rwMatrices.push(rm);
     }
     if (rwMatrices.length) {
       const rwIM = new THREE.InstancedMesh(this._getFaceCulledBoxGeo('openBot10', ['py', 'px', 'nx', 'pz', 'nz']), rwMat, rwMatrices.length);
