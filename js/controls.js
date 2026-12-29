@@ -1,6 +1,6 @@
 // 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=19';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=20';
 
 export function isPortraitMobile() {
   const w = window.innerWidth, h = window.innerHeight;
