@@ -174,12 +174,38 @@ export class WalkAvatar {
     return (this.role && this.role.speedMult) || 1.0;
   }
 
-  update(x, groundY, z, yawRad, moving, dt) {
-    this.group.position.set(x, groundY, z);
+  update(x, groundY, z, yawRad, moving, dt, jumpState = null) {
+    const jy = (jumpState && jumpState.y) ? jumpState.y : 0;
+    const jCount = (jumpState && jumpState.count) ? jumpState.count : 0;
+    const jFlip = (jumpState && jumpState.flip) ? jumpState.flip : 0;
+    const jSquash = (jumpState && jumpState.landSquash) ? jumpState.landSquash : 0;
+    const spdMul = (jumpState && jumpState.speedMul) ? Math.min(2.4, jumpState.speedMul) : 1.0;
+
+    this.group.position.set(x, groundY + jy, z);
     // Walk 相机 yaw=0 面向 -Z，本替身正面亦朝 -Z
     this.group.rotation.set(0, yawRad, 0);
+    const sqY = 1 - Math.sin(jSquash * Math.PI) * 0.14;
+    const sqXZ = 1 + Math.sin(jSquash * Math.PI) * 0.08;
+    this.group.scale.set(sqXZ, sqY, sqXZ);
+
+    if (this.parts.root) {
+      // 第三跳高空 360° 前空翻（正面朝 -Z，绕 +X 负向翻转即向前翻腾）
+      this.parts.root.rotation.x = -jFlip;
+      this.parts.root.position.y = jFlip > 0.001 ? Math.sin(jFlip * 0.5) * 0.45 : 0;
+    }
+
+    if (jy > 0.05) {
+      // 空中腾跃舒展姿态（第 2/3 跳抬手抬膝更有动感）
+      const airBoost = jCount >= 2 ? 1.25 : 1.0;
+      if (this.parts.legL) this.parts.legL.rotation.x = -0.52 * airBoost;
+      if (this.parts.legR) this.parts.legR.rotation.x = 0.42 * airBoost;
+      if (this.parts.armL) this.parts.armL.rotation.x = -1.15 * airBoost;
+      if (this.parts.armR) this.parts.armR.rotation.x = -1.15 * airBoost;
+      return;
+    }
+
     if (moving) {
-      this.phase += dt * 8.5 * this.getSpeedMult();
+      this.phase += dt * 8.5 * this.getSpeedMult() * spdMul;
     } else {
       this.phase *= Math.max(0, 1 - dt * 10);
     }

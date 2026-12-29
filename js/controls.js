@@ -1,6 +1,6 @@
 // 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=24';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=25';
 
 export function isPortraitMobile() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -29,6 +29,10 @@ export class CameraController {
     this.walkAvatar = null;
     this.walkMoving = false;
     this._smoothCamDist = 3.85;
+    // 漫步持续同向长移 2 秒自动触发 5× 快走（点击胶囊可切换 5× / 1×）
+    this.walkSprint = { holdSec: 0, holdDx: 0, holdDy: 0, ready: false, enabled: true };
+    // 漫步三连跳物理状态（一跳轻跃 / 二跳连跃 / 三跳高空 360° 前空翻＋弹性落地）
+    this.walkJump = { y: 0, vy: 0, count: 0, flip: 0, landSquash: 0 };
 
     this.controls = new OrbitControls(camera, domElement);
     this.controls.enableDamping = true;
@@ -64,10 +68,39 @@ export class CameraController {
   _bindEvents() {
     window.addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+      if (e.code === 'Space' && this.mode === 'walk') {
+        if (!e.repeat) {
+          e.preventDefault();
+          this.triggerWalkJump();
+        }
+        return;
+      }
       this.keys.add(e.code);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this._resetWalkSprint();
+    });
+
+    // 5× 快走切换芯片与右下角三连跳按钮绑定
+    const sprintChip = document.getElementById('walkSprintChip');
+    if (sprintChip) {
+      sprintChip.addEventListener('pointerdown', (e) => e.stopPropagation());
+      sprintChip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.walkSprint.enabled = !this.walkSprint.enabled;
+        this._syncSprintUI();
+      });
+    }
+    const jumpBtn = document.getElementById('walkJumpBtn');
+    if (jumpBtn) {
+      jumpBtn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        this.triggerWalkJump();
+      });
+    }
 
     // 全景模式下鼠标拖拽视角由 OrbitControls 负责；漫步模式下拖拽视角「划哪看哪」公式
     this.dom.addEventListener('pointerdown', (e) => {
@@ -114,6 +147,7 @@ export class CameraController {
         joyPid = null;
         this.joyVec.x = 0; this.joyVec.y = 0;
         joyKnob.style.transform = 'translate(0px, 0px)';
+        this._resetWalkSprint();
       };
       joyBase.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
@@ -244,8 +278,10 @@ export class CameraController {
 
   setMode(mode, opts = {}) {
     const prev = this.mode;
-    // 退出漫步处理：手机竖屏 fov 保持 46 并自动收起小地图（铁律 2）
+    // 退出漫步处理：手机竖屏 fov 保持 46 并自动收起小地图（铁律 2），同步复位快走与跳跃状态
     if (prev === 'walk' && mode !== 'walk') {
+      this._resetWalkSprint();
+      this._resetWalkJump();
       // 内部自动判断手机竖屏并设置 fov=46、触发收起小地图回调
       this.applyPostWalkExitViewport(false);
     }
@@ -284,8 +320,10 @@ export class CameraController {
       this.pitch = -0.10;
       this.pitchTarget = -0.10;
       this._smoothCamDist = 3.85;
+      this._resetWalkSprint();
+      this._resetWalkJump();
       this._applyWalkCamera();
-      if (this.cb.onStatusHint) this.cb.onStatusHint('南坡上山漫步：拖动环视 · 左下摇杆/WASD 沿好汉坡走上山 · V 切视角 · C 换角色 · 靠近向导触发彩蛋');
+      if (this.cb.onStatusHint) this.cb.onStatusHint('南坡上山漫步：拖动环视 · 摇杆/WASD 长推2秒触发5×快走 · 空格/右下键三连跳 · V 切视角');
     } else if (mode === 'tour') {
       this.controls.enabled = false;
       this.camera.fov = 48;
@@ -404,19 +442,91 @@ export class CameraController {
     return this.walkViewMode;
   }
 
+  _syncSprintUI() {
+    const joyPad = document.getElementById('joyPad');
+    const chip = document.getElementById('walkSprintChip');
+    const isSprint = this.mode === 'walk' && this.walkSprint.ready && this.walkSprint.enabled;
+    if (chip) {
+      const wantHidden = !(this.mode === 'walk' && this.walkSprint.ready);
+      if (chip.hidden !== wantHidden) chip.hidden = wantHidden;
+      chip.classList.toggle('active', this.walkSprint.enabled);
+      chip.textContent = this.walkSprint.enabled ? '⚡ 快走 5×' : '🚶 正常 1×';
+    }
+    if (joyPad) joyPad.classList.toggle('sprinting', isSprint);
+  }
+
+  _resetWalkSprint() {
+    this.walkSprint.holdSec = 0;
+    this.walkSprint.holdDx = 0;
+    this.walkSprint.holdDy = 0;
+    this.walkSprint.ready = false;
+    this._syncSprintUI();
+  }
+
+  _updateJumpDotsUI() {
+    const dots = document.querySelectorAll('#walkJumpDots i');
+    dots.forEach((d, i) => d.classList.toggle('on', i < this.walkJump.count));
+    const btn = document.getElementById('walkJumpBtn');
+    if (btn) btn.classList.toggle('combo3', this.walkJump.count >= 3);
+  }
+
+  _resetWalkJump() {
+    this.walkJump.y = 0;
+    this.walkJump.vy = 0;
+    this.walkJump.count = 0;
+    this.walkJump.flip = 0;
+    this.walkJump.landSquash = 0;
+    this._updateJumpDotsUI();
+  }
+
+  triggerWalkJump() {
+    if (this.mode !== 'walk') return false;
+    if (this.walkJump.count >= 3) return false;
+    this.walkJump.count += 1;
+    // 1 跳轻跃、2 跳再拔高、3 跳高空 360° 前空翻
+    const impulses = [0, 8.6, 10.0, 11.8];
+    this.walkJump.vy = impulses[this.walkJump.count];
+    if (this.walkJump.count === 3) this.walkJump.flip = 0.001;
+    this.walkJump.landSquash = 0;
+    this._updateJumpDotsUI();
+    const btn = document.getElementById('walkJumpBtn');
+    if (btn) {
+      btn.classList.add('pressed');
+      setTimeout(() => btn.classList.remove('pressed'), 120);
+    }
+    return true;
+  }
+
+  getWalkControlsState() {
+    const isSprint5x = this.mode === 'walk' && this.walkSprint.ready && this.walkSprint.enabled;
+    return {
+      mode: this.mode,
+      holdSec: Number(this.walkSprint.holdSec.toFixed(3)),
+      sprintReady: this.walkSprint.ready,
+      sprintEnabled: this.walkSprint.enabled,
+      speedFactor: isSprint5x ? 5 : 1,
+      jumpCount: this.walkJump.count,
+      jumpY: Number(this.walkJump.y.toFixed(3)),
+      jumpFlip: Number(this.walkJump.flip.toFixed(3)),
+      x: Number(this.walkPos.x.toFixed(2)),
+      z: Number(this.walkPos.z.toFixed(2)),
+    };
+  }
+
   _applyWalkCamera() {
+    const jy = this.walkJump.y || 0;
     const footY = this.walkPos.y - this.walkEyeHeight;
     if (this.walkAvatar) {
       this.walkAvatar.group.visible = (this.mode === 'walk' && this.walkViewMode === 'third');
-      this.walkAvatar.group.position.set(this.walkPos.x, footY, this.walkPos.z);
+      this.walkAvatar.group.position.set(this.walkPos.x, footY + jy, this.walkPos.z);
       this.walkAvatar.group.rotation.set(0, this.walkYaw, 0);
     }
     if (this.walkViewMode === 'first') {
-      this.camera.position.copy(this.walkPos);
+      this.camera.position.set(this.walkPos.x, this.walkPos.y + jy, this.walkPos.z);
       this.camera.rotation.set(this.pitch, this.walkYaw, 0, 'YXZ');
       return;
     }
-    // 肩后第三人称流畅视角 + 防穿墙/防穿坡自动回拉
+    // 肩后第三人称流畅视角 + 防穿墙/防穿坡自动回拉 + 三连跳平顺跟拍
     const fx = -Math.sin(this.walkYaw), fz = -Math.cos(this.walkYaw);
     const pitchEff = Math.max(-0.75, Math.min(0.42, this.pitch));
     const maxDist = 3.85;
@@ -436,13 +546,13 @@ export class CameraController {
     const camDist = this._smoothCamDist;
     const camX = this.walkPos.x - fx * camDist * cosP;
     const camZ = this.walkPos.z - fz * camDist * cosP;
-    let camY = this.walkPos.y + 0.72 - Math.sin(pitchEff) * camDist;
+    let camY = this.walkPos.y + 0.72 - Math.sin(pitchEff) * camDist + jy * 0.72;
     const camGroundY = this.getWalkSurfaceY(camX, camZ);
     if (camY < camGroundY + 0.65) camY = camGroundY + 0.65;
     this.camera.position.set(camX, camY, camZ);
     const lookX = this.walkPos.x + fx * 6.5;
     const lookZ = this.walkPos.z + fz * 6.5;
-    const lookY = this.walkPos.y + 0.14 + Math.sin(pitchEff) * 3.8;
+    const lookY = this.walkPos.y + 0.14 + Math.sin(pitchEff) * 3.8 + jy * 0.85;
     this.camera.lookAt(lookX, lookY, lookZ);
   }
 
@@ -593,10 +703,38 @@ export class CameraController {
     fwd += -this.joyVec.y;
     strafe += this.joyVec.x;
 
+    // 持续朝同一方向推摇杆（或按 WASD/方向键）满 2.0 秒：显示「⚡ 快走 5×」并切入 5 倍速，松开或换向立即恢复 1×
+    const inMag = Math.hypot(fwd, strafe);
+    if (inMag > 0.35) {
+      const ndx = strafe / inMag, ndy = fwd / inMag;
+      if (this.walkSprint.holdSec > 0 && (ndx * this.walkSprint.holdDx + ndy * this.walkSprint.holdDy) > 0.78) {
+        this.walkSprint.holdSec += dt;
+        this.walkSprint.holdDx = this.walkSprint.holdDx * 0.92 + ndx * 0.08;
+        this.walkSprint.holdDy = this.walkSprint.holdDy * 0.92 + ndy * 0.08;
+        const hl = Math.hypot(this.walkSprint.holdDx, this.walkSprint.holdDy) || 1;
+        this.walkSprint.holdDx /= hl;
+        this.walkSprint.holdDy /= hl;
+      } else {
+        this.walkSprint.holdSec = dt;
+        this.walkSprint.holdDx = ndx;
+        this.walkSprint.holdDy = ndy;
+        this.walkSprint.ready = false;
+      }
+      if (this.walkSprint.holdSec >= 2.0) this.walkSprint.ready = true;
+    } else if (this.walkSprint.holdSec > 0 || this.walkSprint.ready) {
+      this.walkSprint.holdSec = 0;
+      this.walkSprint.holdDx = 0;
+      this.walkSprint.holdDy = 0;
+      this.walkSprint.ready = false;
+    }
+    this._syncSprintUI();
+    const isSprint5x = this.walkSprint.ready && this.walkSprint.enabled;
+    const speedMul = isSprint5x ? 5.0 : ((this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) ? 2.2 : 1.0);
+
     this.walkMoving = false;
-    if (Math.abs(fwd) > 1e-4 || Math.abs(strafe) > 1e-4) {
+    if (inMag > 1e-4) {
       const roleMult = (this.walkAvatar && typeof this.walkAvatar.getSpeedMult === 'function') ? this.walkAvatar.getSpeedMult() : 1.0;
-      const speed = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 13.5 : 6.8) * roleMult * dt;
+      const speed = 6.8 * speedMul * roleMult * dt;
       // Three.js YXZ 下，yaw=0 朝 -Z：前向 = (-sin(yaw), 0, -cos(yaw))；右向 = (cos(yaw), 0, -sin(yaw))
       const fx = -Math.sin(this.walkYaw), fz = -Math.cos(this.walkYaw);
       const rx = Math.cos(this.walkYaw), rz = -Math.sin(this.walkYaw);
@@ -606,6 +744,25 @@ export class CameraController {
       const ox = this.walkPos.x, oz = this.walkPos.z;
       this._tryMoveHorizontal(mx, mz);
       this.walkMoving = Math.hypot(this.walkPos.x - ox, this.walkPos.z - oz) > 1e-4;
+    }
+
+    // 三连跳竖直抛物线物理 + 第三跳 360° 空中前空翻 + 落地弹性缓冲
+    if (this.walkJump.y > 0 || this.walkJump.vy !== 0) {
+      this.walkJump.vy -= 26.0 * dt;
+      this.walkJump.y += this.walkJump.vy * dt;
+      if (this.walkJump.flip > 0) {
+        this.walkJump.flip = Math.min(Math.PI * 2, this.walkJump.flip + dt * 11.2);
+      }
+      if (this.walkJump.y <= 0) {
+        this.walkJump.y = 0;
+        this.walkJump.vy = 0;
+        this.walkJump.count = 0;
+        this.walkJump.flip = 0;
+        this.walkJump.landSquash = 1.0;
+        this._updateJumpDotsUI();
+      }
+    } else if (this.walkJump.landSquash > 0) {
+      this.walkJump.landSquash = Math.max(0, this.walkJump.landSquash - dt * 6.5);
     }
 
     // 贴地重力（平滑踏上楼梯踏步与地面台地）
@@ -621,7 +778,21 @@ export class CameraController {
       else this.walkPos.y += Math.min(diff, dt * 5);
     }
     if (this.walkAvatar) {
-      this.walkAvatar.update(this.walkPos.x, this.walkPos.y - this.walkEyeHeight, this.walkPos.z, this.walkYaw, this.walkMoving, dt);
+      this.walkAvatar.update(
+        this.walkPos.x,
+        this.walkPos.y - this.walkEyeHeight,
+        this.walkPos.z,
+        this.walkYaw,
+        this.walkMoving,
+        dt,
+        {
+          y: this.walkJump.y,
+          count: this.walkJump.count,
+          flip: this.walkJump.flip,
+          landSquash: this.walkJump.landSquash,
+          speedMul,
+        }
+      );
     }
     this._applyWalkCamera();
   }

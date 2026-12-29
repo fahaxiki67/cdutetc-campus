@@ -1,8 +1,8 @@
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=24';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=25';
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=24';
-import { EXEMPT_CATS } from './terrain.js?v=24';
+import { cleanText } from './text_utils.js?v=25';
+import { EXEMPT_CATS } from './terrain.js?v=25';
 
 class SignAtlas {
   constructor() {
@@ -2218,14 +2218,19 @@ export class LandmarkManager {
           const prev = chainPosts[chainPosts.length - 1];
           const dP = Math.hypot(px - prev[0], pz - prev[1]);
           if (dP > 2.2 && dP < 7.8) {
-            const cYaw = Math.atan2(px - prev[0], pz - prev[1]);
             for (let s = 0; s < 3; s++) {
-              const t0 = s / 3, t1 = (s + 1) / 3, tm = (t0 + t1) * 0.5;
-              const sag = Math.sin(tm * Math.PI) * 0.26;
-              const sx = prev[0] + (px - prev[0]) * tm;
-              const sz = prev[1] + (pz - prev[1]) * tm;
-              const sy = (prev[2] + pg) * 0.5 + 0.86 - sag;
-              this._pushBox(mChainDark, sx, sy, sz, 0.06, 0.06, dP / 3 + 0.08, 0, cYaw);
+              const t0 = s / 3, t1 = (s + 1) / 3;
+              const pA = [
+                prev[0] + (px - prev[0]) * t0,
+                prev[2] * (1 - t0) + pg * t0 + 0.86 - Math.sin(t0 * Math.PI) * 0.24,
+                prev[1] + (pz - prev[1]) * t0,
+              ];
+              const pB = [
+                prev[0] + (px - prev[0]) * t1,
+                prev[2] * (1 - t1) + pg * t1 + 0.86 - Math.sin(t1 * Math.PI) * 0.24,
+                prev[1] + (pz - prev[1]) * t1,
+              ];
+              this._pushBeamBetween(mChainDark, pA, pB, 0.06);
             }
           }
         }
@@ -2581,15 +2586,18 @@ export class LandmarkManager {
         const sx1 = x0 + (x1 - x0) * ((i + 1) / segN);
         const mx = (sx0 + sx1) * 0.5;
         const segW = Math.abs(sx1 - sx0);
-        const gm = ground(mx, gateZ);
-        box(this.mStoneWarm, mx, gm + 0.12, gateZ, segW + 0.04, 0.85, 0.28);
-        box(this.mRailDark, mx, gm + 0.68, gateZ, segW, 0.07, 0.07);
-        box(this.mRailDark, mx, gm + 2.05, gateZ, segW, 0.07, 0.07);
+        const g0 = ground(sx0, gateZ), g1 = ground(sx1, gateZ), gm = (g0 + g1) * 0.5;
+        box(this.mStoneWarm, mx, gm + 0.12, gateZ, segW + 0.04, 0.95, 0.28);
+        this._pushBeamBetween(this.mRailDark, [sx0, g0 + 0.68, gateZ], [sx1, g1 + 0.68, gateZ], 0.07);
+        this._pushBeamBetween(this.mRailDark, [sx0, g0 + 2.05, gateZ], [sx1, g1 + 2.05, gateZ], 0.07);
         for (let p = 0; p < 5; p++) {
-          const px = sx0 + (sx1 - sx0) * ((p + 0.5) / 5);
-          box(this.mRailDark, px, gm + 1.38, gateZ, 0.045, 1.44, 0.045);
+          const u = (p + 0.5) / 5;
+          const px = sx0 + (sx1 - sx0) * u;
+          const gp = g0 * (1 - u) + g1 * u;
+          box(this.mRailDark, px, gp + 1.38, gateZ, 0.045, 1.44, 0.045);
         }
-        box(this.mStoneLight, sx0, gm + 0.95, gateZ, 0.36, 2.45, 0.36);
+        box(this.mStoneLight, sx0, g0 + 0.95, gateZ, 0.36, 2.45, 0.36);
+        if (i === segN - 1) box(this.mStoneLight, sx1, g1 + 0.95, gateZ, 0.36, 2.45, 0.36);
       }
     };
     buildIronFenceSpan(545.5, 548.4);
@@ -2615,8 +2623,8 @@ export class LandmarkManager {
     const faceYaw = Math.atan2(nxS, nzS);
     const mDamStone = this.mats.get('bridgeMasonry') || this._mat('hillDamBlueStone', { map: this.campus.sharedTex.rubble, color: 0x86837b, roughness: 0.95 });
 
-    // 1) 北侧上层商业小吃大平台（X=456..530, Z=174..203.2）：并入静态石材合批池（-2 drawCalls！），顶面高于地形彻底杜绝露白破洞
-    const padX0 = 456.0, padX1 = 530.0, padZ0 = 174.0, padZ1 = 203.2;
+    // 1) 北侧上层商业小吃大平台（X=456..537.5, Z=174..203.2，东缘平顺贴合礼士路西侧人行道外缘，消除空三角草沟！）
+    const padX0 = 456.0, padX1 = 537.5, padZ0 = 174.0, padZ1 = 203.2;
     const padCX = (padX0 + padX1) * 0.5, padCZ = (padZ0 + padZ1) * 0.5;
     const padW = padX1 - padX0, padD = padZ1 - padZ0;
     const pTopY = 3.72;
@@ -2679,14 +2687,9 @@ export class LandmarkManager {
       const addBox = (mat, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => {
         const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ'));
         const m4 = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz));
-        if (mat && mat.emissiveIntensity && mat.emissiveIntensity > 0.3) {
-          const key = mat.uuid;
-          if (!emBuckets.has(key)) emBuckets.set(key, { mat, mats: [] });
-          emBuckets.get(key).mats.push(m4);
-        } else {
-          coloredMats.push(m4);
-          coloredCols.push(mat && mat.color ? mat.color.getHex() : 0xd8d2c4);
-        }
+        // 统一并入单一着色 InstancedMesh，省掉独立自发光 drawCall（稳守手机 <=380 drawCalls 红线）
+        coloredMats.push(m4);
+        coloredCols.push(mat && mat.color ? mat.color.getHex() : 0xd8d2c4);
       };
       const addSignWorld = (key, w, h, x, y, z, yaw) => {
         const r = this.atlas.cells.get(key);
@@ -2748,74 +2751,110 @@ export class LandmarkManager {
     const mModCanopy = this._mat('modernCanopy', { color: 0x2d4e6e, roughness: 0.72 });
     const mModFrame = this._mat('modernFrame', { color: 0xe6e2d8, roughness: 0.65 });
 
-    // 通用夜市小吃摊摆件（对照官微实拍 010_R3273_19.webp：肩并肩铁棚、透明玻璃展示柜、红底黄字醒目大招牌、亮暖灯、小方桌塑料凳、蓝水桶）
-    const placeNightStall = (helper, x, gy, z, yaw, signIdx, tarpIdx, withSeating = true) => {
+    // 通用夜市小吃摊摆件（精炼合批：肩并肩铁棚、透明玻璃展示柜、红底黄字醒目大招牌、亮暖灯、小方桌塑料凳；坡地自动补实心矮台基绝不悬空！）
+    const placeNightStall = (helper, x, gy, z, yaw, signIdx, tarpIdx, withSeating = true, withPlinth = false) => {
       const co = Math.cos(yaw), si = Math.sin(yaw);
       // 局部 +Z 为摊位面向顾客方向，+X 为摊位横向宽 (3.8m)
       const toW = (u, v) => [x + u * co + v * si, z - u * si + v * co];
-      const sw = 3.8, sd = 2.0;
+      const sw = 3.8;
       const tarpM = [mTarpDark, mTarpRed, mTarpBlue][tarpIdx % 3];
-      // 1) 红底餐车主体 + 不锈钢台面 + 透明玻璃三层熟食展示柜
+      if (withPlinth) {
+        helper.addBox(this.mPlazaStone, x, gy - 0.85, z, sw + 0.5, 1.72, 2.5, 0, yaw);
+      }
+      // 1) 红底餐车主体 + 不锈钢台面 + 透明玻璃熟食展示柜
       helper.addBox(mCartRed, x, gy + 0.46, z, sw - 0.25, 0.92, 1.25, 0, yaw);
       helper.addBox(mCartSteel, x, gy + 0.98, z, sw - 0.12, 0.10, 1.38, 0, yaw);
-      const [gx0, gz0] = toW(-0.6, 0.28);
-      helper.addBox(this.mWindowGlass, gx0, gy + 1.34, gz0, 1.65, 0.62, 0.56, 0, yaw);
-      helper.addBox(mCartSteel, gx0, gy + 1.66, gz0, 1.72, 0.06, 0.60, 0, yaw);
-      // 2) 四角立杆 + 外挑宽大防雨棚（相邻摊位紧挨无缝连片！）
-      for (const [u, v] of [[-1.82, -0.85], [1.82, -0.85], [-1.82, 0.85], [1.82, 0.85]]) {
+      const [gx0, gz0] = toW(-0.55, 0.28);
+      helper.addBox(this.mWindowGlass, gx0, gy + 1.34, gz0, 1.68, 0.62, 0.56, 0, yaw);
+      // 2) 左右立杆 + 外挑宽大防雨棚（相邻摊位紧挨无缝连片！）
+      for (const [u, v] of [[-1.80, 0.0], [1.80, 0.0]]) {
         const [px, pz] = toW(u, v);
-        helper.addBox(this.mRailDark, px, gy + 1.38, pz, 0.07, 2.76, 0.07, 0, yaw);
+        helper.addBox(this.mRailDark, px, gy + 1.38, pz, 0.08, 2.76, 0.08, 0, yaw);
       }
       const [tx0, tz0] = toW(0, 0.28);
       helper.addBox(tarpM, tx0, gy + 2.78, tz0, sw + 0.25, 0.12, 2.85, 0.08, yaw);
-      // 3) 摊前醒目大号红底黄字长条挂牌（正反双面可读，俯视斜视极清晰！）
+      // 3) 摊前醒目大号红底黄字长条挂牌（俯视斜视极清晰！）
       const [bx0, bz0] = toW(0, 1.56);
       helper.addBox(mCartRed, bx0, gy + 2.42, bz0, sw - 0.12, 0.78, 0.10, 0, yaw);
       const [qx0, qz0] = toW(0, 1.63);
       helper.addSignWorld('snack_' + (signIdx % 12), sw - 0.22, 0.70, qx0, gy + 2.42, qz0, yaw);
-      // 4) 垂挂发光暖黄大灯泡（每摊 2 盏）
-      for (const du of [-0.95, 0.95]) {
-        const [lx, lz] = toW(du, 1.25);
-        helper.addBox(mBulbWarm, lx, gy + 1.98, lz, 0.18, 0.18, 0.18, 0, yaw);
-      }
-      // 5) 摊前蓝水桶 + 折叠方桌 + 4 张红蓝塑料矮凳（对照 012_R3273_32.webp 南坡小吃桌凳烟火气！）
-      const [bkx, bkz] = toW(1.55, 1.22);
-      helper.addBox(mBucketBlue, bkx, gy + 0.25, bkz, 0.36, 0.50, 0.36, 0, yaw);
+      // 4) 垂挂发光暖黄大灯泡
+      const [lx, lz] = toW(0, 1.26);
+      helper.addBox(mBulbWarm, lx, gy + 1.98, lz, 0.22, 0.18, 0.22, 0, yaw);
+      // 5) 折叠方桌 + 红蓝塑料矮凳（保留标志性烟火气！）
       if (withSeating) {
-        const [tbx, tbz] = toW(-0.2, 2.55);
-        helper.addBox(mTableWood, tbx, gy + 0.62, tbz, 0.92, 0.07, 0.92, 0, yaw);
-        helper.addBox(this.mRailDark, tbx, gy + 0.30, tbz, 0.12, 0.60, 0.72, 0, yaw);
-        for (const [su, sv, sm] of [[-0.68, 2.55, mStoolPink], [0.28, 2.55, mBucketBlue], [-0.2, 1.92, mStoolPink], [-0.2, 3.18, mBucketBlue]]) {
+        const [tbx, tbz] = toW(-0.15, 2.52);
+        helper.addBox(mTableWood, tbx, gy + 0.58, tbz, 0.94, 0.08, 0.94, 0, yaw);
+        for (const [su, sv, sm] of [[-0.68, 2.52, mStoolPink], [0.38, 2.52, mBucketBlue], [-0.15, 1.92, mStoolPink]]) {
           const [sx, sz] = toW(su, sv);
           helper.addBox(sm, sx, gy + 0.22, sz, 0.34, 0.44, 0.34, 0, yaw);
         }
       }
     };
 
-    // === A. 2011–2014 昔日母校（默认显示）：18 组肩并肩满街爆棚夜市小吃街 + 起坡红拱门 ===
+    // 按礼士路真实折线采样指定 Z 处的中线位置与朝向（精准对齐红砖人行道西侧外缘！）
+    const southRoadRef = (this.bundle.roads || []).find(r => r.id === 'road_campus_lishi');
+    const sampleLishiAtZ = (targetZ) => {
+      const pts = (southRoadRef && southRoadRef.points) || [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        if ((a[2] >= targetZ && b[2] <= targetZ) || (a[2] <= targetZ && b[2] >= targetZ)) {
+          const t = Math.abs(b[2] - a[2]) > 1e-4 ? (targetZ - a[2]) / (b[2] - a[2]) : 0.5;
+          const rx = a[0] + (b[0] - a[0]) * t;
+          // 向量从南向北（上山方向）：u = (bx-ax, bz-az) with bz < az
+          const dx = (b[2] < a[2]) ? (b[0] - a[0]) : (a[0] - b[0]);
+          const dz = (b[2] < a[2]) ? (b[2] - a[2]) : (a[2] - b[2]);
+          const L = Math.hypot(dx, dz) || 1;
+          const ux = dx / L, uz = dz / L;
+          // 西侧法向（指向道路左侧/西边 -X）：(-uz, ux) 当 uz<0 时为 (+|uz|, ux) 指向东，取反指向西
+          let wx = uz, wz = -ux;
+          if (wx > 0) { wx = -wx; wz = -wz; }
+          const eastFaceYaw = Math.atan2(-wx, -wz);
+          return { rx, rz: targetZ, wx, wz, eastFaceYaw };
+        }
+      }
+      const rx = 517.0 + slopeDX * ((315.0 - targetZ) / 104.7);
+      return { rx, rz: targetZ, wx: -nxS, wz: -nzS, eastFaceYaw: faceYaw };
+    };
+    const isNearAnyTree = (x, z, minD = 2.6) => {
+      const arr = (this.campus && this.campus.treePositions) || [];
+      for (let i = 0; i < arr.length; i++) {
+        if (Math.hypot(arr[i].x - x, arr[i].z - z) < minD) return true;
+      }
+      return false;
+    };
+
+    // === A. 2011–2014 昔日母校（默认显示）：南坡大平台＋沿街全线摆满 34 组爆棚夜市小吃街 + 起坡红拱门 ===
     this.era2014NanpoGroup = new THREE.Group();
     this.era2014NanpoGroup.name = 'nanpoEra2014StallsAndArch';
     const n14 = mkDynHelper(this.era2014NanpoGroup);
 
-    // 北侧上大平台面对面两排紧挨连片夜市大排档（12 组肩并肩，中间留 6.5m 热闹步行美食街！）
-    for (let i = 0; i < 6; i++) {
-      const sx = 466.0 + i * 4.35;
-      // 北排 6 摊（面朝南 +Z，背靠北坡围墙树林）
-      placeNightStall(n14, sx, pTopY, 179.5, 0.0, i, i, true);
-      // 东段加 2 摊靠东
-      if (i < 6) {
-        // 南排 6 摊（面朝北 -Z，位于通道南侧，避开 X=464 与 X=496 两个楼梯口）
-        const sxS = (i < 3) ? (470.5 + i * 4.35) : (502.5 + (i - 3) * 4.35);
-        placeNightStall(n14, sxS, pTopY, 198.2, Math.PI, i + 6, i + 1, true);
-      }
+    // A1-1) 北侧上大平台面对面两排全线摆满（从 X=464 一直摆满到东端 X=533 接礼士路，填满红框 1！）
+    for (let i = 0; i < 15; i++) {
+      const sx = 464.5 + i * 4.55;
+      // 北排 15 摊（面朝南 +Z，背靠北缘石挡墙全线连片）
+      placeNightStall(n14, sx, pTopY, 179.5, 0.0, i, i, true, false);
     }
-    // 沿礼士路西侧人行道外缘 6 组紧挨连排路边夜市摊（面向东侧礼士路车流与上山校友！）
-    const roadStallTs = [0.68, 0.728, 0.776, 0.824, 0.872, 0.920];
-    roadStallTs.forEach((t, idx) => {
-      const rx = 517.0 + slopeDX * t, rz = 315.0 + slopeDZ * t;
-      const sx = rx + nxS * (-10.8), sz = rz + nzS * (-10.8);
-      const gy = Math.max(this.terrain.sampleTerrainMeshY(sx, sz) + 0.22, sRY - 0.15);
-      placeNightStall(n14, sx, gy, sz, faceYaw, (idx + 2) % 12, idx, false);
+    // 平台南排（避开 X=464 与 X=496 两个楼梯口，东段直铺到 X=528）
+    const southRowXs = [470.5, 475.1, 479.7, 484.3, 502.5, 507.1, 511.7, 516.3, 520.9, 525.5];
+    southRowXs.forEach((sxS, idx) => {
+      placeNightStall(n14, sxS, pTopY, 198.2, Math.PI, idx + 4, idx + 1, true, false);
+    });
+    // A1-2) 沿礼士路西侧红砖人行道外缘全线连排路边夜市摊（从 Z=244 一直顺坡摆满到 Z=148 医院南缘，填满红框 2 与红框 3！）
+    const edgeStallZs = [243, 237.5, 232, 226.5, 221, 215.5, 200.5, 194.5, 188.5, 182.5, 176.5, 170.0, 163.5, 157.0, 150.5];
+    edgeStallZs.forEach((tz, idx) => {
+      const sp = sampleLishiAtZ(tz);
+      const off = tz < 174 ? 9.8 : 10.6;
+      let sx = sp.rx + sp.wx * off, sz = sp.rz + sp.wz * off;
+      if (isNearAnyTree(sx, sz, 2.5)) {
+        sx = sp.rx + sp.wx * (off + 2.4);
+        sz = sp.rz + sp.wz * (off + 2.4);
+        if (isNearAnyTree(sx, sz, 2.3)) return;
+      }
+      const gRoad = this.campus.renderGroundY(sp.rx + sp.wx * 6.4, sp.rz + sp.wz * 6.4);
+      const gTerr = this.terrain.sampleTerrainMeshY(sx, sz);
+      const gy = (tz >= 174 && tz <= 203 && sx <= 537.5) ? pTopY : Math.max(gTerr + 0.22, gRoad + 0.06);
+      placeNightStall(n14, sx, gy, sz, sp.eastFaceYaw, (idx + 2) % 12, idx, tz <= 202, true);
     });
 
     // A2. 起坡转折处「迎新充气红拱门」(t=0.675, roadZ≈244，仅 2014 显示，2026 隐藏)
@@ -2879,15 +2918,18 @@ export class LandmarkManager {
         n26.addBox(mTableWood, bx, gy + 0.44, bz, 1.35, 0.08, 0.32, 0, yaw);
       }
     };
-    // 北侧商业大平台 6 座整齐连排现代美食大棚 + 礼士路侧 3 座规整便民商业摊亭
-    for (let i = 0; i < 6; i++) {
-      placeModernBooth(467.0 + i * 5.6, pTopY, 181.5, 0.0, i);
+    // 北侧商业大平台 11 座整齐连排现代美食大棚 + 礼士路侧 8 座规整便民商业摊亭（全线补满红框 1/2/3！）
+    for (let i = 0; i < 11; i++) {
+      placeModernBooth(466.0 + i * 5.8, pTopY, 181.5, 0.0, i);
     }
-    [0.64, 0.74, 0.84].forEach((t, idx) => {
-      const rx = 517.0 + slopeDX * t, rz = 315.0 + slopeDZ * t;
-      const sx = rx + nxS * (-11.6), sz = rz + nzS * (-11.6);
-      const gy = Math.max(this.terrain.sampleTerrainMeshY(sx, sz) + 0.22, sRY - 0.15);
-      placeModernBooth(sx, gy, sz, faceYaw, idx + 2);
+    [240, 230, 220, 198, 188, 178, 166, 154].forEach((tz, idx) => {
+      const sp = sampleLishiAtZ(tz);
+      const sx = sp.rx + sp.wx * 10.8, sz = sp.rz + sp.wz * 10.8;
+      if (isNearAnyTree(sx, sz, 2.4)) return;
+      const gRoad = this.campus.renderGroundY(sp.rx + sp.wx * 6.4, sp.rz + sp.wz * 6.4);
+      const gy = (tz >= 174 && tz <= 203 && sx <= 537.5) ? pTopY : Math.max(this.terrain.sampleTerrainMeshY(sx, sz) + 0.16, gRoad - 0.12);
+      n26.addBox(this.mPlazaStone, sx, gy - 0.85, sz, 5.0, 1.72, 2.8, 0, sp.eastFaceYaw);
+      placeModernBooth(sx, gy, sz, sp.eastFaceYaw, idx + 2);
     });
     n26.flush();
     this.era2026NanpoGroup.visible = false;
@@ -3790,10 +3832,18 @@ export class LandmarkManager {
       this._mat('parkCarRed', { color: 0xa8322a, roughness: 0.60, metalness: 0.08 }),
     ];
 
-    // 1) 南坡大道两侧「蓝底座＋银白双横杆」人车隔离护栏（还原图1南坡街景！）
+    // 1) 南坡大道两侧「蓝底座＋银白双横杆」人车隔离护栏（三维顺坡贴合 + 端点精准收口立柱，杜绝横杆嵌入路面或悬空断头！）
     const southRoad = (this.bundle.roads || []).find(r => r.id === 'road_campus_lishi');
     if (southRoad && southRoad.points.length >= 2) {
       const pts = southRoad.points;
+      const placedPosts = new Set();
+      const emitPostOnce = (px, pz, py, yaw) => {
+        const key = Math.round(px * 2) + '_' + Math.round(pz * 2);
+        if (placedPosts.has(key)) return;
+        placedPosts.add(key);
+        // 底深扎路面下 0.12m，顶高出路面 0.84m，确保斜坡上零悬空
+        this._pushBox(mGuardBlue, px, py + 0.36, pz, 0.22, 0.96, 0.26, 0, yaw);
+      };
       for (let i = 0; i < pts.length - 1; i++) {
         const ax = pts[i][0], az = pts[i][2], bx = pts[i + 1][0], bz = pts[i + 1][2];
         const mz = (az + bz) * 0.5;
@@ -3804,15 +3854,22 @@ export class LandmarkManager {
         if (segL < 1.2) continue;
         const yaw = Math.atan2(dx, dz);
         const nx = -dz / segL, nz = dx / segL;
-        // 护栏内移至距中线 ±2.68m：中间 5.36m 走机动车（配中央虚线），两侧护栏外留宽阔水泥+红砖人行通道（图1实景！）
+        const subN = Math.max(1, Math.ceil(segL / 5.5));
+        // 护栏内移至距中线 ±2.68m：中间 5.36m 走机动车，两侧护栏外留宽阔红砖人行道
         for (const side of [-1, 1]) {
           const off = 2.68;
-          const mx = (ax + bx) * 0.5 + nx * side * off, mzw = (az + bz) * 0.5 + nz * side * off;
-          const gy = this.campus.renderGroundY(mx, mzw);
-          // 蓝色底墩立柱 + 银白双横杆
-          this._pushBox(mGuardBlue, ax + nx * side * off, gy + 0.42, az + nz * side * off, 0.22, 0.84, 0.26, 0, yaw);
-          this._pushBox(this.mSteelSilver, mx, gy + 0.72, mzw, 0.08, 0.08, segL, 0, yaw);
-          this._pushBox(this.mSteelSilver, mx, gy + 0.36, mzw, 0.08, 0.08, segL, 0, yaw);
+          for (let k = 0; k < subN; k++) {
+            const t0 = k / subN, t1 = (k + 1) / subN;
+            const p1x = ax + dx * t0 + nx * side * off, p1z = az + dz * t0 + nz * side * off;
+            const p2x = ax + dx * t1 + nx * side * off, p2z = az + dz * t1 + nz * side * off;
+            const y1 = this.campus.renderGroundY(p1x, p1z);
+            const y2 = this.campus.renderGroundY(p2x, p2z);
+            emitPostOnce(p1x, p1z, y1, yaw);
+            emitPostOnce(p2x, p2z, y2, yaw);
+            // 银白双横杆按三维真实端点顺坡精准连接，恒定平行路面不插地！
+            this._pushBeamBetween(this.mSteelSilver, [p1x, y1 + 0.68, p1z], [p2x, y2 + 0.68, p2z], 0.08);
+            this._pushBeamBetween(this.mSteelSilver, [p1x, y1 + 0.34, p1z], [p2x, y2 + 0.34, p2z], 0.08);
+          }
         }
       }
     }

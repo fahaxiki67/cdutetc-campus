@@ -1,20 +1,20 @@
-import {libraryWalk} from './library-walk.js?v=24';
-import {installBuildingLOD} from './building-lod.js?v=24';
+import {libraryWalk} from './library-walk.js?v=25';
+import {installBuildingLOD} from './building-lod.js?v=25';
 // 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋）
-import { finishLandscape, lakeReflection } from './landscape.js?v=24';
+import { finishLandscape, lakeReflection } from './landscape.js?v=25';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=24';
-import { CampusBuilder } from './campus.js?v=24';
-import { CameraController, isPortraitMobile } from './controls.js?v=24';
-import { InteriorManager } from './interiors.js?v=24';
-import { CampusLife } from './life.js?v=24';
-import { PanoViewer } from './pano.js?v=24';
-import { LandmarkManager } from './landmarks.js?v=24';
-import { UISystem, escapeHtml } from './ui.js?v=24';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=24';
-import { CampusAtmosphere } from './atmosphere.js?v=24';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=24';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=24';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=25';
+import { CampusBuilder } from './campus.js?v=25';
+import { CameraController, isPortraitMobile } from './controls.js?v=25';
+import { InteriorManager } from './interiors.js?v=25';
+import { CampusLife } from './life.js?v=25';
+import { PanoViewer } from './pano.js?v=25';
+import { LandmarkManager } from './landmarks.js?v=25';
+import { UISystem, escapeHtml } from './ui.js?v=25';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=25';
+import { CampusAtmosphere } from './atmosphere.js?v=25';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=25';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=25';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -164,7 +164,7 @@ async function boot() {
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=24，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=25，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -542,7 +542,7 @@ async function boot() {
     } else {
       if (stCoord) stCoord.textContent = `坐标 ${Math.round(camera.position.x)}, ${Math.round(camera.position.z)}`;
       if (stElev) stElev.textContent = `高程 ${terrain.sampleOfficialY(camera.position.x, camera.position.z).toFixed(1)} m`;
-      if (stHint) stHint.textContent = camCtrl.mode === 'walk' ? '拖拽环视 · WASD 移动 · Shift 加速' : '左键旋转 · 右键/摇杆平移 · 滚轮缩放';
+      if (stHint) stHint.textContent = camCtrl.mode === 'walk' ? '拖拽环视 · 摇杆/WASD 长推2秒5×快走 · 空格/右下键三连跳' : '左键旋转 · 右键/摇杆平移 · 滚轮缩放';
     }
   }
 
@@ -678,7 +678,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=24" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=25" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -1030,7 +1030,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=24'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=25'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1922,8 +1922,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=24'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=24'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=25'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=25'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -2118,7 +2118,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=24') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=25') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');
@@ -2389,6 +2389,8 @@ async function boot() {
     switchMode, applyWeather, applyEra, enterInterior, exitInterior, setInteriorPose, openPano, closePano: closePanoProper,
     testPanoScene, testContextLostRestore, openPostcard, closeModal, drawPostcard, exportPostcardPNG, openAboutModal,
     refreshInteractiveMarkers, get currentWeather() { return currentWeather; },
+    triggerWalkJump: () => camCtrl.triggerWalkJump(),
+    getWalkControlsState: () => camCtrl.getWalkControlsState(),
   };
   window.__openPostcard = (opts) => openPostcard(opts || {});
   window.__exportPostcardDataURL = () => {

@@ -1,11 +1,11 @@
-import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=24';
-import {buildDormWalls} from './dorm-walls.js?v=24';
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=24';
+import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=25';
+import {buildDormWalls} from './dorm-walls.js?v=25';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=25';
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
-import { crownGeometry, leafTexture } from './landscape.js?v=24';
+import { crownGeometry, leafTexture } from './landscape.js?v=25';
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=24';
+import { EXEMPT_CATS } from './terrain.js?v=25';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -91,7 +91,7 @@ export class CampusBuilder {
     const loadRepeat = (file, rx = 1, ry = 1) => {
       const key = file + '|' + rx + '|' + ry;
       if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
-      const tex = loader.load(base + 'textures/' + file + '?v=24');
+      const tex = loader.load(base + 'textures/' + file + '?v=25');
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -1041,12 +1041,16 @@ export class CampusBuilder {
     return false;
   }
 
-  _isOnStairCorridor(x, z) {
+  _isOnStairCorridor(x, z, extraPad = 0.5) {
     for (const st of this.bundle.stairs || []) {
       const x0 = st.startXZ[0], z0 = st.startXZ[1], dx = st.endXZ[0] - x0, dz = st.endXZ[1] - z0;
-      const l2 = dx * dx + dz * dz || 1;
-      const t = clamp(((x - x0) * dx + (z - z0) * dz) / l2, 0, 1);
-      if (Math.hypot(x - (x0 + t * dx), z - (z0 + t * dz)) < (st.w || 5) * 0.5 + 0.5) return true;
+      const segL = Math.hypot(dx, dz) || 1;
+      const ux = dx / segL, uz = dz / segL;
+      const along = (x - x0) * ux + (z - z0) * uz;
+      const endExt = Math.min(2.4, extraPad);
+      const tClamped = clamp(along, -endExt, segL + endExt);
+      const px = x0 + ux * tClamped, pz = z0 + uz * tClamped;
+      if (Math.hypot(x - px, z - pz) < (st.w || 5) * 0.5 + extraPad) return true;
     }
     return false;
   }
@@ -2763,12 +2767,7 @@ export class CampusBuilder {
       for (const cz of clearZones) {
         if (Math.hypot(x - cz.x, z - cz.z) < cz.r + 1.2) return false;
       }
-      for (const st of this.bundle.stairs || []) {
-        const dx = st.endXZ[0] - st.startXZ[0], dz = st.endXZ[1] - st.startXZ[1];
-        const l2 = dx * dx + dz * dz || 1;
-        const t = clamp(((x - st.startXZ[0]) * dx + (z - st.startXZ[1]) * dz) / l2, 0, 1);
-        if (Math.hypot(x - (st.startXZ[0] + t * dx), z - (st.startXZ[1] + t * dz)) < (st.w || 5) * 0.5 + 2.5) return false;
-      }
+      if (this._isOnStairCorridor(x, z, 2.8)) return false;
       return true;
     };
 
@@ -2881,7 +2880,7 @@ export class CampusBuilder {
     }
 
     // 北坡沿等高带成片，林缘用不规则树群过渡，避开道路和建筑（合理控制远山杂树面数，确保双端稳守 62 万三角面红线）
-    const ridgeLimit = this.quality==='low' ? 240 : 240;
+    const ridgeLimit = this.quality==='low' ? 135 : 135;
     let ridge=0;
     for(let i=0; i<2800 && ridge<ridgeLimit; i++){
       const x=-78+1150*rand(), z=-612+250*rand();
@@ -2933,6 +2932,7 @@ export class CampusBuilder {
     for(const [x,z] of verge){
       if(this.terrain.isWater(x,z)||this.terrain.pointInBuildingOBB(x,z,false)
         ||this._isNearRoad(x,z,2.8)||this.blocksWalk(x,z)||hasNearTree(x,z,5.6)
+        ||this._isOnStairCorridor(x,z,2.8)
         ||clearZones.some(c=>Math.hypot(c.x-x,c.z-z)<c.r+1.25))continue;
       pushTree({x,z,scale:1.02+.12*Math.sin(x+z),hMult:1.12,kind:'broad',cherry:0});
     }
@@ -2952,16 +2952,21 @@ export class CampusBuilder {
         count++;
       }
     }
-    // 迎新坡脚行道小乔木：避开南坡西侧大平台(z=192..262)及东侧进小区路口(z=248..264)
+    // 迎新坡脚行道小乔木：避开南坡西侧大平台(z=192..262)、东侧进小区路口(z=248..264)及所有石梯走廊（防树长在台阶上！）
     for(let j=0;j<7;j++){
       const z=249-6.6*j;
       for(const offset of [8.6]){
         const x=535+(250-z)*.222+offset;
         const tz=z+offset*.22;
         if(hasNearTree(x,tz,5.6)||this._isNearRoad(x,tz,3.6)||this.terrain.isWater(x,tz)||
-           this.terrain.pointInBuildingOBB(x,tz,false)||this.blocksWalk(x,tz))continue;
+           this.terrain.pointInBuildingOBB(x,tz,false)||this.blocksWalk(x,tz)||
+           this._isOnStairCorridor(x,tz,3.2))continue;
         pushTree({x,z:tz,scale:.88+.08*Math.sin(j+offset),hMult:1.15,cherry:0,kind:'broad'});
       }
+    }
+    // 终检清扫：严守全校所有室外石梯走廊及上下出入口零树木侵入
+    for (let ti = treePts.length - 1; ti >= 0; ti--) {
+      if (this._isOnStairCorridor(treePts[ti].x, treePts[ti].z, 2.6)) treePts.splice(ti, 1);
     }
     // 树干下埋地面下 0.70m（按精确渲染地面与道路高），同步写回 tp.y 彻底杜绝树冠 NaN
     // P0223、P0237、P0150：门前保持开阔，侧院按树种和距墙净距控制冠幅。

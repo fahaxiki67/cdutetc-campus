@@ -62,13 +62,13 @@ function groundMap(terrain, campus, shrubs) {
     c.lineWidth=4; c.strokeStyle='#b1c6a2'; c.stroke();
     c.fillStyle='#83ada1'; c.fill();
   }
-  // 南坡处在校界外，坡脚街铺上方仍有连续的绿化边坡。
+  // 南坡处在校界外，坡脚街铺上方仍有连续的绿化边坡（含礼士路东侧上坡绿林坡面）。
   const south=bundle.roads.find(r=>r.id==='road_campus_lishi');
   if(south){
-    const turf=softDisc('97,147,67',.68);
+    const turf=softDisc('97,147,67',.72);
     for(const [x,,z] of south.points){
-      if(z<100 || z>255) continue;
-      c.drawImage(turf,x-42,z-19,87,42);
+      if(z<100 || z>265) continue;
+      c.drawImage(turf,x-42,z-19,96,44);
     }
   }
   const woodland = softDisc('63,109,75',.28);
@@ -85,11 +85,11 @@ function groundMap(terrain, campus, shrubs) {
     c.lineWidth = road.w + padOuter; c.strokeStyle = '#9eab8c'; c.stroke();
     c.lineWidth = road.w + padInner; c.strokeStyle = road.style === 'plaza' ? '#e5dfd1' : '#dcd6c4'; c.stroke();
   }
-  // 教学区广场、585广场、博物馆—二四食堂前坪、晨曦中片球场、南坡西侧丰富商业街区、东侧半山小区与满庭芳前院、肖坝车站前坪硬地衔接
+  // 教学区广场、585广场、博物馆—二四食堂前坪、晨曦中片球场、南坡西侧小吃广场与商业街区、东侧半山小区院坪（退至 X=566 保留礼士路东侧绿坡）与满庭芳前院、肖坝车站前坪硬地衔接
   const hardZones = [
     [790, -280, 44, 126], [826, -366, 44, 62], [768, -358, 44, 58], [802, -405, 138, 16],
     [798, -116, 66, 54], [670, -68, 122, 18], [646, 46, 46, 82],
-    [378, 194, 152, 108], [546, 182, 78, 70], [590, 298, 162, 36], [898, 404, 86, 42],
+    [378, 194, 152, 108], [456, 173, 84, 34], [566, 184, 56, 66], [590, 298, 162, 36], [898, 404, 86, 42],
   ];
   c.fillStyle = '#ddd7c8';
   for (const [hx, hz, hw, hd] of hardZones) c.fillRect(hx, hz, hw, hd);
