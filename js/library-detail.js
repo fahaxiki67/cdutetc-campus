@@ -17,8 +17,8 @@ export function installLibrary({campus, camera, bundle, worldRoot}) {
   async function load() {
     state.status='loading';
     try {
-      const {GLTFLoader}=await import('../vendor/loaders/GLTFLoader.js');
-      const gltf=await new GLTFLoader().loadAsync(new URL('../assets/moruo-exterior.glb',import.meta.url).href);
+      const {GLTFLoader}=await import('../vendor/loaders/GLTFLoader.js?v=16');
+      const gltf=await new GLTFLoader().loadAsync(new URL('../assets/moruo-exterior.glb?v=16',import.meta.url).href);
       const root=gltf.scene;
       if (!root.getObjectByName('Shell')?.isInstancedMesh || !root.getObjectByName('Porch')) throw Error('incomplete GLB');
       // All exported instances use a unit cube. Reuse the opaque landmark

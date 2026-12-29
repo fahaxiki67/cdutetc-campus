@@ -1,6 +1,6 @@
 // 10 位校园楼前向导 + RPG 寻访彩蛋任务系统（转身挥手、头顶状态标、60s 防骚扰冷却、3D 金线指引与全校通限定印章）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=15';
+import { cleanText } from './text_utils.js?v=16';
 
 const STORAGE_KEY = 'cdutetc_visited_guides_v4';
 const COOLDOWN_MS = 60000;
