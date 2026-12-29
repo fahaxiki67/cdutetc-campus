@@ -5,15 +5,19 @@ import * as THREE from 'three';
 // 远离 (>78m) 自动回退原合批模型；同一时刻最多活跃 <= 3 栋以严守移动端显存与绘制上限。
 
 export const LOD_BUILDING_REGISTRY = [
-  { id: 'bld_lib',            url: '../assets/moruo-exterior.glb?v=18',       nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_t1',             url: '../assets/models/bld_t1.glb?v=18',        nearM: 60, farM: 78, heightBias: 12 },
-  { id: 'bld_t2',             url: '../assets/models/bld_t2.glb?v=18',        nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_t3',             url: '../assets/models/bld_t3.glb?v=18',        nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_t4',             url: '../assets/models/bld_t4.glb?v=18',        nearM: 60, farM: 78, heightBias: 6 },
-  { id: 'bld_museum',         url: '../assets/models/bld_museum.glb?v=18',    nearM: 60, farM: 78, heightBias: 7 },
-  { id: 'bld_lab_engtrain',   url: '../assets/models/bld_lab_engtrain.glb?v=18', nearM: 60, farM: 78, heightBias: 9 },
-  { id: 'bld_nuc_lab',        url: '../assets/models/bld_nuc_lab.glb?v=18',   nearM: 60, farM: 78, heightBias: 8 },
-  { id: 'bld_gate_west_main', url: '../assets/models/bld_gate_west_main.glb?v=18', nearM: 60, farM: 78, heightBias: 6 },
+  { id: 'bld_lib',            url: '../assets/moruo-exterior.glb?v=19',       nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_t1',             url: '../assets/models/bld_t1.glb?v=19',        nearM: 60, farM: 78, heightBias: 12 },
+  { id: 'bld_t2',             url: '../assets/models/bld_t2.glb?v=19',        nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_t3',             url: '../assets/models/bld_t3.glb?v=19',        nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_t4',             url: '../assets/models/bld_t4.glb?v=19',        nearM: 60, farM: 78, heightBias: 6 },
+  { id: 'bld_museum',         url: '../assets/models/bld_museum.glb?v=19',    nearM: 60, farM: 78, heightBias: 7 },
+  { id: 'bld_lab_engtrain',   url: '../assets/models/bld_lab_engtrain.glb?v=19', nearM: 60, farM: 78, heightBias: 9 },
+  { id: 'bld_nuc_lab',        url: '../assets/models/bld_nuc_lab.glb?v=19',   nearM: 60, farM: 78, heightBias: 8 },
+  { id: 'bld_gate_west_main', url: '../assets/models/bld_gate_west_main.glb?v=19', nearM: 60, farM: 78, heightBias: 6 },
+  { id: 'bld_t6',             url: '../assets/models/bld_t6.glb?v=19',        nearM: 60, farM: 78, heightBias: 6 },
+  { id: 'bld_t7',             url: '../assets/models/bld_t7.glb?v=19',        nearM: 60, farM: 78, heightBias: 6 },
+  { id: 'bld_t8',             url: '../assets/models/bld_t8.glb?v=19',        nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_track_stand',    url: '../assets/models/bld_track_stand.glb?v=19', nearM: 60, farM: 78, heightBias: 5 },
 ];
 
 const LOD_ID_SET = new Set(LOD_BUILDING_REGISTRY.map(r => r.id));
@@ -58,7 +62,7 @@ export function installBuildingLOD({ campus, camera, bundle, worldRoot }) {
   let gltfLoaderPromise = null;
   function getLoader() {
     if (!gltfLoaderPromise) {
-      gltfLoaderPromise = import('../vendor/loaders/GLTFLoader.js?v=18')
+      gltfLoaderPromise = import('../vendor/loaders/GLTFLoader.js?v=19')
         .then(m => new m.GLTFLoader());
     }
     return gltfLoaderPromise;

@@ -1,8 +1,8 @@
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=18';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=19';
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=18';
-import { EXEMPT_CATS } from './terrain.js?v=18';
+import { cleanText } from './text_utils.js?v=19';
+import { EXEMPT_CATS } from './terrain.js?v=19';
 
 class SignAtlas {
   constructor() {
@@ -1570,6 +1570,7 @@ export class LandmarkManager {
 
     // 彩色看台座椅：按 bld_track_stand 主体顶面逐级台阶升高（12 排，中留通道，单 InstancedMesh 供年代配色切换）
     if (stand) {
+      this._lodBid = isLodBuilding('bld_track_stand') ? 'bld_track_stand' : null;
       const seats = [];
       const rows = 12, cols = 92;
       const baseTopY = stand.baseRelY + stand.h; // 看台实体基座顶面
@@ -1586,6 +1587,7 @@ export class LandmarkManager {
           if (c%16!==0) seats.push({ lx, lz, yRiser, zone:Math.floor(c/16) });
         }
       }
+      this._lodBid = null;
       const seatGeo = this.campus._getFaceCulledBoxGeo('seat5', ['py', 'px', 'nx', 'pz', 'nz'], [0.52, 0.48, 0.48]);
       const seatMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62 });
       const im = new THREE.InstancedMesh(seatGeo, seatMat, seats.length);
@@ -1610,6 +1612,7 @@ export class LandmarkManager {
 
     // 主席台白色尖顶张拉膜大顶棚（还原图5标志性多组高耸白锥形尖顶膜结构＋斜拉钢桅杆！）
     if (stand) {
+      this._lodBid = isLodBuilding('bld_track_stand') ? 'bld_track_stand' : null;
       const roofY = stand.baseRelY + stand.h + 7.6;
       const cColBot = stand.baseRelY + stand.h - 0.3;
       const mMembrane = this._mat('standTensileWhite', { color: 0xfafaf6, roughness: 0.58, metalness: 0.04 });
@@ -1629,6 +1632,7 @@ export class LandmarkManager {
       }
       const [rx, , rz] = this._bLocalToWorld(stand, 0, 0, -stand.d * 0.08);
       this._pushBox(mMembrane, rx, roofY + 0.38, rz, 15.0, 0.45, 19.6, 0.07, stand.rot || 0, 0);
+      this._lodBid = null;
     }
 
     // 4 座高杆照明灯塔（位于运动场四角外侧空地，杆底深埋地面下 0.65m）
