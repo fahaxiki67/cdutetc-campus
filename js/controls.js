@@ -1,6 +1,6 @@
 // 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=29';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=30';
 
 export function isPortraitMobile() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -23,15 +23,15 @@ export class CameraController {
     this.avatarYaw = 0; // 站定时保留上一步的身体朝向。
     this.orbit = null;
     this.orbitButton = document.getElementById('walkOrbitBtn');
-    this.pitch = -0.08;
-    this.pitchTarget = -0.08;
+    this.pitch = -0.16;
+    this.pitchTarget = -0.16;
     this.walkPos = new THREE.Vector3(0, 10, 0);
     this.walkEyeHeight = 1.68;
     this.sens = 0.0042;
     this.walkViewMode = 'third'; // third（肩后背影）| first（纯第一视角）
     this.walkAvatar = null;
     this.walkMoving = false;
-    this._smoothCamDist = 3.85;
+    this._smoothCamDist = 5.35;
     // 漫步持续长按移动 2 秒自动触发 5× 快走（任意方向拐弯换向不中断，键盘换键留 0.16s 宽限，点击胶囊可切换 5× / 1×）
     this.walkSprint = { holdSec: 0, releaseSec: 0, fromKey: false, ready: false, enabled: true };
     // 漫步三连跳物理状态（一跳轻跃 / 二跳连跃 / 三跳高空 360° 前空翻＋弹性落地）
@@ -328,9 +328,9 @@ export class CameraController {
       this.walkPos.set(px, gy + this.walkEyeHeight, pz);
       this.walkYaw = startYaw;
       this.walkYawTarget = this.avatarYaw = startYaw;
-      this.pitch = -0.10;
-      this.pitchTarget = -0.10;
-      this._smoothCamDist = 3.85;
+      this.pitch = -0.16;
+      this.pitchTarget = -0.16;
+      this._smoothCamDist = 5.35;
       this._resetWalkSprint();
       this._resetWalkJump();
       this._applyWalkCamera();
@@ -411,7 +411,7 @@ export class CameraController {
       this.walkYaw = yawRad !== null ? yawRad : this.walkYaw;
       this.resetWalkOrbit();
       this.walkYawTarget = this.avatarYaw = this.walkYaw;
-      this.pitchTarget = -0.05;
+      this.pitchTarget = -0.14;
       this._applyWalkCamera();
     }
   }
@@ -594,12 +594,12 @@ export class CameraController {
       this.camera.rotation.set(this.pitch, this.walkYaw, 0, 'YXZ');
       return;
     }
-    // 肩后第三人称流畅视角 + 防穿墙/防穿坡自动回拉 + 三连跳平顺跟拍
+    // 高位过肩跑酷流畅视角 + 防穿墙/防穿坡自动回拉 + 三连跳平顺跟拍（绕一圈时自动拉近到胸口近景）
     const yaw = this.walkYaw + (this.orbit?.angle || 0);
     const focus = this.orbit?.focus || 0;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const pitchEff = Math.max(-0.75, Math.min(0.42, this.pitch));
-    const maxDist = THREE.MathUtils.lerp(3.85, 2.58, focus);
+    const maxDist = THREE.MathUtils.lerp(5.35, 2.58, focus);
     let safeDist = maxDist;
     const cosP = Math.cos(pitchEff);
     for (let s = 1; s <= 8; s++) {
@@ -617,17 +617,17 @@ export class CameraController {
     const camDist = this._smoothCamDist;
     const camX = this.walkPos.x - fx * camDist * cosP;
     const camZ = this.walkPos.z - fz * camDist * cosP;
-    let camY = this.walkPos.y + 0.72 - Math.sin(pitchEff) * camDist + jy * 0.72;
+    let camY = this.walkPos.y + 1.88 - Math.sin(pitchEff) * camDist + jy * 0.78;
     // 近景围绕胸口取景，保留地面限高和遮挡检查。
     camY = THREE.MathUtils.lerp(camY, footY + 1.22 - Math.sin(pitchEff) * camDist + jy, focus);
     const camGroundY = this.getWalkSurfaceY(camX, camZ);
     if (camY < camGroundY + 0.65) camY = camGroundY + 0.65;
     this.camera.position.set(camX, camY, camZ);
-    const lookX = this.walkPos.x + fx * 6.5;
-    const lookZ = this.walkPos.z + fz * 6.5;
-    const lookY = this.walkPos.y + 0.14 + Math.sin(pitchEff) * 3.8 + jy * 0.85;
-    // 将脚下留给角色栏和地标栏；靠墙自动拉近时也尽量保持肩后取景。
-    const drop = (this.camera.aspect < 1 ? .178 : .202) * (6.5 + camDist * cosP);
+    const lookX = this.walkPos.x + fx * 6.8;
+    const lookZ = this.walkPos.z + fz * 6.8;
+    const lookY = this.walkPos.y + 0.32 + Math.sin(pitchEff) * 4.2 + jy * 0.82;
+    // 将脚下留给角色栏和地标栏，同时保持高位开阔跑酷视野
+    const drop = (this.camera.aspect < 1 ? .112 : .122) * (6.8 + camDist * cosP);
     const blend = THREE.MathUtils.lerp;
     this.camera.lookAt(blend(lookX, this.walkPos.x, focus),
       blend(lookY - drop, footY + .84 + jy, focus), blend(lookZ, this.walkPos.z, focus));

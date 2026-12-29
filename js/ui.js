@@ -1,7 +1,7 @@
 // UI 与交互系统：313 张融合影集懒渲染、11 组今昔对照（overflow:hidden + style.width + ResizeObserver）、四轨弹幕、双曲真实音乐（含 WebAudio 兜底）、小地图、红章/校史长廊/路线
 import * as THREE from 'three';
-import { cleanText, cleanIntKey } from './text_utils.js?v=29';
-import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=29';
+import { cleanText, cleanIntKey } from './text_utils.js?v=30';
+import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=30';
 
 const SENSITIVE_WORDS = ['傻逼', '傻叉', '白痴', '弱智', '废物', '垃圾人', '滚蛋', '骗子', '赌博', '博彩', '代考', '代写论文', '色情', '裸体', '辱骂', '艹', '草泥马', 'tmd', 'sb', 'cnm'];
 
@@ -93,8 +93,8 @@ export class UISystem {
         t: title,
         bid: Object.prototype.hasOwnProperty.call(rebid, p.id) ? rebid[p.id] : p.bid,
         source: 'orig',
-        thumbUrl: this.thumbBase + encodeURIComponent(p.fn) + '?v=29',
-        fullUrl: this.photoBase + encodeURIComponent(p.fn) + '?v=29',
+        thumbUrl: this.thumbBase + encodeURIComponent(p.fn) + '?v=30',
+        fullUrl: this.photoBase + encodeURIComponent(p.fn) + '?v=30',
         isOldEra: p.era === '2000_2009',
         isSouthSlope: p.cat === 'south' || title.includes('南坡'),
       };
@@ -104,8 +104,8 @@ export class UISystem {
       t: cleanText(p.t || '校园记忆'),
       bid: ['GM065','GM066','GM067','GM068'].includes(p.id) ? 'bld_cinema' : p.bid,
       source: 'goldmine',
-      thumbUrl: this.goldmineThumbBase + encodeURIComponent(p.fn) + '?v=29',
-      fullUrl: this.goldminePhotoBase + encodeURIComponent(p.fn) + '?v=29',
+      thumbUrl: this.goldmineThumbBase + encodeURIComponent(p.fn) + '?v=30',
+      fullUrl: this.goldminePhotoBase + encodeURIComponent(p.fn) + '?v=30',
       isOldEra: !!p.isOldEra || p.era === '2000_2009',
       isSouthSlope: !!p.isSouthSlope || (p.t || '').includes('南坡'),
     }));
@@ -134,8 +134,8 @@ export class UISystem {
         note: cleanText(o.note || ''),
         oldLabel, newLabel: cleanText(newLabelRaw),
         oldYear: String(cp.old.year || ''), newYear: String(cp.new.year || ''),
-        oldUrl: oldP ? (this.photoBase + encodeURIComponent(oldP.fn) + '?v=29') : '',
-        newUrl: newP ? (this.photoBase + encodeURIComponent(newP.fn) + '?v=29') : '',
+        oldUrl: oldP ? (this.photoBase + encodeURIComponent(oldP.fn) + '?v=30') : '',
+        newUrl: newP ? (this.photoBase + encodeURIComponent(newP.fn) + '?v=30') : '',
       });
     }
     const shortMap = { cx_01: '西校门今昔', cx_02: '教学楼外廊', cx_03: '食堂空间', cx_04: '博物馆展厅' };
@@ -513,7 +513,7 @@ export class UISystem {
     document.getElementById('mmToggleBase').addEventListener('click', () => {
       this.mmMode = this.mmMode === 'terrain' ? 'sat' : 'terrain';
       const src = this.mmMode === 'terrain' ? 'minimap_terrain.webp' : 'minimap_sat.webp';
-      document.getElementById('mmBgImg').src = this.assetBase + 'minimap/' + src + '?v=29';
+      document.getElementById('mmBgImg').src = this.assetBase + 'minimap/' + src + '?v=30';
       document.getElementById('mmToggleBase').textContent = this.mmMode === 'terrain' ? '切卫星' : '切纸墨';
     });
     document.getElementById('mmCollapseBtn').addEventListener('click', () => {
@@ -1007,7 +1007,7 @@ export class UISystem {
       const wrap = document.createElement('div');
       wrap.className = 'gal-thumb-wrap';
       const img = document.createElement('img');
-      img.src = p.thumbUrl || (this.thumbBase + encodeURIComponent(p.fn) + '?v=29');
+      img.src = p.thumbUrl || (this.thumbBase + encodeURIComponent(p.fn) + '?v=30');
       img.loading = 'lazy';
       img.alt = cleanText(p.t || '校园照片');
       wrap.appendChild(img);
@@ -1056,7 +1056,7 @@ export class UISystem {
     if (lb.parentElement !== document.body) document.body.appendChild(lb);
     lb.style.position = 'fixed';
     lb.style.zIndex = '5400';
-    document.getElementById('lightboxImg').src = p.fullUrl || (this.photoBase + encodeURIComponent(p.fn) + '?v=29');
+    document.getElementById('lightboxImg').src = p.fullUrl || (this.photoBase + encodeURIComponent(p.fn) + '?v=30');
     const b = p.bid ? this.terrain.allObbs.find(x => x.id === p.bid) : null;
     const catZh = ({ old_era: '老时光珍藏', nature: '山水园林', sport: '运动青春', teach: '教学科研', south: '南坡记忆', museum: '核工业记忆', life: '校园生活', dorm: '宿舍岁月', lib: '图书馆', gate: '校门印记', surroundings: '校园周边' })[p.cat] || '';
     const lyRaw = String(p.y || '').trim();
@@ -1240,17 +1240,16 @@ export class UISystem {
     this.unlockedStamps.add(stampId);
     document.getElementById('stampCountBadge').textContent = this.unlockedStamps.size + '/7';
     if (isNew) {
-      const b = document.createElement('div');
-      b.className = 'npc-bubble';
-      b.style.position = 'fixed';
-      b.style.zIndex = '2800';
-      b.style.borderColor = s.stampColor || '#b92e23';
-      b.style.left = Math.max(8, Math.min(Math.max(8, window.innerWidth - 344), window.innerWidth * 0.5 - 168)) + 'px';
-      const sbEl = document.getElementById('subBar') || document.getElementById('topBar');
-      const topPx = sbEl ? Math.round(sbEl.getBoundingClientRect().bottom + 8) : 118;
-      b.style.top = Math.max(70, Math.min(window.innerHeight - 120, topPx)) + 'px';
-      b.innerHTML = `<strong>✦ 印章解锁 · ${escapeHtml(cleanText(s.title || s.name || '成理记忆'))}</strong><br><span style="font-size:12px">${escapeHtml(cleanText(s.desc || '').slice(0, 56))}</span>`;
-      document.body.appendChild(b);
+      const host = document.getElementById('walkAlertStack') || document.body;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'walk-alert-pill stamp-pill';
+      b.innerHTML = `<span class="alert-bang">!</span><span>✦ 印章 · ${escapeHtml(cleanText(s.title || s.name || '成理记忆'))}</span>`;
+      b.addEventListener('click', () => {
+        if (b.parentNode) b.parentNode.removeChild(b);
+        this.openDrawer('stamps');
+      });
+      host.appendChild(b);
       setTimeout(() => { if (b.parentNode) b.parentNode.removeChild(b); }, 3200);
     }
     return true;

@@ -10,7 +10,10 @@ export function libraryWalk({camCtrl:ctrl,interiors:room,walkAvatar:hero,worldRo
   let inside=false,phase=null,action='',lastExit=false,third=true,prev=null;
   const task=document.createElement('button'),act=document.createElement('button');
   task.id='readTask';act.id='libraryAction';
+  task.type='button';act.type='button';
+  task.title='点击展开或前往图书馆看书';
   task.hidden=act.hidden=true;
+  let taskExpanded=false;
   stage.append(task,act);
   const book=document.createElement('dialog');
   book.id='libraryBook';
@@ -32,7 +35,8 @@ export function libraryWalk({camCtrl:ctrl,interiors:room,walkAvatar:hero,worldRo
     action=a;act.hidden=!a;
     if(a&&act.textContent!==label)act.textContent=label;
   };
-  const step=()=>done?'✓ 已在图书馆看书':'01　去图书馆看书';
+  const step=()=>done?'✓ 图书馆':'! 图书馆';
+  const stepFull=()=>done?'✓ 已在图书馆看书':'01 去图书馆看书 ›';
   const isNear=()=>Math.abs(ctrl.walkPos.x-703.5)<2.55 && ctrl.walkPos.z>=-62.72 && ctrl.walkPos.z< -55.1;
   function approach(){
     if(phase||room.current)return;
@@ -40,12 +44,28 @@ export function libraryWalk({camCtrl:ctrl,interiors:room,walkAvatar:hero,worldRo
     if(ctrl.mode!=='walk')switchMode('walk');
     resetInput();
     ctrl.teleportTo(703.5,-51,0);
-    ctrl.pitch=ctrl.pitchTarget=.015;
+    ctrl.pitch=ctrl.pitchTarget=-.08;
     lastExit=false;
+    taskExpanded=false;
     syncModeUI();
   }
-  ui.readingQuest={step,approach};
-  task.onclick=()=>{if(!inside)approach()};
+  ui.readingQuest={step:stepFull,approach};
+  task.onclick=()=>{
+    if(inside)return;
+    if(!taskExpanded){
+      taskExpanded=true;
+      task.classList.add('expanded');
+      task.textContent=stepFull();
+      return;
+    }
+    approach();
+  };
+  document.addEventListener('pointerdown',e=>{
+    if(taskExpanded && !task.contains(e.target)){
+      taskExpanded=false;
+      task.classList.remove('expanded');
+    }
+  },true);
   function slide(amount) {
     const m=new THREE.Matrix4();
     for(const [mesh,i,original,side] of campus.libraryLeaves||[]){
@@ -174,7 +194,9 @@ export function libraryWalk({camCtrl:ctrl,interiors:room,walkAvatar:hero,worldRo
     if(!isNear())lastExit=false;
     const near=isNear()&&!lastExit;
     prompt(near?'open':'','开门');
-    task.textContent=near?'沫若图书馆 · 正门':dist<16&&!lastExit?'01　走向图书馆正门 · '+Math.ceil(dist)+' 米':step()+'　›';
+    const isClose = near || (dist<16&&!lastExit);
+    task.classList.toggle('expanded', taskExpanded || isClose);
+    task.textContent=near?'! 沫若图书馆 · 正门':dist<16&&!lastExit?'! 走向图书馆正门 · '+Math.ceil(dist)+' 米':(taskExpanded?stepFull():step());
     task.disabled=dist<16&&!lastExit;
     return false;
   }

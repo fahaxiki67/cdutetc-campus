@@ -1,7 +1,7 @@
 // 10 位校园楼前向导 + RPG 寻访彩蛋任务系统（转身挥手、头顶状态标、60s 防骚扰冷却、3D 金线指引与全校通限定印章）
-import { guideProfile, makePerson, poseGuide, guideProxy } from './people.js?v=29';
+import { guideProfile, makePerson, poseGuide, guideProxy } from './people.js?v=30';
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=29';
+import { cleanText } from './text_utils.js?v=30';
 
 const STORAGE_KEY = 'cdutetc_visited_guides_v4';
 const COOLDOWN_MS = 60000;
@@ -152,6 +152,7 @@ export class GuideNPCSystem {
     this.visited = this._loadVisited();
     this.cooldowns = new Map();
     this.activeGuideId = null;
+    this.nearbyGuideId = null;
     this.dismissedId = null;
     this.guides = [];
     this.guideLineGroup = new THREE.Group();
@@ -395,12 +396,14 @@ export class GuideNPCSystem {
     `;
     bubbleEl.classList.remove('hidden');
     bubbleEl.style.transform = 'none';
-    const bw = Math.min(bubbleEl.offsetWidth || 360, window.innerWidth - 20);
-    const bh = bubbleEl.offsetHeight || 140;
-    bubbleEl.style.left = Math.round(Math.max(10, Math.min(window.innerWidth - bw - 10, (window.innerWidth - bw) * 0.5))) + 'px';
+    const bw = Math.min(bubbleEl.offsetWidth || 312, window.innerWidth - 20);
+    const bh = bubbleEl.offsetHeight || 128;
     const st = document.getElementById('stage');
-    const topBase = st ? Math.round(st.getBoundingClientRect().top + 58) : 168;
-    bubbleEl.style.top = Math.round(Math.max(76, Math.min(window.innerHeight - bh - 92, topBase))) + 'px';
+    const sr = st ? st.getBoundingClientRect() : null;
+    const rightAnchor = sr ? Math.min(window.innerWidth - 10, sr.right - 10) : (window.innerWidth - 12);
+    bubbleEl.style.left = Math.round(Math.max(10, rightAnchor - bw)) + 'px';
+    const topBase = sr ? Math.round(sr.top + 52) : 156;
+    bubbleEl.style.top = Math.round(Math.max(66, Math.min(window.innerHeight - bh - 92, topBase))) + 'px';
 
     bubbleEl.querySelectorAll('[data-npc-act]').forEach(btn => {
       btn.addEventListener('click', (ev) => {
@@ -499,10 +502,14 @@ export class GuideNPCSystem {
       this._guideLineMat.opacity = 0.68 + Math.sin(elapsed * 4.0) * 0.22;
     }
 
-    // 2. 漫步近距自动弹出暖纸轻卡片（60s 防骚扰冷却、走远淡出）
+    // 2. 漫步近距静默记进度 + 右上角半透明「!」微标按需展开（绝不自动弹大卡挡跑酷视线）
+    const alertPill = document.getElementById('npcAlertPill');
+    const alertText = document.getElementById('npcAlertText');
     if (!bubbleEl) return;
     if (!inWalk || hasBlockingOverlay) {
       if (!bubbleEl.classList.contains('hidden')) bubbleEl.classList.add('hidden');
+      if (alertPill) alertPill.classList.add('hidden');
+      this.nearbyGuideId = null;
       return;
     }
 
@@ -516,18 +523,23 @@ export class GuideNPCSystem {
       }
     }
 
-    if (nearest && nearestDist <= 7.6) {
+    if (nearest && nearestDist <= 8.2) {
       const id = nearest.data.id;
-      const lastT = this.cooldowns.get(id) || 0;
-      const inCooldown = (Date.now() - lastT) < COOLDOWN_MS;
-      if (this.activeGuideId !== id && !inCooldown && this.dismissedId !== id) {
-        this.markVisited(id);
-        this.activeGuideId = id;
-        this.cooldowns.set(id, Date.now());
-        this.renderDialogCard(bubbleEl, nearest, walkPos);
+      this.markVisited(id);
+      this.nearbyGuideId = id;
+      if (alertPill && alertText) {
+        const showPill = this.activeGuideId !== id;
+        alertPill.classList.toggle('hidden', !showPill);
+        if (showPill) {
+          const label = cleanText(nearest.data.name || nearest.profile.spotLabel || '校园向导');
+          if (alertText.textContent !== label) alertText.textContent = label;
+          alertPill.dataset.guideId = id;
+        }
       }
-    } else if (!nearest || nearestDist > 9.0) {
-      this.dismissedId = null;
+    } else {
+      this.nearbyGuideId = null;
+      if (alertPill) alertPill.classList.add('hidden');
+      if (!nearest || nearestDist > 9.0) this.dismissedId = null;
     }
   }
 

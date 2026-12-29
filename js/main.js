@@ -1,22 +1,22 @@
-import {libraryWalk} from './library-walk.js?v=29';
-import {installBuildingLOD} from './building-lod.js?v=29';
+import {libraryWalk} from './library-walk.js?v=30';
+import {installBuildingLOD} from './building-lod.js?v=30';
 // 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋 + 跑酷金币与趣味图鉴 + 实景补图共建）
-import { finishLandscape, lakeReflection } from './landscape.js?v=29';
+import { finishLandscape, lakeReflection } from './landscape.js?v=30';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=29';
-import { CampusBuilder } from './campus.js?v=29';
-import { CameraController, isPortraitMobile } from './controls.js?v=29';
-import { InteriorManager } from './interiors.js?v=29';
-import { CampusLife } from './life.js?v=29';
-import { PanoViewer } from './pano.js?v=29';
-import { LandmarkManager } from './landmarks.js?v=29';
-import { UISystem, escapeHtml } from './ui.js?v=29';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=29';
-import { CampusAtmosphere } from './atmosphere.js?v=29';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=29';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=29';
-import { CampusParkourSystem } from './parkour.js?v=29';
-import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=29';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=30';
+import { CampusBuilder } from './campus.js?v=30';
+import { CameraController, isPortraitMobile } from './controls.js?v=30';
+import { InteriorManager } from './interiors.js?v=30';
+import { CampusLife } from './life.js?v=30';
+import { PanoViewer } from './pano.js?v=30';
+import { LandmarkManager } from './landmarks.js?v=30';
+import { UISystem, escapeHtml } from './ui.js?v=30';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=30';
+import { CampusAtmosphere } from './atmosphere.js?v=30';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=30';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=30';
+import { CampusParkourSystem } from './parkour.js?v=30';
+import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=30';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -166,7 +166,7 @@ async function boot() {
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=29，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=30，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -557,16 +557,34 @@ async function boot() {
   const tourPause = document.getElementById('tourPause');
   const tourFill = document.getElementById('tourFill');
   const modeNotice = document.getElementById('modeNotice');
+  const walkNoticeBtn = document.getElementById('walkNoticeBtn');
   let noticeTimer;
   function dismissNotice() {
     clearTimeout(noticeTimer);
     modeNotice.hidden = true;
+    if (walkNoticeBtn) walkNoticeBtn.setAttribute('aria-expanded', 'false');
+  }
+  function openNoticeManual() {
+    clearTimeout(noticeTimer);
+    modeNotice.hidden = false;
+    if (walkNoticeBtn) {
+      walkNoticeBtn.classList.remove('has-dot');
+      walkNoticeBtn.setAttribute('aria-expanded', 'true');
+    }
   }
   function finishTour() {
     if (camCtrl.mode !== 'tour') return;
     switchMode('walk');
-    modeNotice.hidden = false;
-    noticeTimer = setTimeout(dismissNotice, 10000);
+    // 绝不自动弹出整张说明卡挡住跑酷视线，仅在感叹号按钮上亮起轻提示微点，点击「!」再展开
+    dismissNotice();
+    if (walkNoticeBtn) walkNoticeBtn.classList.add('has-dot');
+  }
+  if (walkNoticeBtn) {
+    walkNoticeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (modeNotice.hidden) openNoticeManual();
+      else dismissNotice();
+    });
   }
   tourPause.addEventListener('click', () => {
     camCtrl.tourPaused = !camCtrl.tourPaused;
@@ -579,7 +597,7 @@ async function boot() {
     btn.addEventListener('click', () => switchMode(btn.dataset.switch));
   });
   document.addEventListener('pointerdown', e => {
-    if (!modeNotice.hidden && !modeNotice.contains(e.target)) dismissNotice();
+    if (!modeNotice.hidden && !modeNotice.contains(e.target) && (!walkNoticeBtn || !walkNoticeBtn.contains(e.target))) dismissNotice();
   }, true);
   document.addEventListener('keydown', e => {
     if (!modeNotice.hidden && /^(Escape|Key[WASDCV]|Arrow.+|Space)$/.test(e.code)) dismissNotice();
@@ -727,7 +745,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=29" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=30" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -1089,7 +1107,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=29'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=30'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1400,7 +1418,8 @@ async function boot() {
   const pkToastEl = document.createElement('div');
   pkToastEl.id = 'parkourToast';
   pkToastEl.className = 'parkour-toast hidden';
-  document.body.appendChild(pkToastEl);
+  const walkAlertStack = document.getElementById('walkAlertStack');
+  (walkAlertStack || document.body).appendChild(pkToastEl);
   let pkToastTimer = null;
   let parkourSystem = null;
 
@@ -1422,7 +1441,7 @@ async function boot() {
     const el = document.getElementById('parkourCombo');
     if (!el) return;
     if (combo >= 2 && camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active) {
-      el.textContent = `🔥 连击 ×${combo}`;
+      el.textContent = `🔥 ×${combo}`;
       el.classList.remove('hidden');
     } else {
       el.classList.add('hidden');
@@ -1434,20 +1453,36 @@ async function boot() {
     clearTimeout(pkToastTimer);
     const it = ev.item;
     pkToastEl.classList.toggle('is-new', !!ev.isNew);
-    const titleTxt = ev.isNew
-      ? `✨ 新图鉴解锁 · ${cleanText(it.name)}`
-      : `🎁 再次拾获「${cleanText(it.name)}」 · +${ev.bonusCoins || 10} 金币`;
+    pkToastEl.classList.remove('expanded');
+    const shortTxt = ev.isNew
+      ? `${cleanText(it.name)} · 新图鉴`
+      : `${cleanText(it.name)} +${ev.bonusCoins || 10}`;
     pkToastEl.innerHTML = `
-      <div class="pk-toast-icon">${escapeHtml(it.icon)}</div>
-      <div class="pk-toast-body">
-        <div class="pk-toast-title">${escapeHtml(titleTxt)}</div>
-        <div class="pk-toast-line">${escapeHtml(cleanText(it.toastLine || it.desc || ''))}</div>
+      <div class="pk-toast-row">
+        <span class="pk-toast-icon">${escapeHtml(it.icon)}</span>
+        <span class="pk-toast-title">${escapeHtml(shortTxt)}</span>
+        <button type="button" class="pk-toast-bang" id="pkToastExpandBtn" title="点击查看收集简介">!</button>
       </div>
-      <button type="button" class="pk-toast-btn" id="pkToastViewBtn">看简介 →</button>
+      <div class="pk-toast-detail hidden" id="pkToastDetail">
+        <div class="pk-toast-line">${escapeHtml(cleanText(it.toastLine || it.desc || ''))}</div>
+        <button type="button" class="pk-toast-btn" id="pkToastViewBtn">打开图鉴 →</button>
+      </div>
     `;
+    const expBtn = pkToastEl.querySelector('#pkToastExpandBtn');
+    const detailEl = pkToastEl.querySelector('#pkToastDetail');
     const viewBtn = pkToastEl.querySelector('#pkToastViewBtn');
+    if (expBtn && detailEl) {
+      expBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        clearTimeout(pkToastTimer);
+        const nowOpen = detailEl.classList.toggle('hidden') === false;
+        pkToastEl.classList.toggle('expanded', nowOpen);
+        pkToastTimer = setTimeout(() => pkToastEl.classList.add('hidden'), nowOpen ? 6500 : 1800);
+      });
+    }
     if (viewBtn) {
-      viewBtn.addEventListener('click', () => {
+      viewBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         pkToastEl.classList.add('hidden');
         ui.openDrawer('parkour', document.getElementById('walkParkourBtn'), { focusItemId: it.id });
       });
@@ -1455,7 +1490,7 @@ async function boot() {
     pkToastEl.classList.remove('hidden');
     pkToastTimer = setTimeout(() => {
       pkToastEl.classList.add('hidden');
-    }, 3800);
+    }, 4500);
   }
 
   // ---------------- 10 位校园向导与 UI 系统初始化 ----------------
@@ -1468,11 +1503,16 @@ async function boot() {
       else if (egg.type === 'panel') ui.switchView(egg.target);
     },
     onMasterUnlocked: () => {
-      const b = document.createElement('div');
-      b.className = 'npc-bubble';
-      b.style.position = 'fixed'; b.style.zIndex = '2850'; b.style.borderColor = '#d4a137';
-      b.innerHTML = `<div class="npc-name">🏆 恭喜解锁限定金边章 · ${MASTER_SEAL_TITLE}</div><div class="npc-quote">已拜访全部 10 位成理工程校园向导！现在打开「领明信片」即可加盖限定金边朱砂印章。</div>`;
-      document.body.appendChild(b);
+      const host = document.getElementById('walkAlertStack') || document.body;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'walk-alert-pill master-pill';
+      b.innerHTML = `<span class="alert-bang">!</span><span>🏆 解锁「${MASTER_SEAL_TITLE}」</span>`;
+      b.addEventListener('click', () => {
+        if (b.parentNode) b.parentNode.removeChild(b);
+        ui.openDrawer('stamps');
+      });
+      host.appendChild(b);
       setTimeout(() => { if (b.parentNode) b.parentNode.removeChild(b); }, 4500);
     },
     onStatusHint: (txt) => {
@@ -1482,6 +1522,18 @@ async function boot() {
   });
   worldRoot.add(guideSystem.group);
   window.__guideSystem = guideSystem;
+
+  const npcAlertPill = document.getElementById('npcAlertPill');
+  if (npcAlertPill) {
+    npcAlertPill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const gid = npcAlertPill.dataset.guideId || guideSystem.nearbyGuideId;
+      if (gid) {
+        guideSystem.openGuideImmediately(gid, npcBubbleEl, camCtrl.walkPos);
+        npcAlertPill.classList.add('hidden');
+      }
+    });
+  }
 
   function visitGuideById(guideId) {
     const gd = guideSystem.guides.find(g => g.data.id === guideId);
@@ -1916,12 +1968,16 @@ async function boot() {
     }
     interiorApproachTarget = bestIt;
     if (bestIt) {
-      tip.textContent = `🏫 按 E 或点击步入「${bestIt.name}」`;
+      tip.textContent = `! 步入「${bestIt.name}」(E)`;
       tip.classList.remove('hidden');
-      const w = tip.offsetWidth || 240;
-      tip.style.left = Math.round(Math.max(10, Math.min(window.innerWidth - w - 10, (window.innerWidth - w) / 2))) + 'px';
+      const st = document.getElementById('stage');
+      const sr = st ? st.getBoundingClientRect() : null;
+      const w = tip.offsetWidth || 180;
+      const leftPx = sr ? Math.max(10, sr.right - w - 12) : Math.max(10, window.innerWidth - w - 12);
+      const topPx = sr ? Math.round(sr.bottom - 166) : Math.round(window.innerHeight - 180);
+      tip.style.left = Math.round(leftPx) + 'px';
       tip.style.right = 'auto';
-      tip.style.top = Math.min(180, Math.round(window.innerHeight * 0.24)) + 'px';
+      tip.style.top = Math.max(76, topPx) + 'px';
     } else {
       tip.classList.add('hidden');
     }
@@ -2111,8 +2167,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=29'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=29'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=30'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=30'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -2307,7 +2363,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=29') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=30') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');

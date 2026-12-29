@@ -1,11 +1,11 @@
-import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=29';
-import {buildDormWalls} from './dorm-walls.js?v=29';
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=29';
+import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=30';
+import {buildDormWalls} from './dorm-walls.js?v=30';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=30';
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
-import { crownGeometry, leafTexture } from './landscape.js?v=29';
+import { crownGeometry, leafTexture } from './landscape.js?v=30';
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=29';
+import { EXEMPT_CATS } from './terrain.js?v=30';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -91,7 +91,7 @@ export class CampusBuilder {
     const loadRepeat = (file, rx = 1, ry = 1) => {
       const key = file + '|' + rx + '|' + ry;
       if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
-      const tex = loader.load(base + 'textures/' + file + '?v=29');
+      const tex = loader.load(base + 'textures/' + file + '?v=30');
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -562,7 +562,7 @@ export class CampusBuilder {
       b.pos.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z);
       b.uv.push(p1.x * uvS, p1.z * uvS, p2.x * uvS, p2.z * uvS, p3.x * uvS, p3.z * uvS);
     };
-    const down = (v, g) => new THREE.Vector3(v.x, Math.min(v.y - 0.85, g - 0.34), v.z);
+    const down = (v, g) => new THREE.Vector3(v.x, Math.min(v.y - 1.15, g - 0.85), v.z);
     const flushRubbleRun = (run) => {
       if (!run) return;
       const { p0, p1, c0, c1, minG } = run;
@@ -572,18 +572,26 @@ export class CampusBuilder {
       let inX = ((c0.x + c1.x) - (p0.x + p1.x)) * 0.5;
       let inZ = ((c0.z + c1.z) - (p0.z + p1.z)) * 0.5;
       const inL = Math.hypot(inX, inZ) || 1;
-      inX = (inX / inL) * 0.18; inZ = (inZ / inL) * 0.18;
+      inX = (inX / inL) * 0.20; inZ = (inZ / inL) * 0.20;
       const mx = (p0.x + p1.x) * 0.5 + inX, mz = (p0.z + p1.z) * 0.5 + inZ;
-      const topMid = (p0.y + p1.y) * 0.5 - 0.10 - (run.sag || 0);
-      const botY = Math.min(minG, p0.y - 0.8, p1.y - 0.8) - 0.55;
-      const h = Math.max(0.5, topMid - botY);
+      const gMid = Math.min(
+        this.terrain.sampleTerrainMeshY(mx, mz),
+        this.terrain.sampleTerrainMeshY(mx - inX * 3.0, mz - inZ * 3.0),
+        this.terrain.sampleTerrainMeshY(p0.x - inX * 2.5, p0.z - inZ * 2.5),
+        this.terrain.sampleTerrainMeshY(p1.x - inX * 2.5, p1.z - inZ * 2.5)
+      );
+      const topMid = (p0.y + p1.y) * 0.5 - 0.06 - (run.sag || 0);
+      // 剪切矩阵会把盒体高端底边整体抬高约 |p1.y - p0.y| * 0.5，须足额加厚底埋深度防拐角悬空露黑洞
+      const shearHalf = Math.abs(p1.y - p0.y) * 0.58;
+      const botY = Math.min(minG, gMid, p0.y - 1.0, p1.y - 1.0) - shearHalf - 1.85;
+      const h = Math.max(0.7, topMid - botY);
       const yaw = Math.atan2(dx, dz);
       const m4 = new THREE.Matrix4().compose(
         new THREE.Vector3(mx, (topMid + botY) * 0.5, mz),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)),
-        new THREE.Vector3(0.32, h, segL + 0.12)
+        new THREE.Vector3(0.36, h, segL + 0.16)
       );
-      m4.elements[9] = (p1.y - p0.y) * (1 + 0.12 / segL);
+      m4.elements[9] = (p1.y - p0.y) * (1 + 0.16 / segL);
       this._roadRubbleSkirtMatrices.push(m4);
     };
     const skirtLimit = isCampus ? 0.45 : (bucketKey === 'xiaoba' ? 0.42 : 0.78);
@@ -690,7 +698,18 @@ export class CampusBuilder {
     // Pass 5：基于护坡后的真实地形补齐路侧裙边与陡坡毛石挡墙
     for (const entry of roadEntries) this._emitRoadEdgeSkirts(entry);
 
-    // Pass 6：基于最终定型路面布置大干道路缘石
+    // Pass 6：基于最终定型路面布置大干道路缘石（跳过交叉路口开口并按两端高程顺坡贴合，杜绝路口悬空刺条）
+    const hitsOtherRoad = (px, pz, selfId) => {
+      for (let i = 0; i < this.roadSegments2D.length; i++) {
+        const s = this.roadSegments2D[i];
+        if (s.id === selfId) continue;
+        const dx = s.x1 - s.x0, dz = s.z1 - s.z0, l2 = dx * dx + dz * dz || 1;
+        const t = clamp(((px - s.x0) * dx + (pz - s.z0) * dz) / l2, 0, 1);
+        const d = Math.hypot(px - (s.x0 + t * dx), pz - (s.z0 + t * dz));
+        if (d < s.halfW + 0.85) return true;
+      }
+      return false;
+    };
     this.bundle.roads.forEach((r) => {
       const placeCurb = (r.w >= 10.5 || r.id === 'road_ext_xiaoba');
       if (!placeCurb) return;
@@ -700,7 +719,8 @@ export class CampusBuilder {
         const segLen = Math.hypot(x1 - x0, z1 - z0);
         if (segLen < 0.6) continue;
         const yaw = Math.atan2(x1 - x0, z1 - z0);
-        const nx = -(z1 - z0) / segLen, nz = (x1 - x0) / segLen;
+        const ux = (x1 - x0) / segLen, uz = (z1 - z0) / segLen;
+        const nx = -uz, nz = ux;
         const subN = Math.max(1, Math.ceil(segLen / 13));
         for (let k = 0; k < subN; k++) {
           const tm = (k + 0.5) / subN;
@@ -714,14 +734,26 @@ export class CampusBuilder {
             if (this._isInDoorApronCore(cx, cz, 4.8)) continue;
             // 横跨石梯时不摆路缘石（石梯自身有侧护墙）
             if (this._isOnStairCorridor(cx, cz)) continue;
-            const g = this.renderGroundY(cx, cz);
-            const rIn = this.roadHeightAt(cx - nx * side * 0.4, cz - nz * side * 0.4);
-            const top = Math.max(g + 0.15, (rIn !== null ? rIn : g) + 0.10);
-            const bot = Math.min(g, rIn !== null ? rIn : g) - 0.55;
+            const e0x = cx - ux * (subL * 0.48), e0z = cz - uz * (subL * 0.48);
+            const e1x = cx + ux * (subL * 0.48), e1z = cz + uz * (subL * 0.48);
+            // 跳过与其他道路交叉路口，防白色长条路缘石横切/悬空刺出路口
+            if (hitsOtherRoad(cx, cz, r.id) || hitsOtherRoad(e0x, e0z, r.id) || hitsOtherRoad(e1x, e1z, r.id)) continue;
+            const sampleCurbTop = (px, pz) => {
+              const gP = this.renderGroundY(px, pz);
+              const rIn = this.roadHeightAt(px - nx * side * 0.45, pz - nz * side * 0.45);
+              return Math.max(gP + 0.12, (rIn !== null ? rIn : gP) + 0.09);
+            };
+            const top0 = sampleCurbTop(e0x, e0z);
+            const top1 = sampleCurbTop(e1x, e1z);
+            const topMid = (top0 + top1) * 0.5;
+            const gMin = Math.min(this.renderGroundY(cx, cz), this.renderGroundY(e0x, e0z), this.renderGroundY(e1x, e1z));
+            const bot = Math.min(gMin, top0, top1) - Math.abs(top1 - top0) * 0.55 - 0.85;
             const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0));
-            curbMatrices.push(new THREE.Matrix4().compose(
-              new THREE.Vector3(cx, (top + bot) * 0.5, cz), q, new THREE.Vector3(0.25, top - bot, subL + 0.14)
-            ));
+            const m4 = new THREE.Matrix4().compose(
+              new THREE.Vector3(cx, (topMid + bot) * 0.5, cz), q, new THREE.Vector3(0.25, Math.max(0.35, topMid - bot), subL + 0.12)
+            );
+            m4.elements[9] = (top1 - top0) * (1 + 0.12 / Math.max(0.5, subL));
+            curbMatrices.push(m4);
           }
         }
       }
@@ -774,6 +806,17 @@ export class CampusBuilder {
     const pos = [], uv = [];
     const pushQuad = (a, b, c, d, walkable = true) => {
       if (walkable) {
+        const liftTri = (p1, p2, p3) => {
+          const mx = (p1.x + p2.x + p3.x) / 3, mz = (p1.z + p2.z + p3.z) / 3;
+          const my = (p1.y + p2.y + p3.y) / 3;
+          const gm = this.terrain.sampleTerrainMeshY(mx, mz);
+          if (my < gm + 0.045) {
+            const lift = (gm + 0.05) - my;
+            p1.y += lift; p2.y += lift; p3.y += lift;
+          }
+        };
+        liftTri(a, b, c);
+        liftTri(c, b, d);
         this._indexRoadTriangle(a, b, c, this._walkTriBuckets);
         this._indexRoadTriangle(c, b, d, this._walkTriBuckets);
       }
@@ -880,9 +923,14 @@ export class CampusBuilder {
           const blend = 0.35 * u + 0.65 * smoothstep01(u);
           base = yDoor + dyTotal * blend;
         }
-        // 靠路齐平颈部严格贴齐马路标高，不被旁侧局部高坡顶高
-        if (t >= tCollar) return base;
-        return Math.max(base, this.terrain.sampleTerrainMeshY(px, pz) + 0.02);
+        // 靠路齐平颈部：已踏上马路面则贴齐路高，仍在草坡上则严格高出地形 +0.035m，彻底杜绝绿草皮切穿水泥步道
+        const gMesh = this.terrain.sampleTerrainMeshY(px, pz);
+        if (t >= tCollar) {
+          const rHere = this.roadHeightAt(px, pz);
+          if (rHere !== null) return Math.max(base, rHere - 0.015);
+          return Math.max(base, gMesh + 0.035);
+        }
+        return Math.max(base, gMesh + 0.035);
       };
 
       for (let i = 0; i < segs; i++) {
@@ -963,6 +1011,18 @@ export class CampusBuilder {
     const pos=[],uv=[],colors=[];
     const brick=new THREE.Color(0xb57965),edge=new THREE.Color(0xc6b9a5);
     const face=(a,b,c,d,tint,walk=false)=>{
+      if(walk){
+        const liftTri=(p1,p2,p3)=>{
+          const mx=(p1.x+p2.x+p3.x)/3, mz=(p1.z+p2.z+p3.z)/3, my=(p1.y+p2.y+p3.y)/3;
+          const gm=this.terrain.sampleTerrainMeshY(mx,mz);
+          if(my<gm+0.03){
+            const lift=(gm+0.035)-my;
+            p1.y+=lift; p2.y+=lift; p3.y+=lift;
+          }
+        };
+        liftTri(a,b,c);
+        liftTri(c,b,d);
+      }
       for(const v of [a,b,c,c,b,d]){
         pos.push(v.x,v.y,v.z);
         uv.push(v.x*.39,v.z*.39);
