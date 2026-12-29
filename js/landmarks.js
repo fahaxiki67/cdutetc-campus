@@ -1,8 +1,8 @@
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=20';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=21';
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=20';
-import { EXEMPT_CATS } from './terrain.js?v=20';
+import { cleanText } from './text_utils.js?v=21';
+import { EXEMPT_CATS } from './terrain.js?v=21';
 
 class SignAtlas {
   constructor() {
@@ -585,6 +585,7 @@ export class LandmarkManager {
   // ---------------- 1. 西校门（严格按实拍原图重塑：左右红砂岩折翼双门阙 + 敞开天空 + 蓝玻璃门卫亭 + 红褐校名卧石 + 放射石材广场） ----------------
   _buildEastGateAndHall() {
     const e = this.bundle.buildings.find(b => b.id === 'bld_gate_east_main');
+    this._lodBid = isLodBuilding('bld_gate_east_main') ? 'bld_gate_east_main' : null;
     for (const side of [-1, 1]) {
       const [x,,z] = this._bLocalToWorld(e,side*6.55,0,0);
       const y = this._sampleSurface(x,z);
@@ -597,6 +598,7 @@ export class LandmarkManager {
     this._pushBox(this.mSteelBrown,e.x,e.baseRelY+5.15,e.z,14.1,1.1,1.2,0,e.rot);
     this._pushBox(this.mStoneLight,e.x,e.baseRelY+5.77,e.z,14.55,.17,1.55,0,e.rot);
     this._pushBox(this.mGraniteDark,e.x,e.baseRelY+4.56,e.z,14.22,.12,1.29,0,e.rot);
+    this._lodBid = null;
     for (const side of [-1,1]) this._pushSignOnGroupFace('eastGate',4,.87,e.x,e.baseRelY+5.15,e.z,e.rot,0,0,.64,side);
     const court=this.bundle.lakeCourt;
     const paint=(x,y,z,w,h,d,mat=this.mStoneWhite)=>{
@@ -2502,11 +2504,14 @@ export class LandmarkManager {
       this.newColumns.push(p);
     };
     const gGateCenter=ground(roadCX,gateZ);
+    const southGateLodId = isLodBuilding('bld_gate_south_main') ? 'bld_gate_south_main' : null;
+    this._lodBid = southGateLodId;
     for (const side of [-1,1]) {
       const x = roadCX + side*7.2;
       box(this.mSteelBrown,x,gGateCenter+2.3,gateZ,.64,6.1,.72);
       this.campus.barriers.push([...point(x,gateZ),...point(roadCX+(side<0?-13.5:16.5),gateZ),.5]);
     }
+    this._lodBid = null;
     this.campus.barriers.push([...point(568.4,101),...point(568.4,103),2.1]);
 
     // 2a. 左右对称两座保安亭（适配拓宽后南坡宽阔车道与红砖人行道）
@@ -2528,6 +2533,7 @@ export class LandmarkManager {
     }
 
     // 2b. 两侧遮雨小棚 + 棚下人行刷卡闸机通道（对齐拓宽后宽阔红砖顺坡道，严守车行道半宽 4.2m 之外净空）
+    this._lodBid = southGateLodId;
     for (const laneX of [553.05, 564.15]) {
       const gl = ground(laneX, gateZ);
       const roofY = gl + 2.86;
@@ -2564,6 +2570,7 @@ export class LandmarkManager {
       }
       column({ x: bx, z: gateZ, botY: gb - 0.65, refY: gb, tag: 'nanpoVehicleBarrier', ownerBuildingId: 'bld_gate_south_main', roadClr: this._roadClr(bx, gateZ) });
     }
+    this._lodBid = null;
 
     // 2d. 左右延伸校园铁艺围墙栅栏（从两座保安亭向东西衔接校园外围墙两端，无缝闭合）
     const buildIronFenceSpan = (x0, x1) => {
@@ -2590,8 +2597,10 @@ export class LandmarkManager {
 
     // 2e. 跨双保安亭上空的简洁现代南校门横梁门额（「南校门 · 礼士路」，净高 ≥4.8m 绝不挡车）
     const archY = gGateCenter + 5.55;
+    this._lodBid = southGateLodId;
     box(this.mSteelBrown, roadCX + 0.5, archY, gateZ, 19.2, 1.18, 0.65);
     box(this.mGold, roadCX + 0.5, archY + 0.64, gateZ, 19.5, 0.12, 0.72);
+    this._lodBid = null;
     sign('southGateSign', 6.8, 1.05, roadCX + 0.5, archY, gateZ, 0, 0, 0, 0.35, 1);
     sign('southGateSign', 6.8, 1.05, roadCX + 0.5, archY, gateZ, 0, 0, 0, 0.35, -1);
   }

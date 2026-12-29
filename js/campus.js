@@ -1,11 +1,11 @@
-import {finishRoadBed,smoothRows} from './grade.js?v=20';
-import {buildDormWalls} from './dorm-walls.js?v=20';
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=20';
+import {finishRoadBed,smoothRows} from './grade.js?v=21';
+import {buildDormWalls} from './dorm-walls.js?v=21';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=21';
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
-import { crownGeometry, leafTexture } from './landscape.js?v=20';
+import { crownGeometry, leafTexture } from './landscape.js?v=21';
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=20';
+import { EXEMPT_CATS } from './terrain.js?v=21';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -91,7 +91,7 @@ export class CampusBuilder {
     const loadRepeat = (file, rx = 1, ry = 1) => {
       const key = file + '|' + rx + '|' + ry;
       if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
-      const tex = loader.load(base + 'textures/' + file + '?v=20');
+      const tex = loader.load(base + 'textures/' + file + '?v=21');
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -1527,6 +1527,7 @@ export class CampusBuilder {
           g.rotation.y = b.rot || 0;
           this.group.add(g);
           this.buildingGroups.set(b.id, g);
+          this._lodBid = isLodBuilding(b.id) ? b.id : null;
           this._addBox(g, corrRoofMat, 0, b.h, 0, b.w + 0.8, 0.32, b.d + 0.8);
           this._addBox(g, plinthMat, 0, -0.32, 0, b.w + 0.3, 0.72, b.d + 0.3);
           const alongZ = b.d >= b.w;
@@ -1542,6 +1543,7 @@ export class CampusBuilder {
             }
           }
           this._addBox(g, this._getMat('woodBench', { map: this.sharedTex.wood, roughness: 0.8 }), 0, 0.45, 0, alongZ ? 0.45 : b.w * 0.9, 0.12, alongZ ? b.d * 0.9 : 0.45);
+          this._lodBid = null;
         }
         continue;
       }
