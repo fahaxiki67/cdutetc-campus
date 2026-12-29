@@ -1,5 +1,5 @@
 // 路人与车辆全实例化（铁律 6）：只在硬化路面生成并切年代脱困自救；车辆遇行人/漫步玩家刹停亮鲜红刹车灯＋行人侧让
-import { farShapes, crowdShapes, workerShapes } from './people.js?v=27';
+import { farShapes, crowdShapes, workerShapes } from './people.js?v=28';
 import * as THREE from 'three';
 
 export class CampusLife {

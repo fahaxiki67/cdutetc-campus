@@ -1,6 +1,6 @@
 // 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=27';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=28';
 
 export function isPortraitMobile() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -32,8 +32,8 @@ export class CameraController {
     this.walkAvatar = null;
     this.walkMoving = false;
     this._smoothCamDist = 3.85;
-    // 漫步持续同向长移 2 秒自动触发 5× 快走（点击胶囊可切换 5× / 1×）
-    this.walkSprint = { holdSec: 0, holdDx: 0, holdDy: 0, ready: false, enabled: true };
+    // 漫步持续长按移动 2 秒自动触发 5× 快走（任意方向拐弯换向不中断，键盘换键留 0.16s 宽限，点击胶囊可切换 5× / 1×）
+    this.walkSprint = { holdSec: 0, releaseSec: 0, fromKey: false, ready: false, enabled: true };
     // 漫步三连跳物理状态（一跳轻跃 / 二跳连跃 / 三跳高空 360° 前空翻＋弹性落地）
     this.walkJump = { y: 0, vy: 0, count: 0, flip: 0, landSquash: 0 };
 
@@ -525,8 +525,8 @@ export class CameraController {
 
   _resetWalkSprint() {
     this.walkSprint.holdSec = 0;
-    this.walkSprint.holdDx = 0;
-    this.walkSprint.holdDy = 0;
+    this.walkSprint.releaseSec = 0;
+    this.walkSprint.fromKey = false;
     this.walkSprint.ready = false;
     this._syncSprintUI();
   }
@@ -776,38 +776,32 @@ export class CameraController {
     if (this.keys.has('KeyE')) this.walkYawTarget -= keySens;
 
     // 移动输入（方向键与 WASD 在漫步中均控制行走，Q/E 转视角，鼠标拖拽主视角）
-    let fwd = 0, strafe = 0;
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) fwd += 1;
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) fwd -= 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) strafe += 1;
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) strafe -= 1;
+    let keyFwd = 0, keyStrafe = 0;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) keyFwd += 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) keyFwd -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) keyStrafe += 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) keyStrafe -= 1;
+    const keyMoveActive = (keyFwd !== 0 || keyStrafe !== 0);
     // 摇杆也支持漫步移动（推上 joyVec.y=-1 前进）
-    fwd += -this.joyVec.y;
-    strafe += this.joyVec.x;
+    const fwd = keyFwd + (-this.joyVec.y);
+    const strafe = keyStrafe + this.joyVec.x;
 
-    // 持续朝同一方向推摇杆（或按 WASD/方向键）满 2.0 秒：显示「⚡ 快走 5×」并切入 5 倍速，松开或换向立即恢复 1×
+    // 持续长按移动满 2.0 秒：显示「⚡ 快走 5×」并切入 5 倍速，中途任意方向拐弯换向均不断档；键盘换键留 0.16s 宽限，真正松手停步后复位 1×
     const inMag = Math.hypot(fwd, strafe);
     if (inMag > 0.35) {
-      const ndx = strafe / inMag, ndy = fwd / inMag;
-      if (this.walkSprint.holdSec > 0 && (ndx * this.walkSprint.holdDx + ndy * this.walkSprint.holdDy) > 0.78) {
-        this.walkSprint.holdSec += dt;
-        this.walkSprint.holdDx = this.walkSprint.holdDx * 0.92 + ndx * 0.08;
-        this.walkSprint.holdDy = this.walkSprint.holdDy * 0.92 + ndy * 0.08;
-        const hl = Math.hypot(this.walkSprint.holdDx, this.walkSprint.holdDy) || 1;
-        this.walkSprint.holdDx /= hl;
-        this.walkSprint.holdDy /= hl;
-      } else {
-        this.walkSprint.holdSec = dt;
-        this.walkSprint.holdDx = ndx;
-        this.walkSprint.holdDy = ndy;
-        this.walkSprint.ready = false;
-      }
+      this.walkSprint.holdSec += dt;
+      this.walkSprint.releaseSec = 0;
+      this.walkSprint.fromKey = keyMoveActive;
       if (this.walkSprint.holdSec >= 2.0) this.walkSprint.ready = true;
     } else if (this.walkSprint.holdSec > 0 || this.walkSprint.ready) {
-      this.walkSprint.holdSec = 0;
-      this.walkSprint.holdDx = 0;
-      this.walkSprint.holdDy = 0;
-      this.walkSprint.ready = false;
+      if (this.walkSprint.fromKey && this.walkSprint.releaseSec < 0.16) {
+        this.walkSprint.releaseSec += dt;
+      } else {
+        this.walkSprint.holdSec = 0;
+        this.walkSprint.releaseSec = 0;
+        this.walkSprint.fromKey = false;
+        this.walkSprint.ready = false;
+      }
     }
     this._syncSprintUI();
     const isSprint5x = this.walkSprint.ready && this.walkSprint.enabled;
