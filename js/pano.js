@@ -1,7 +1,7 @@
 // 360° 全景彩蛋查看器：读取 web_pano_pack.json 与双分辨率 WebP（桌面 2K / 手机 1K 省流），精确还原 yawAthDeg/pitchUpDeg 视角与热点跳转
 import * as THREE from 'three';
-import { isPortraitMobile } from './controls.js?v=21';
-import { cleanText } from './text_utils.js?v=21';
+import { isPortraitMobile } from './controls.js?v=22';
+import { cleanText } from './text_utils.js?v=22';
 
 export class PanoViewer {
   constructor(renderer, assetBase) {
@@ -157,7 +157,7 @@ export class PanoViewer {
   }
 
   async _fetchPackWithRetry() {
-    const baseUrl = this.assetBase + 'pano_webp/web_pano_pack.json?v=21';
+    const baseUrl = this.assetBase + 'pano_webp/web_pano_pack.json?v=22';
     let lastErr = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       if (!this.active) return null;
@@ -304,7 +304,7 @@ export class PanoViewer {
   }
 
   _buildTexUrl(rel, attempt = 0, bustCache = false) {
-    const base = this.assetBase + rel + (rel.includes('?') ? '&' : '?') + 'v=21';
+    const base = this.assetBase + rel + (rel.includes('?') ? '&' : '?') + 'v=22';
     return (attempt > 0 || bustCache) ? `${base}&retry=${++this._retryNonce}` : base;
   }
 

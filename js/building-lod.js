@@ -5,29 +5,38 @@ import * as THREE from 'three';
 // 远离 (>78m) 自动回退原合批模型；同一时刻最多活跃 <= 3 栋以严守移动端显存与绘制上限。
 
 export const LOD_BUILDING_REGISTRY = [
-  { id: 'bld_lib',            url: '../assets/moruo-exterior.glb?v=21',       nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_t1',             url: '../assets/models/bld_t1.glb?v=21',        nearM: 60, farM: 78, heightBias: 12 },
-  { id: 'bld_t2',             url: '../assets/models/bld_t2.glb?v=21',        nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_t3',             url: '../assets/models/bld_t3.glb?v=21',        nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_t4',             url: '../assets/models/bld_t4.glb?v=21',        nearM: 60, farM: 78, heightBias: 6 },
-  { id: 'bld_museum',         url: '../assets/models/bld_museum.glb?v=21',    nearM: 60, farM: 78, heightBias: 7 },
-  { id: 'bld_lab_engtrain',   url: '../assets/models/bld_lab_engtrain.glb?v=21', nearM: 60, farM: 78, heightBias: 9 },
-  { id: 'bld_nuc_lab',        url: '../assets/models/bld_nuc_lab.glb?v=21',   nearM: 60, farM: 78, heightBias: 8 },
-  { id: 'bld_gate_west_main', url: '../assets/models/bld_gate_west_main.glb?v=21', nearM: 60, farM: 78, heightBias: 6 },
-  { id: 'bld_t6',             url: '../assets/models/bld_t6.glb?v=21',        nearM: 60, farM: 78, heightBias: 6 },
-  { id: 'bld_t7',             url: '../assets/models/bld_t7.glb?v=21',        nearM: 60, farM: 78, heightBias: 6 },
-  { id: 'bld_t8',             url: '../assets/models/bld_t8.glb?v=21',        nearM: 60, farM: 78, heightBias: 10 },
-  { id: 'bld_track_stand',    url: '../assets/models/bld_track_stand.glb?v=21', nearM: 60, farM: 78, heightBias: 5 },
-  { id: 'bld_canteen2',       url: '../assets/models/bld_canteen2.glb?v=21',  nearM: 60, farM: 78, heightBias: 5 },
-  { id: 'bld_canteen_chenxi', url: '../assets/models/bld_canteen_chenxi.glb?v=21', nearM: 60, farM: 78, heightBias: 7 },
-  { id: 'bld_fl_e_h3',        url: '../assets/models/bld_fl_e_h3.glb?v=21',   nearM: 60, farM: 78, heightBias: 5 },
-  { id: 'bld_gym_blue',       url: '../assets/models/bld_gym_blue.glb?v=21',  nearM: 60, farM: 78, heightBias: 6 },
-  { id: 'bld_clinic_585',     url: '../assets/models/bld_clinic_585.glb?v=21', nearM: 60, farM: 78, heightBias: 5 },
-  { id: 'bld_gym_dome',       url: '../assets/models/bld_gym_dome.glb?v=21',  nearM: 60, farM: 78, heightBias: 7 },
-  { id: 'bld_canteen_lake',   url: '../assets/models/bld_canteen_lake.glb?v=21', nearM: 60, farM: 78, heightBias: 5 },
-  { id: 'bld_pavilion_lake',  url: '../assets/models/bld_pavilion_lake.glb?v=21', nearM: 60, farM: 78, heightBias: 3 },
-  { id: 'bld_gate_south_main', url: '../assets/models/bld_gate_south_main.glb?v=21', nearM: 60, farM: 78, heightBias: 4 },
-  { id: 'bld_gate_east_main', url: '../assets/models/bld_gate_east_main.glb?v=21', nearM: 60, farM: 78, heightBias: 4 },
+  { id: 'bld_lib',            url: '../assets/moruo-exterior.glb?v=22',       nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_t1',             url: '../assets/models/bld_t1.glb?v=22',        nearM: 60, farM: 78, heightBias: 12 },
+  { id: 'bld_t2',             url: '../assets/models/bld_t2.glb?v=22',        nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_t3',             url: '../assets/models/bld_t3.glb?v=22',        nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_t4',             url: '../assets/models/bld_t4.glb?v=22',        nearM: 60, farM: 78, heightBias: 6 },
+  { id: 'bld_museum',         url: '../assets/models/bld_museum.glb?v=22',    nearM: 60, farM: 78, heightBias: 7 },
+  { id: 'bld_lab_engtrain',   url: '../assets/models/bld_lab_engtrain.glb?v=22', nearM: 60, farM: 78, heightBias: 9 },
+  { id: 'bld_nuc_lab',        url: '../assets/models/bld_nuc_lab.glb?v=22',   nearM: 60, farM: 78, heightBias: 8 },
+  { id: 'bld_gate_west_main', url: '../assets/models/bld_gate_west_main.glb?v=22', nearM: 60, farM: 78, heightBias: 6 },
+  { id: 'bld_t6',             url: '../assets/models/bld_t6.glb?v=22',        nearM: 60, farM: 78, heightBias: 6 },
+  { id: 'bld_t7',             url: '../assets/models/bld_t7.glb?v=22',        nearM: 60, farM: 78, heightBias: 6 },
+  { id: 'bld_t8',             url: '../assets/models/bld_t8.glb?v=22',        nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_track_stand',    url: '../assets/models/bld_track_stand.glb?v=22', nearM: 60, farM: 78, heightBias: 5 },
+  { id: 'bld_canteen2',       url: '../assets/models/bld_canteen2.glb?v=22',  nearM: 60, farM: 78, heightBias: 5 },
+  { id: 'bld_canteen_chenxi', url: '../assets/models/bld_canteen_chenxi.glb?v=22', nearM: 60, farM: 78, heightBias: 7 },
+  { id: 'bld_fl_e_h3',        url: '../assets/models/bld_fl_e_h3.glb?v=22',   nearM: 60, farM: 78, heightBias: 5 },
+  { id: 'bld_gym_blue',       url: '../assets/models/bld_gym_blue.glb?v=22',  nearM: 60, farM: 78, heightBias: 6 },
+  { id: 'bld_clinic_585',     url: '../assets/models/bld_clinic_585.glb?v=22', nearM: 60, farM: 78, heightBias: 5 },
+  { id: 'bld_gym_dome',       url: '../assets/models/bld_gym_dome.glb?v=22',  nearM: 60, farM: 78, heightBias: 7 },
+  { id: 'bld_canteen_lake',   url: '../assets/models/bld_canteen_lake.glb?v=22', nearM: 60, farM: 78, heightBias: 5 },
+  { id: 'bld_pavilion_lake',  url: '../assets/models/bld_pavilion_lake.glb?v=22', nearM: 60, farM: 78, heightBias: 3 },
+  { id: 'bld_gate_south_main', url: '../assets/models/bld_gate_south_main.glb?v=22', nearM: 60, farM: 78, heightBias: 4 },
+  { id: 'bld_gate_east_main', url: '../assets/models/bld_gate_east_main.glb?v=22', nearM: 60, farM: 78, heightBias: 4 },
+  { id: 'bld_bmy_nw',         url: '../assets/models/bld_bmy_nw.glb?v=22',    nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_bmy_wm',         url: '../assets/models/bld_bmy_wm.glb?v=22',    nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_bmy_ws',         url: '../assets/models/bld_bmy_ws.glb?v=22',    nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_bmy_en',         url: '../assets/models/bld_bmy_en.glb?v=22',    nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_bmy_em',         url: '../assets/models/bld_bmy_em.glb?v=22',    nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_bmy_es',         url: '../assets/models/bld_bmy_es.glb?v=22',    nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_cxy_w',          url: '../assets/models/bld_cxy_w.glb?v=22',     nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_cxy_m',          url: '../assets/models/bld_cxy_m.glb?v=22',     nearM: 60, farM: 78, heightBias: 10 },
+  { id: 'bld_cxy_e',          url: '../assets/models/bld_cxy_e.glb?v=22',     nearM: 60, farM: 78, heightBias: 10 },
 ];
 
 const LOD_ID_SET = new Set(LOD_BUILDING_REGISTRY.map(r => r.id));
@@ -72,7 +81,7 @@ export function installBuildingLOD({ campus, camera, bundle, worldRoot }) {
   let gltfLoaderPromise = null;
   function getLoader() {
     if (!gltfLoaderPromise) {
-      gltfLoaderPromise = import('../vendor/loaders/GLTFLoader.js?v=21')
+      gltfLoaderPromise = import('../vendor/loaders/GLTFLoader.js?v=22')
         .then(m => new m.GLTFLoader());
     }
     return gltfLoaderPromise;
