@@ -350,7 +350,7 @@ button:hover { border-color: var(--accent); }
   flex-shrink: 0; border: 1px solid #d8cfc0; background: #fff; color: #3a3026;
   padding: 3px 9px; font-size: 11px; font-weight: 700; border-radius: 999px; white-space: nowrap;
 }
-.walk-role-chip.active { background: #244F45; color: #fff; border-color: #244F45; }
+.walk-role-chip[aria-pressed="true"] { background: #244F45; color: #fff; border-color: #244F45; }
 
 .walk-spots {
   position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
@@ -705,3 +705,10 @@ button:hover { border-color: var(--accent); }
 #libraryBook h2{margin:6px 0 14px;font-family:serif}
 #libraryBook button{border:0;border-radius:22px;background:#225145;color:white;padding:9px 21px}
 @media(max-width:700px){#readTask{top:52px;font-size:12px}.library-inside #interiorBar{left:89px}.library-inside .ib-info{display:none}.library-inside .pill-btn{padding:8px 10px}}
+
+.walk-role-strip { align-items:center; padding: 3px 5px; gap:3px; }
+.walk-role-chip { min-width:35px; height:28px; padding:0 8px; font-size:13px; }
+#walkRoleChoice { cursor:pointer; color:#244f45; background:#fffaf2; border:1px solid #d8cfc0; border-radius:16px; padding:0 6px; height:28px; font-family:inherit; font-weight:600; font-size:12px; min-width:0; }
+@media (max-width: 760px) {
+  .walk-role-strip { right:auto; max-width:calc(100% - 96px); }
+}

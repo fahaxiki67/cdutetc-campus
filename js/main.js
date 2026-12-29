@@ -1,20 +1,20 @@
-import {libraryWalk} from './library-walk.js?v=25';
-import {installBuildingLOD} from './building-lod.js?v=25';
+import {libraryWalk} from './library-walk.js?v=26';
+import {installBuildingLOD} from './building-lod.js?v=26';
 // 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋）
-import { finishLandscape, lakeReflection } from './landscape.js?v=25';
+import { finishLandscape, lakeReflection } from './landscape.js?v=26';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=25';
-import { CampusBuilder } from './campus.js?v=25';
-import { CameraController, isPortraitMobile } from './controls.js?v=25';
-import { InteriorManager } from './interiors.js?v=25';
-import { CampusLife } from './life.js?v=25';
-import { PanoViewer } from './pano.js?v=25';
-import { LandmarkManager } from './landmarks.js?v=25';
-import { UISystem, escapeHtml } from './ui.js?v=25';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=25';
-import { CampusAtmosphere } from './atmosphere.js?v=25';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=25';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=25';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=26';
+import { CampusBuilder } from './campus.js?v=26';
+import { CameraController, isPortraitMobile } from './controls.js?v=26';
+import { InteriorManager } from './interiors.js?v=26';
+import { CampusLife } from './life.js?v=26';
+import { PanoViewer } from './pano.js?v=26';
+import { LandmarkManager } from './landmarks.js?v=26';
+import { UISystem, escapeHtml } from './ui.js?v=26';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=26';
+import { CampusAtmosphere } from './atmosphere.js?v=26';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=26';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=26';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -164,7 +164,7 @@ async function boot() {
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=25，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=26，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -678,7 +678,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=25" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=26" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -1030,7 +1030,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=25'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=26'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1268,7 +1268,7 @@ async function boot() {
     const items = [
       ['全景俯瞰', '左键拖拽旋转 · 右键或左下磨砂小摇杆或方向键水平平移 · 滚轮缩放，一键归位看遍森林山地校园与明黄教学楼。'],
       ['自动导览', '10 处校园经典风景点平滑舒缓巡游，随时可拖动画面或切换模式接管。'],
-      ['🚶 南坡上山漫步', '默认从南坡下南门口出发，沿礼士路与好汉坡走上山！支持 6 位成理师生角色切换（C 键）与肩后/第一视角自由切换（V 键）；走近 6 处真室内门洞按 E 或点击提示即可推门参观。'],
+      ['🚶 南坡上山漫步', '默认从南坡下南门口出发，沿礼士路与好汉坡走上山！点「男」「女」和角色名选择 6 位师生（C 键轮换），持续朝同一方向走 2 秒可切入 5 倍速冲刺，V 键切换肩后或第一视角；走近 6 处真室内门洞按 E 或点击提示即可推门参观。'],
       ['🎒 10 位楼前向导彩蛋', '西校门、图书馆、青年影院、一教、核聚变博物馆、二食堂、半亩园、操场、南坡早点铺、肖坝车站 10 位向导等你拜访，走近自动转身挥手、点亮金色指引线并触发专属彩蛋，集齐解锁限定「成理工程全校通」金边明信片印章。'],
       ['五态四季与沫若湖荷花', '默认盛夏浓荫，沫若湖荷叶田田、粉白荷花盛开，春樱、秋叶、冬雪、雷雨一键切换。'],
       ['2014 ↔ 2026 双年代', '一键重温 2011–2014 昔日母校记忆与 2026 今日母校新貌，宿舍内还可切换 2014 铁架上下铺与 2026 上床下桌。'],
@@ -1399,21 +1399,27 @@ async function boot() {
 
   // 漫步角色条 + 视角切换 + 快捷地标绑定
   const roleStrip = document.getElementById('walkRoleStrip');
-  if (roleStrip) {
-    WALK_ROLES.forEach((r, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'walk-role-chip' + (idx === 0 ? ' active' : '');
-      btn.dataset.roleId = r.id;
-      btn.textContent = r.name;
-      btn.title = r.name + '（' + r.badge + '）';
-      btn.addEventListener('click', () => {
-        walkAvatar.setRole(r.id);
-        roleStrip.querySelectorAll('.walk-role-chip').forEach(b => b.classList.toggle('active', b.dataset.roleId === r.id));
-      });
-      roleStrip.appendChild(btn);
-    });
+  const rolePicker = document.getElementById('walkRoleChoice');
+  const genderButtons = roleStrip.querySelectorAll('[data-gender]');
+  function chooseRole(index) {
+    const gender = index % 2;
+    walkAvatar.setRole(WALK_ROLES[index].id);
+    genderButtons.forEach((btn,i) => btn.setAttribute('aria-pressed', String(i === gender)));
+    rolePicker.replaceChildren();
+    for (let i = gender; i < WALK_ROLES.length; i += 2) {
+      const role = WALK_ROLES[i];
+      rolePicker.add(new Option(role.name, String(i), false, index === i));
+    }
   }
+  genderButtons.forEach((btn,i) => btn.addEventListener('click', () => {
+    const pair = Math.floor(Number(rolePicker.value) / 2);
+    chooseRole(pair * 2 + i);
+  }));
+  rolePicker.addEventListener('change', () => {
+    chooseRole(Number(rolePicker.value));
+    rolePicker.blur(); // 将 WASD、空格和 C 键交还给漫步控制器
+  });
+  chooseRole(0);
   const walkViewToggleBtn = document.getElementById('walkViewToggleBtn');
   const toggleWalkView = () => {
     const next = camCtrl.walkViewMode === 'third' ? 'first' : 'third';
@@ -1528,9 +1534,7 @@ async function boot() {
     }
     if (!typing && e.code === 'KeyC' && camCtrl.mode === 'walk' && !interiors.current) {
       const idx = WALK_ROLES.findIndex(r => r.id === walkAvatar.roleId);
-      const nextRole = WALK_ROLES[(idx + 1) % WALK_ROLES.length];
-      walkAvatar.setRole(nextRole.id);
-      if (roleStrip) roleStrip.querySelectorAll('.walk-role-chip').forEach(b => b.classList.toggle('active', b.dataset.roleId === nextRole.id));
+      chooseRole((idx + 1) % WALK_ROLES.length);
     }
     if (!typing && e.code === 'KeyQ' && !interiors.current) {
       ui.openDrawer('quests');
@@ -1665,7 +1669,7 @@ async function boot() {
     landmarks.update(camera, dt, { uiMode: camCtrl.mode });
     life.modeIsWalk = (camCtrl.mode === 'walk');
     lifeRefXZ.x = camCtrl.walkPos.x; lifeRefXZ.z = camCtrl.walkPos.z;
-    life.update(dt, elapsed, lifeRefXZ);
+    life.update(dt, elapsed, lifeRefXZ, camera.position);
     campus.updateWeatherParticles(dt, camera.position);
     if (guideSystem) {
       const inWalkNow = camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active;
@@ -1922,8 +1926,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=25'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=25'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=26'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=26'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -2118,7 +2122,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=25') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=26') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');

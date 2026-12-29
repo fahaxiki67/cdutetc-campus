@@ -1,6 +1,6 @@
 // 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=25';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=26';
 
 export function isPortraitMobile() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -553,7 +553,9 @@ export class CameraController {
     const lookX = this.walkPos.x + fx * 6.5;
     const lookZ = this.walkPos.z + fz * 6.5;
     const lookY = this.walkPos.y + 0.14 + Math.sin(pitchEff) * 3.8 + jy * 0.85;
-    this.camera.lookAt(lookX, lookY, lookZ);
+    // 将脚下留给角色栏和地标栏；靠墙自动拉近时也尽量保持肩后取景。
+    const drop = (this.camera.aspect < 1 ? .178 : .202) * (6.5 + camDist * cosP);
+    this.camera.lookAt(lookX, lookY - drop, lookZ);
   }
 
   startStoryRoute(routeId) {
@@ -778,6 +780,14 @@ export class CameraController {
       else this.walkPos.y += Math.min(diff, dt * 5);
     }
     if (this.walkAvatar) {
+      const shadow = this.walkAvatar.shadow;
+      if (shadow && this.walkViewMode === 'third') {
+        const {x,z} = this.walkPos;
+        const dx = this.getWalkSurfaceY(x+.24,z) - this.getWalkSurfaceY(x-.24,z);
+        const dz = this.getWalkSurfaceY(x,z+.24) - this.getWalkSurfaceY(x,z-.24);
+        const c = Math.cos(this.walkYaw), s = Math.sin(this.walkYaw);
+        shadow.rotation.set(Math.atan((dz*c+dx*s)/.48),0,Math.atan((dz*s-dx*c)/.48));
+      }
       this.walkAvatar.update(
         this.walkPos.x,
         this.walkPos.y - this.walkEyeHeight,
@@ -791,6 +801,7 @@ export class CameraController {
           flip: this.walkJump.flip,
           landSquash: this.walkJump.landSquash,
           speedMul,
+          direction: Math.atan2(-strafe, fwd),
         }
       );
     }

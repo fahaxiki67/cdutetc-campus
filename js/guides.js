@@ -1,6 +1,7 @@
 // 10 位校园楼前向导 + RPG 寻访彩蛋任务系统（转身挥手、头顶状态标、60s 防骚扰冷却、3D 金线指引与全校通限定印章）
+import { guideProfile, makePerson, poseGuide, guideProxy } from './people.js?v=26';
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=25';
+import { cleanText } from './text_utils.js?v=26';
 
 const STORAGE_KEY = 'cdutetc_visited_guides_v4';
 const COOLDOWN_MS = 60000;
@@ -160,24 +161,12 @@ export class GuideNPCSystem {
     this.group.add(this.guideLineGroup);
 
     // 共享低模几何体与 1 张状态徽标图集（严控三角面与纹理预算）
-    this._box = new THREE.BoxGeometry(1, 1, 1);
-    this._headGeo = new THREE.SphereGeometry(0.175, 8, 6);
     this._ringGeo = new THREE.RingGeometry(0.86, 1.04, 16).rotateX(-Math.PI / 2);
     this._badgeTex = makeBadgeAtlas();
     this._badgeMat = new THREE.MeshBasicMaterial({ map: this._badgeTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     this._badgeGeos = [makeSlicedPlane(0), makeSlicedPlane(1), makeSlicedPlane(2)];
-    this._matCache = new Map();
-
     this._buildAllGuides();
     this._syncBadgeCountUI();
-  }
-
-  _mat(hex, rough = 0.8) {
-    const k = hex + '_' + rough;
-    if (!this._matCache.has(k)) {
-      this._matCache.set(k, new THREE.MeshStandardMaterial({ color: hex, roughness: rough }));
-    }
-    return this._matCache.get(k);
   }
 
   _loadVisited() {
@@ -196,12 +185,6 @@ export class GuideNPCSystem {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(this.visited)));
     } catch (_) {}
-  }
-
-  _boxPart(sx, sy, sz, hex, rough = 0.82) {
-    const m = new THREE.Mesh(this._box, this._mat(hex, rough));
-    m.scale.set(sx, sy, sz);
-    return m;
   }
 
   _buildAllGuides() {
@@ -235,78 +218,9 @@ export class GuideNPCSystem {
       const bodyPivot = new THREE.Group();
       const baseYaw = n.facingRad || 0;
       bodyPivot.rotation.y = baseYaw;
-      bodyPivot.scale.set(0.84, 0.90, 0.84);
+      const distant = guideProxy(prof.shirt);
+      bodyPivot.add(distant);
       root.add(bodyPivot);
-
-      // 双腿底端下扎地面 -0.06m（g + 0.35 - 0.41 = g - 0.06），零悬空
-      const legL = this._boxPart(0.15, 0.82, 0.17, prof.pants, 0.88);
-      legL.position.set(-0.11, 0.35, 0);
-      const legR = this._boxPart(0.15, 0.82, 0.17, prof.pants, 0.88);
-      legR.position.set(0.11, 0.35, 0);
-      bodyPivot.add(legL, legR);
-
-      // 躯干
-      const torso = this._boxPart(0.46, 0.62, 0.26, prof.shirt, 0.78);
-      torso.position.set(0, 1.07, 0);
-      bodyPivot.add(torso);
-
-      // 特色服饰配件（零纹理）
-      if (prof.accessory === 'apron') {
-        const apron = this._boxPart(0.38, 0.64, 0.28, prof.accent, 0.84);
-        apron.position.set(0, 0.92, 0.01);
-        bodyPivot.add(apron);
-      } else if (prof.accessory === 'backpack') {
-        const bag = this._boxPart(0.32, 0.42, 0.15, prof.accent, 0.85);
-        bag.position.set(0, 1.08, -0.18);
-        bodyPivot.add(bag);
-      } else if (prof.accessory === 'book') {
-        const book = this._boxPart(0.24, 0.07, 0.18, prof.accent, 0.8);
-        book.position.set(-0.24, 0.96, 0.16);
-        bodyPivot.add(book);
-      } else if (prof.accessory === 'badge') {
-        const stripe = this._boxPart(0.14, 0.36, 0.275, prof.accent, 0.72);
-        stripe.position.set(0, 1.08, 0.005);
-        bodyPivot.add(stripe);
-      }
-
-      // 左臂
-      const armL = this._boxPart(0.13, 0.54, 0.14, prof.shirt, 0.8);
-      armL.position.set(-0.30, 1.07, 0);
-      bodyPivot.add(armL);
-
-      // 右臂（带肩枢轴，走近时优雅抬手挥手）
-      const armRPivot = new THREE.Group();
-      armRPivot.position.set(0.30, 1.32, 0);
-      const armR = this._boxPart(0.13, 0.54, 0.14, prof.shirt, 0.8);
-      armR.position.set(0, -0.25, 0);
-      const handR = this._boxPart(0.11, 0.11, 0.11, 0xf0c8a0, 0.82);
-      handR.position.set(0, -0.54, 0);
-      armRPivot.add(armR, handR);
-      if (prof.accessory === 'briefcase') {
-        const bc = this._boxPart(0.08, 0.25, 0.34, prof.accent, 0.65);
-        bc.position.set(0.05, -0.65, 0);
-        armRPivot.add(bc);
-      }
-      bodyPivot.add(armRPivot);
-
-      // 头部 + 发型/帽子
-      const head = new THREE.Mesh(this._headGeo, this._mat(0xf0c8a0, 0.8));
-      head.position.set(0, 1.56, 0);
-      bodyPivot.add(head);
-
-      const hair = this._boxPart(0.34, 0.14, 0.34, prof.hair, 0.85);
-      hair.position.set(0, 1.67, -0.01);
-      bodyPivot.add(hair);
-
-      if (prof.accessory === 'cap') {
-        const brim = this._boxPart(0.34, 0.05, 0.22, prof.accent, 0.8);
-        brim.position.set(0, 1.66, 0.18);
-        bodyPivot.add(brim);
-      } else if (prof.accessory === 'longhair') {
-        const lh = this._boxPart(0.34, 0.34, 0.14, prof.hair, 0.85);
-        lh.position.set(0, 1.47, -0.12);
-        bodyPivot.add(lh);
-      }
 
       // 脚底微光环
       const isVis = this.visited.has(n.id);
@@ -325,7 +239,7 @@ export class GuideNPCSystem {
         profile: prof,
         root,
         bodyPivot,
-        armRPivot,
+        distant, person: null, wave: 0,
         ring,
         badge,
         badgeState: isVis ? 2 : 0,
@@ -552,9 +466,6 @@ export class GuideNPCSystem {
         while (diff < -Math.PI) diff += Math.PI * 2;
         gd.curYaw += diff * Math.min(1, dt * 6);
         gd.bodyPivot.rotation.y = gd.curYaw;
-        // 优雅抬手挥动
-        gd.armRPivot.rotation.z = 2.45 + Math.sin(elapsed * 7.2 + i) * 0.34;
-        gd.armRPivot.rotation.x = 0.25;
       } else {
         gd.waving = false;
         this._setBadgeSlot(gd, isVis ? 2 : 0);
@@ -563,8 +474,18 @@ export class GuideNPCSystem {
         while (diff < -Math.PI) diff += Math.PI * 2;
         gd.curYaw += diff * Math.min(1, dt * 3);
         gd.bodyPivot.rotation.y = gd.curYaw;
-        gd.armRPivot.rotation.z *= Math.max(0, 1 - dt * 8);
-        gd.armRPivot.rotation.x *= Math.max(0, 1 - dt * 8);
+      }
+      // 无论漫步还是自由观察，近景才装配细节，离开时换回轻量轮廓。
+      const near = d < 34 || (camera && camera.position.distanceToSquared(gd.root.position) < 42*42);
+      if (near && !gd.person) {
+        gd.person = makePerson(guideProfile(gd.profile));
+        gd.bodyPivot.add(gd.person.model);
+      }
+      gd.distant.visible = !near;
+      if (gd.person) gd.person.model.visible = near;
+      if (near) {
+        gd.wave += (Number(gd.waving) - gd.wave) * (1 - Math.exp(-dt * 10));
+        poseGuide(gd.person, elapsed + i, gd.wave, gd.profile);
       }
 
       if (d < nearestDist) {

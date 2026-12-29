@@ -1,4 +1,5 @@
 // 路人与车辆全实例化（铁律 6）：只在硬化路面生成并切年代脱困自救；车辆遇行人/漫步玩家刹停亮鲜红刹车灯＋行人侧让
+import { farShapes, crowdShapes, workerShapes } from './people.js?v=26';
 import * as THREE from 'three';
 
 export class CampusLife {
@@ -28,7 +29,7 @@ export class CampusLife {
     this._s = new THREE.Vector3();
     this._e = new THREE.Euler();
 
-    // 大幅扩容全校动态师生人数（桌面 210 + 96 活力人群 = 306 人 / 手机 110 + 52 = 162 人），共享唯一 4 个 InstancedMesh（0 额外 drawCall！）
+    // 大幅扩容全校动态师生人数（桌面 210 + 96 活力人群 = 306 人 / 手机 110 + 52 = 162 人），按距离分批绘制
     this._buildPedestrianInstancing(quality === 'low' ? 110 : 210, quality === 'low' ? 52 : 96);
     this._buildVehicleInstancing(14);
     this._buildSanitationSystem();
@@ -205,7 +206,7 @@ export class CampusLife {
   }
 
   _buildPedestrianInstancing(count, actMax = 96) {
-    // 同步生成操场/球场/广场/小吃街活力人群并与动态路人共用 4 个 InstancedMesh（立省 4 drawCalls！）
+    // 同步生成操场/球场/广场/小吃街活力人群并与动态路人共享实例
     const spots = [
       { cx: 890, cz: 86, rx: 42, rz: 22, n: 18, kind: 'field' },
       { cx: 890, cz: 46, rx: 52, rz: 4, n: 10, kind: 'field' },
@@ -234,35 +235,19 @@ export class CampusLife {
     this.activityCrowdCount = actPeople.length;
     const totalIM = count + actPeople.length;
     const shirtColors = [0x3b6ea5, 0xc94c3b, 0xe4b94c, 0x4b9668, 0xe8e4da, 0x7c5da6, 0x2f3e4e, 0xd97b36, 0xe87a90];
-    const matWhiteStd = (rough) => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: rough });
-    this.pedTorsoIM = new THREE.InstancedMesh(this._boxGeo, matWhiteStd(0.8), totalIM);
-    this.pedHeadIM = new THREE.InstancedMesh(this._boxGeo, matWhiteStd(0.8), totalIM);
-    this.pedLegLIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0x37404c, roughness: 0.88 }), totalIM);
-    this.pedLegRIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0x37404c, roughness: 0.88 }), totalIM);
-    const col = new THREE.Color();
-    for (let i = 0; i < totalIM; i++) {
-      col.setHex(shirtColors[i % shirtColors.length]); this.pedTorsoIM.setColorAt(i, col);
-      col.setHex(0xe3b996); this.pedHeadIM.setColorAt(i, col);
-    }
-    const mL = new THREE.Matrix4(), mW = new THREE.Matrix4();
-    const putAct = (im, idx, baseM, lx, ly, lz, sx, sy, sz, rx = 0) => {
-      mL.compose(new THREE.Vector3(lx, ly, lz), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(sx, sy, sz));
-      mW.multiplyMatrices(baseM, mL);
-      im.setMatrixAt(idx, mW);
+    this.activityPeople = actPeople;
+    this.shirtColors = shirtColors.map(c => new THREE.Color(c));
+    const material = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.84});
+    const batch = (geo, capacity) => {
+      const mesh = new THREE.InstancedMesh(geo, material, capacity);
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.group.add(mesh);
+      return mesh;
     };
-    actPeople.forEach((p, ai) => {
-      const idx = count + ai;
-      const baseM = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.yaw, 0)), new THREE.Vector3(1, 1, 1));
-      const sw = Math.sin(p.phase) * 0.22;
-      putAct(this.pedTorsoIM, idx, baseM, 0, 0.96, 0, 0.35, 0.52, 0.21);
-      putAct(this.pedHeadIM, idx, baseM, 0, 1.38, 0, 0.21, 0.22, 0.21);
-      putAct(this.pedLegLIM, idx, baseM, -0.09, 0.33, 0, 0.12, 0.66, 0.13, sw);
-      putAct(this.pedLegRIM, idx, baseM, 0.09, 0.33, 0, 0.12, 0.66, 0.13, -sw);
-    });
-    for (const im of [this.pedTorsoIM, this.pedHeadIM, this.pedLegLIM, this.pedLegRIM]) {
-      im.frustumCulled = false;
-      this.group.add(im);
-    }
+    this.farPeople = farShapes().map(g => batch(g,totalIM));
+    this.nearPeople = crowdShapes().map((g,i) => batch(g,i>0 && i<4 ? totalIM*2 : totalIM));
+    this.peopleBatches = [...this.farPeople, ...this.nearPeople];
 
     let seed = 7654321;
     const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -330,26 +315,50 @@ export class CampusLife {
     }
   }
 
+  _drawPeople(time) {
+    const [tops, bases] = this.farPeople;
+    const [shirts, sleeves, hands, legs, shortHair, ponytail] = this.nearPeople;
+    const camera = this.viewPosition;
+    const base = new THREE.Matrix4(), local = new THREE.Matrix4(), joint = new THREE.Matrix4();
+    const put = (mesh, matrix, tint) => {
+      if (tint) mesh.setColorAt(mesh.count, tint);
+      mesh.setMatrixAt(mesh.count++, matrix);
+    };
+    for (const mesh of this.peopleBatches) mesh.count = 0;
+    const walking = this.pedestrians.length;
+    for (let i = 0; i < walking + this.activityPeople.length; i++) {
+      const p = i < walking ? this.pedestrians[i] : this.activityPeople[i-walking];
+      const tint = this.shirtColors[i % this.shirtColors.length];
+      const h = .955 + (i*17 % 11) * .009;
+      base.makeRotationY(p.yaw || 0).scale(this._s.set(1,h,1)).setPosition(p.x,p.y,p.z);
+      if (!camera || camera.distanceToSquared(p) > 55*55) {
+        put(tops, base, tint);
+        put(bases, base);
+        continue;
+      }
+      const swing = i < walking ? Math.sin(time*(4.2 + p.speedAbs*1.8)+p.walkPhase)*.37 : Math.sin(time*1.4+p.phase)*.036;
+      put(shirts,base,tint);
+      put(i%2 ? ponytail : shortHair,base);
+      for (const s of [-1,1]) {
+        local.makeRotationX(s*swing).setPosition(s*.083,.708,0);
+        put(legs,joint.multiplyMatrices(base,local));
+        local.makeRotationFromEuler(this._e.set(-s*swing*.8-.1,0,s*.094)).setPosition(s*.191,1.114,0);
+        joint.multiplyMatrices(base,local);
+        put(sleeves,joint,tint);
+        put(hands,joint);
+      }
+    }
+    for (const mesh of this.peopleBatches) {
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
   _refreshAllMatrices(time) {
     const mLocal = new THREE.Matrix4(), mWorld = new THREE.Matrix4();
     const qId = new THREE.Quaternion();
-    // 行人
-    for (let i = 0; i < this.pedestrians.length; i++) {
-      const p = this.pedestrians[i];
-      const yaw = p.yaw || 0;
-      const baseM = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), new THREE.Vector3(1, 1, 1));
-      const part = (im, idx, lx, ly, lz, sx, sy, sz, rx = 0) => {
-        mLocal.compose(new THREE.Vector3(lx, ly, lz), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(sx, sy, sz));
-        mWorld.multiplyMatrices(baseM, mLocal);
-        im.setMatrixAt(idx, mWorld);
-      };
-      part(this.pedTorsoIM, i, 0, 0.96, 0, 0.35, 0.52, 0.21);
-      part(this.pedHeadIM, i, 0, 1.38, 0, 0.21, 0.22, 0.21);
-      const swing = Math.sin(time * 7 + p.walkPhase) * 0.36 * (p.speedAbs > 0.05 ? 1 : 0);
-      part(this.pedLegLIM, i, -0.09, 0.33, 0, 0.12, 0.66, 0.13, swing);
-      part(this.pedLegRIM, i, 0.09, 0.33, 0, 0.12, 0.66, 0.13, -swing);
-    }
-    for (const im of [this.pedTorsoIM, this.pedHeadIM, this.pedLegLIM, this.pedLegRIM]) im.instanceMatrix.needsUpdate = true;
+    this._drawPeople(time);
 
     // 车辆
     const colDim = new THREE.Color(0x6e1515), colLit = new THREE.Color(0xff2418);
@@ -462,7 +471,8 @@ export class CampusLife {
     }
   }
 
-  update(dt, time, playerPosXZ) {
+  update(dt, time, playerPosXZ, cameraPosition) {
+    if (cameraPosition) this.viewPosition = cameraPosition;
     dt = Math.min(dt, 0.08);
     for (const v of this.vehicles) {
       this._computeVehPos(v);
@@ -683,11 +693,13 @@ export class CampusLife {
 
     const nW = this.sanitationWorkers.length;
     if (nW > 0) {
-      this.swVestIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0xf27316, roughness: 0.72 }), nW);
-      this.swStripeIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0xdcf43a, emissive: 0x5c6d10, emissiveIntensity: 0.25, roughness: 0.45 }), nW);
-      this.swHeadIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0xe6bc98, roughness: 0.8 }), nW);
-      this.swHatIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0xd8bc7a, roughness: 0.85 }), nW);
-      this.swLegsIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0x2f435c, roughness: 0.88 }), nW * 2);
+      const [vest,face,hat,legs] = workerShapes();
+      const fabric = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.83});
+      this.swVestIM = new THREE.InstancedMesh(vest, fabric, nW);
+      this.swStripeIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(.5,.5,1,12), new THREE.MeshStandardMaterial({ color: 0xdcf43a, emissive: 0x5c6d10, emissiveIntensity: 0.25, roughness: 0.45 }), nW);
+      this.swHeadIM = new THREE.InstancedMesh(face, fabric, nW);
+      this.swHatIM = new THREE.InstancedMesh(hat, fabric, nW);
+      this.swLegsIM = new THREE.InstancedMesh(legs, fabric, nW * 2);
       this.swBroomStickIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0x8c6239, roughness: 0.88 }), nW);
       this.swBroomHeadIM = new THREE.InstancedMesh(this._boxGeo, new THREE.MeshStandardMaterial({ color: 0xc8a44b, roughness: 0.92 }), nW);
       for (const im of [this.swVestIM, this.swStripeIM, this.swHeadIM, this.swHatIM, this.swLegsIM, this.swBroomStickIM, this.swBroomHeadIM]) {

@@ -9,17 +9,17 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="成理工程 · 时光影集（3D 山地校园）">
 <meta property="og:description" content="重回乐山肖坝路 222 号：从南坡好汉坡走到沫若湖畔，双年代切换、6 处可步入室内、10 位楼前向导寻访彩蛋与 313 张时光影集。">
-<meta property="og:image" content="https://fahaxiki67.github.io/cdutetc-campus/og-cover.jpg?v=25">
+<meta property="og:image" content="https://fahaxiki67.github.io/cdutetc-campus/og-cover.jpg?v=26">
 <meta property="og:url" content="https://fahaxiki67.github.io/cdutetc-campus/">
 <meta name="twitter:card" content="summary_large_image">
 <title>成理工程 · 时光影集</title>
-<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=25">
-<link rel="apple-touch-icon" href="./og-cover.jpg?v=25">
-<link rel="stylesheet" href="./css/main.css?v=25">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=26">
+<link rel="apple-touch-icon" href="./og-cover.jpg?v=26">
+<link rel="stylesheet" href="./css/main.css?v=26">
 <script type="importmap">
 {
   "imports": {
-    "three": "./vendor/three.module.js?v=25"
+    "three": "./vendor/three.module.js?v=26"
   }
 }
 </script>
@@ -139,7 +139,7 @@
             </div>
             <div class="mm-body" id="mmBody">
               <div class="mm-canvas-wrap" id="mmWrap">
-                <img id="mmBgImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=25" alt="校园小地图底图" draggable="false">
+                <img id="mmBgImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=26" alt="校园小地图底图" draggable="false">
                 <canvas id="mmOverlay" width="1024" height="829"></canvas>
               </div>
               <div class="mm-legend"><span style="color:#ab3024">▲</span> 视线方向　<span style="color:#c0392b">●</span> 红章　<span style="color:#d35400">●</span> 室内入口</div>
@@ -156,7 +156,11 @@
                 <button id="walkExitBtn" type="button" class="wa-btn exit-btn">退出漫步</button>
               </div>
             </div>
-            <div id="walkRoleStrip" class="walk-role-strip" aria-label="切换漫步师生角色"></div>
+            <div id="walkRoleStrip" class="walk-role-strip" role="group" aria-label="切换漫步师生角色">
+              <button type="button" data-gender="male" class="walk-role-chip" aria-pressed="true">男</button>
+              <button type="button" data-gender="female" class="walk-role-chip" aria-pressed="false">女</button>
+              <select id="walkRoleChoice" aria-label="选择角色（C 键轮换）"></select>
+            </div>
             <div id="walkSpots" class="walk-spots" role="group" aria-label="漫步快捷地标">
               <button type="button" data-wspot="nanpo">南坡上山</button>
               <button type="button" data-wspot="west_gate">西校门</button>
@@ -316,6 +320,6 @@
   <!-- 10 位校园向导非侵入暖纸对话卡片 -->
   <div id="npcBubble" class="npc-bubble hidden"></div>
 </div>
-<script type="module" src="./js/main.js?v=25"></script>
+<script type="module" src="./js/main.js?v=26"></script>
 </body>
 </html>
