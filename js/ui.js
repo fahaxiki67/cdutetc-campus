@@ -1,6 +1,7 @@
 // UI 与交互系统：313 张融合影集懒渲染、11 组今昔对照（overflow:hidden + style.width + ResizeObserver）、四轨弹幕、双曲真实音乐（含 WebAudio 兜底）、小地图、红章/校史长廊/路线
 import * as THREE from 'three';
-import { cleanText, cleanIntKey } from './text_utils.js?v=28';
+import { cleanText, cleanIntKey } from './text_utils.js?v=29';
+import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=29';
 
 const SENSITIVE_WORDS = ['傻逼', '傻叉', '白痴', '弱智', '废物', '垃圾人', '滚蛋', '骗子', '赌博', '博彩', '代考', '代写论文', '色情', '裸体', '辱骂', '艹', '草泥马', 'tmd', 'sb', 'cnm'];
 
@@ -92,8 +93,8 @@ export class UISystem {
         t: title,
         bid: Object.prototype.hasOwnProperty.call(rebid, p.id) ? rebid[p.id] : p.bid,
         source: 'orig',
-        thumbUrl: this.thumbBase + encodeURIComponent(p.fn) + '?v=28',
-        fullUrl: this.photoBase + encodeURIComponent(p.fn) + '?v=28',
+        thumbUrl: this.thumbBase + encodeURIComponent(p.fn) + '?v=29',
+        fullUrl: this.photoBase + encodeURIComponent(p.fn) + '?v=29',
         isOldEra: p.era === '2000_2009',
         isSouthSlope: p.cat === 'south' || title.includes('南坡'),
       };
@@ -103,8 +104,8 @@ export class UISystem {
       t: cleanText(p.t || '校园记忆'),
       bid: ['GM065','GM066','GM067','GM068'].includes(p.id) ? 'bld_cinema' : p.bid,
       source: 'goldmine',
-      thumbUrl: this.goldmineThumbBase + encodeURIComponent(p.fn) + '?v=28',
-      fullUrl: this.goldminePhotoBase + encodeURIComponent(p.fn) + '?v=28',
+      thumbUrl: this.goldmineThumbBase + encodeURIComponent(p.fn) + '?v=29',
+      fullUrl: this.goldminePhotoBase + encodeURIComponent(p.fn) + '?v=29',
       isOldEra: !!p.isOldEra || p.era === '2000_2009',
       isSouthSlope: !!p.isSouthSlope || (p.t || '').includes('南坡'),
     }));
@@ -133,8 +134,8 @@ export class UISystem {
         note: cleanText(o.note || ''),
         oldLabel, newLabel: cleanText(newLabelRaw),
         oldYear: String(cp.old.year || ''), newYear: String(cp.new.year || ''),
-        oldUrl: oldP ? (this.photoBase + encodeURIComponent(oldP.fn) + '?v=28') : '',
-        newUrl: newP ? (this.photoBase + encodeURIComponent(newP.fn) + '?v=28') : '',
+        oldUrl: oldP ? (this.photoBase + encodeURIComponent(oldP.fn) + '?v=29') : '',
+        newUrl: newP ? (this.photoBase + encodeURIComponent(newP.fn) + '?v=29') : '',
       });
     }
     const shortMap = { cx_01: '西校门今昔', cx_02: '教学楼外廊', cx_03: '食堂空间', cx_04: '博物馆展厅' };
@@ -512,7 +513,7 @@ export class UISystem {
     document.getElementById('mmToggleBase').addEventListener('click', () => {
       this.mmMode = this.mmMode === 'terrain' ? 'sat' : 'terrain';
       const src = this.mmMode === 'terrain' ? 'minimap_terrain.webp' : 'minimap_sat.webp';
-      document.getElementById('mmBgImg').src = this.assetBase + 'minimap/' + src + '?v=28';
+      document.getElementById('mmBgImg').src = this.assetBase + 'minimap/' + src + '?v=29';
       document.getElementById('mmToggleBase').textContent = this.mmMode === 'terrain' ? '切卫星' : '切纸墨';
     });
     document.getElementById('mmCollapseBtn').addEventListener('click', () => {
@@ -698,10 +699,11 @@ export class UISystem {
     this.activePanel = null;
   }
 
-  openDrawer(panel, triggerBtn = null) {
+  openDrawer(panel, triggerBtn = null, opts = {}) {
     this.closeDrawer();
     this.activePanel = panel;
     if (panel === 'gallery') { this.galleryShown = 7; this.galleryFilter = 'all'; this.showFavOnly = false; this.gallerySearch = ''; }
+    if (panel === 'parkour' && !this.parkourFilter) this.parkourFilter = 'all';
     const sd = document.getElementById('sideDrawer');
     if (sd.parentElement !== document.body) document.body.appendChild(sd);
     sd.style.position = 'fixed';
@@ -711,6 +713,7 @@ export class UISystem {
     const titleMap = {
       gallery: '时光影集 · 校园记忆', compare: '今昔对照 · 岁月滑块', routes: '校园故事路线',
       quests: '校园寻访任务 · 10 位校园向导',
+      parkour: '校园跑酷与趣味图鉴',
       stamps: '校园记忆印章册（7 枚）', teleport: '快捷传送与 6 处室内', timeline: '成理校史长廊',
     };
     document.getElementById('drawerTitle').textContent = titleMap[panel] || panel;
@@ -720,9 +723,149 @@ export class UISystem {
     else if (panel === 'compare') this._renderCompare(body, false);
     else if (panel === 'routes') this._renderRoutes(body);
     else if (panel === 'quests') this._renderQuests(body);
+    else if (panel === 'parkour') this._renderParkour(body, opts);
     else if (panel === 'stamps') this._renderStamps(body);
     else if (panel === 'teleport') this._renderTeleport(body);
     else if (panel === 'timeline') this._renderTimeline(body, false);
+  }
+
+  _renderParkour(body, opts = {}) {
+    const pk = this.parkourSystem;
+    if (!pk) {
+      body.innerHTML = '<p style="font-size:12px;color:#6d6254">跑酷图鉴加载中…</p>';
+      return;
+    }
+    const stats = pk.getHudStats();
+    const collected = pk.state.collected || {};
+    const pct = Math.round((stats.collectedCount / Math.max(1, stats.totalItems)) * 100);
+    const isAll = stats.collectedCount >= stats.totalItems;
+    if (opts.focusItemId) this.parkourFilter = 'all';
+
+    body.innerHTML = '';
+
+    const topCard = document.createElement('div');
+    topCard.className = 'pk-stats-card' + (isAll ? ' complete' : '');
+    topCard.innerHTML = `
+      <div class="pk-stats-row">
+        <span>🪙 累计金币：<strong>${stats.coins}</strong></span>
+        <span>🔥 最高连击：<strong>×${stats.bestCombo}</strong></span>
+        <span>🎒 图鉴：<strong>${stats.collectedCount} / ${stats.totalItems}</strong></span>
+      </div>
+      <div class="pk-progress-track"><div class="pk-progress-fill" style="width:${pct}%"></div></div>
+      ${isAll ? '<div class="pk-complete-banner">🏆 恭喜集齐 18/18 · 肖坝跑酷达人</div>' : '<div style="font-size:11.5px;line-height:1.45">漫步全校 12 条主干道吃金币、三连跳撞破空中奇趣块，收集成理工程 × 乐山 18 件趣味好物！</div>'}
+    `;
+    const actRow = document.createElement('div');
+    actRow.className = 'pk-actions';
+    const btnRespawn = document.createElement('button');
+    btnRespawn.type = 'button';
+    btnRespawn.id = 'pkRespawnBtn';
+    btnRespawn.className = 'card-btn';
+    btnRespawn.textContent = '🎲 重新随机刷新全校金币';
+    btnRespawn.addEventListener('click', () => {
+      if (this.onParkourRespawn) this.onParkourRespawn();
+      this._renderParkour(body);
+    });
+    const btnFind = document.createElement('button');
+    btnFind.type = 'button';
+    btnFind.id = 'pkFindNearestBtn';
+    btnFind.className = 'card-btn primary';
+    btnFind.textContent = '📍 带我找最近的奇趣块';
+    btnFind.addEventListener('click', () => {
+      this.closeDrawer();
+      if (this.onParkourFindNearest) this.onParkourFindNearest();
+    });
+    actRow.appendChild(btnRespawn);
+    actRow.appendChild(btnFind);
+    topCard.appendChild(actRow);
+    body.appendChild(topCard);
+
+    const filterBar = document.createElement('div');
+    filterBar.className = 'pk-filter-bar';
+    for (const cat of PARKOUR_CATEGORIES) {
+      const cnt = cat.id === 'all' ? PARKOUR_ITEMS.length : PARKOUR_ITEMS.filter((it) => it.cat === cat.id).length;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + ((this.parkourFilter || 'all') === cat.id ? ' active' : '');
+      b.dataset.pkCat = cat.id;
+      b.textContent = `${cat.label} (${cnt})`;
+      b.addEventListener('click', () => {
+        this.parkourFilter = cat.id;
+        this._renderParkour(body);
+      });
+      filterBar.appendChild(b);
+    }
+    body.appendChild(filterBar);
+
+    const grid = document.createElement('div');
+    grid.className = 'pk-grid';
+    const list = PARKOUR_ITEMS.filter((it) => (this.parkourFilter || 'all') === 'all' || it.cat === this.parkourFilter);
+    let focusCardEl = null;
+
+    for (const it of list) {
+      const rec = collected[it.id];
+      const unlocked = !!rec;
+      const card = document.createElement('div');
+      card.className = 'pk-card ' + (unlocked ? 'unlocked' : 'locked') + (opts.focusItemId === it.id ? ' highlight' : '');
+      card.dataset.itemId = it.id;
+      if (unlocked) {
+        card.innerHTML = `
+          <div class="pk-card-head">
+            <div class="pk-card-icon">${escapeHtml(it.icon)}</div>
+            <div class="pk-card-title">${escapeHtml(cleanText(it.name))}</div>
+            <span class="pk-rarity">${escapeHtml(cleanText(it.rarity))}</span>
+          </div>
+          <p class="pk-card-desc">${escapeHtml(cleanText(it.desc))}</p>
+          <div class="pk-card-meta">首次拾获：${escapeHtml(cleanText(rec.firstRoad || '礼士路（南坡上山通道）'))} · 已捡 ${rec.count || 1} 次</div>
+        `;
+      } else {
+        const catMeta = PARKOUR_CATEGORIES.find((c) => c.id === it.cat);
+        card.innerHTML = `
+          <div class="pk-card-head">
+            <div class="pk-card-icon">❓</div>
+            <div class="pk-card-title">？？？</div>
+            <span class="pk-rarity">${escapeHtml(catMeta ? catMeta.label : '待解锁')}</span>
+          </div>
+          <p class="pk-card-desc">出没线索：${escapeHtml(cleanText(it.clue))}</p>
+        `;
+      }
+      if (opts.focusItemId === it.id) focusCardEl = card;
+      grid.appendChild(card);
+    }
+    body.appendChild(grid);
+
+    const resetRow = document.createElement('div');
+    resetRow.className = 'pk-reset-row';
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.id = 'pkResetBtn';
+    resetBtn.className = 'pk-reset-btn';
+    resetBtn.textContent = '重置跑酷记录';
+    let armed = false;
+    resetBtn.addEventListener('click', () => {
+      if (!armed) {
+        armed = true;
+        resetBtn.classList.add('confirm');
+        resetBtn.textContent = '再次点击确认清空金币与图鉴';
+        setTimeout(() => {
+          armed = false;
+          if (resetBtn.isConnected) {
+            resetBtn.classList.remove('confirm');
+            resetBtn.textContent = '重置跑酷记录';
+          }
+        }, 4000);
+        return;
+      }
+      pk.resetProgress();
+      this._renderParkour(body);
+    });
+    resetRow.appendChild(resetBtn);
+    body.appendChild(resetRow);
+
+    if (focusCardEl) {
+      requestAnimationFrame(() => {
+        try { focusCardEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+      });
+    }
   }
 
   openGalleryWithFilter(filterKey) {
@@ -864,7 +1007,7 @@ export class UISystem {
       const wrap = document.createElement('div');
       wrap.className = 'gal-thumb-wrap';
       const img = document.createElement('img');
-      img.src = p.thumbUrl || (this.thumbBase + encodeURIComponent(p.fn) + '?v=28');
+      img.src = p.thumbUrl || (this.thumbBase + encodeURIComponent(p.fn) + '?v=29');
       img.loading = 'lazy';
       img.alt = cleanText(p.t || '校园照片');
       wrap.appendChild(img);
@@ -913,7 +1056,7 @@ export class UISystem {
     if (lb.parentElement !== document.body) document.body.appendChild(lb);
     lb.style.position = 'fixed';
     lb.style.zIndex = '5400';
-    document.getElementById('lightboxImg').src = p.fullUrl || (this.photoBase + encodeURIComponent(p.fn) + '?v=28');
+    document.getElementById('lightboxImg').src = p.fullUrl || (this.photoBase + encodeURIComponent(p.fn) + '?v=29');
     const b = p.bid ? this.terrain.allObbs.find(x => x.id === p.bid) : null;
     const catZh = ({ old_era: '老时光珍藏', nature: '山水园林', sport: '运动青春', teach: '教学科研', south: '南坡记忆', museum: '核工业记忆', life: '校园生活', dorm: '宿舍岁月', lib: '图书馆', gate: '校门印记', surroundings: '校园周边' })[p.cat] || '';
     const lyRaw = String(p.y || '').trim();

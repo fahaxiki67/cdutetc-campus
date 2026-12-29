@@ -9,17 +9,17 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="成理工程 · 时光影集（3D 山地校园）">
 <meta property="og:description" content="重回乐山肖坝路 222 号：从南坡好汉坡走到沫若湖畔，双年代切换、6 处可步入室内、10 位楼前向导寻访彩蛋与 313 张时光影集。">
-<meta property="og:image" content="https://fahaxiki67.github.io/cdutetc-campus/og-cover.jpg?v=28">
+<meta property="og:image" content="https://fahaxiki67.github.io/cdutetc-campus/og-cover.jpg?v=29">
 <meta property="og:url" content="https://fahaxiki67.github.io/cdutetc-campus/">
 <meta name="twitter:card" content="summary_large_image">
 <title>成理工程 · 时光影集</title>
-<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=28">
-<link rel="apple-touch-icon" href="./og-cover.jpg?v=28">
-<link rel="stylesheet" href="./css/main.css?v=28">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=29">
+<link rel="apple-touch-icon" href="./og-cover.jpg?v=29">
+<link rel="stylesheet" href="./css/main.css?v=29">
 <script type="importmap">
 {
   "imports": {
-    "three": "./vendor/three.module.js?v=28"
+    "three": "./vendor/three.module.js?v=29"
   }
 }
 </script>
@@ -41,6 +41,7 @@
             <button type="submit" class="btn-soft">搜索</button>
           </form>
           <button id="favNavBtn" type="button" class="btn-soft" title="查看我的收藏照片">♡ 收藏</button>
+          <button id="btnModelContribute" type="button" class="btn-soft btn-contribute" title="传校园实拍照片，帮我们完善 3D 模型">📷 补图建校</button>
           <button id="themeBtn" type="button" class="btn-soft" title="切换暖纸 / 暗房风格">暗房</button>
           <button id="btnAbout" type="button" class="btn-soft" title="查看校园导览与公益说明">ⓘ 说明</button>
         </div>
@@ -161,23 +162,25 @@
             </div>
             <div class="mm-body" id="mmBody">
               <div class="mm-canvas-wrap" id="mmWrap">
-                <img id="mmBgImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=28" alt="校园小地图底图" draggable="false">
+                <img id="mmBgImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=29" alt="校园小地图底图" draggable="false">
                 <canvas id="mmOverlay" width="1024" height="829"></canvas>
               </div>
               <div class="mm-legend"><span style="color:#ab3024">▲</span> 视线方向　<span style="color:#c0392b">●</span> 红章　<span style="color:#d35400">●</span> 室内入口</div>
             </div>
           </aside>
 
-          <!-- 漫步专属轻 HUD（仅漫步模式出现：角色/视角/寻访/快捷南坡上山与地标/右下角三连跳键） -->
+          <!-- 漫步专属轻 HUD（仅漫步模式出现：角色/视角/寻访/跑酷图鉴/快捷南坡上山与地标/右下角三连跳键） -->
           <div id="walkHud" class="walk-hud hidden">
             <div class="walk-hud-top">
-              <span class="walk-hud-hint">站定拖动看人物 · 点「绕一圈」环视 · 摇杆/WASD 长推2秒5×快走 · 空格/右下键三连跳</span>
+              <span class="walk-hud-hint">站定拖动看人物 · 摇杆/WASD长推2秒5×快走 · 空格/右下键三连跳吃金币撞奇趣块</span>
               <div class="walk-hud-actions">
+                <button id="walkParkourBtn" type="button" class="wa-btn parkour-btn" title="查看校园跑酷与趣味图鉴">🪙 <span id="pkCoinCnt">0</span> · <span class="pk-bag-icon">🎒 </span><span id="pkDexCnt">0/18</span></button>
                 <button id="walkViewToggleBtn" type="button" class="wa-btn view-toggle" title="快捷键 V">👁 肩后视角</button>
                 <button id="walkQuestQuickBtn" type="button" class="wa-btn" title="快捷键 Q">🎒 寻访 <span id="walkQuestMiniCnt">0/10</span></button>
                 <button id="walkExitBtn" type="button" class="wa-btn exit-btn">退出漫游</button>
               </div>
             </div>
+            <div id="parkourCombo" class="parkour-combo hidden" aria-live="polite"></div>
             <div id="walkRoleStrip" class="walk-role-strip" role="group" aria-label="切换漫步师生角色">
               <button type="button" data-gender="male" class="walk-role-chip" aria-pressed="true">男</button>
               <button type="button" data-gender="female" class="walk-role-chip" aria-pressed="false">女</button>
@@ -284,7 +287,7 @@
       <div class="section-head">
         <div>
           <h2>时光影集 · 313 幅校园记忆</h2>
-          <p class="section-sub">收录 2000—2026 校园实景与官微珍藏老照，含「2000–2009 老时光」与「南坡记忆」专题</p>
+          <p class="section-sub">收录 2000—2026 校园实景与官微珍藏老照，含「2000–2009 老时光」与「南坡记忆」专题；手里有更清晰的楼栋或南坡实拍？欢迎点右上角「📷 补图建校」帮我们完善 3D 模型</p>
         </div>
         <button type="button" class="btn-soft back-campus-btn">← 返回 3D 校园</button>
       </div>
@@ -296,7 +299,7 @@
       <div class="section-head">
         <div>
           <h2>今昔对照 · 岁月滑块</h2>
-          <p class="section-sub">左右拖动滑块，对照老校门、老图书馆、2008 南坡街景与今日校园的岁月变迁</p>
+          <p class="section-sub">左右拖动滑块，对照老校门、老图书馆、2008 南坡街景与今日校园的岁月变迁；手里有更清晰的楼栋或南坡实拍？欢迎点右上角「📷 补图建校」帮我们完善 3D 模型</p>
         </div>
         <button type="button" class="btn-soft back-campus-btn">← 返回 3D 校园</button>
       </div>
@@ -318,6 +321,8 @@
 
   <footer id="statusBar" class="site-footer">
     <span id="stDisclaimer">fahaxiki67 校友公益留念 · 非学校官网 · 音乐图文版权归校方及原作者所有</span>
+    <span class="footer-sep"> · </span>
+    <button id="footerModelContribute" type="button" class="footer-link-btn">补图完善 3D 模型</button>
   </footer>
 
   <!-- 侧边轻抽屉（供 3D 校园内查看寻访任务/路线/印章/传送） -->
@@ -341,6 +346,6 @@
   <!-- 10 位校园向导非侵入暖纸对话卡片 -->
   <div id="npcBubble" class="npc-bubble hidden"></div>
 </div>
-<script type="module" src="./js/main.js?v=28"></script>
+<script type="module" src="./js/main.js?v=29"></script>
 </body>
 </html>
