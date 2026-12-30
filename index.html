@@ -9,17 +9,17 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="成理工程 · 时光影集（3D 山地校园）">
 <meta property="og:description" content="重回乐山肖坝路 222 号：从南坡好汉坡走到沫若湖畔，双年代切换、6 处可步入室内、10 位楼前向导寻访彩蛋与 313 张时光影集。">
-<meta property="og:image" content="https://fahaxiki67.github.io/cdutetc-campus/og-cover.jpg?v=34">
+<meta property="og:image" content="https://fahaxiki67.github.io/cdutetc-campus/og-cover.jpg?v=35">
 <meta property="og:url" content="https://fahaxiki67.github.io/cdutetc-campus/">
 <meta name="twitter:card" content="summary_large_image">
 <title>成理工程 · 时光影集</title>
-<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=34">
-<link rel="apple-touch-icon" href="./og-cover.jpg?v=34">
-<link rel="stylesheet" href="./css/main.css?v=34">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=35">
+<link rel="apple-touch-icon" href="./og-cover.jpg?v=35">
+<link rel="stylesheet" href="./css/main.css?v=35">
 <script type="importmap">
 {
   "imports": {
-    "three": "./vendor/three.module.js?v=34"
+    "three": "./vendor/three.module.js?v=35"
   }
 }
 </script>
@@ -35,15 +35,21 @@
           <h1 class="brand-name">成理工程 · 时光影集</h1>
           <p class="brand-tagline">从南坡好汉坡到沫若湖荷风，翻开 1965—2026 山地母校的青春记忆</p>
         </div>
-        <div class="header-tools">
-          <form id="searchForm" class="search-box" role="search">
-            <input id="searchInput" type="search" placeholder="搜地名/年份，如：南坡 2008" aria-label="搜索影集照片">
-            <button type="submit" class="btn-soft">搜索</button>
-          </form>
-          <button id="favNavBtn" type="button" class="btn-soft" title="查看我的收藏照片">♡ 收藏</button>
-          <button id="btnModelContribute" type="button" class="btn-soft btn-contribute" title="传校园实拍照片，帮我们完善 3D 模型">📷 补图建校</button>
-          <button id="themeBtn" type="button" class="btn-soft" title="切换暖纸 / 暗房风格">暗房</button>
-          <button id="btnAbout" type="button" class="btn-soft" title="查看校园导览、免责声明与联系站长">ⓘ 说明</button>
+        <div class="header-right-bar">
+          <div id="mobileMusicSlot" class="mobile-music-slot"></div>
+          <div id="headerMoreWrap" class="header-more-wrap">
+            <button id="headerMoreBtn" type="button" class="btn-soft header-more-btn" aria-haspopup="true" aria-expanded="false" title="收藏、补图建校、暗房与说明">⋯ 更多</button>
+            <div id="headerTools" class="header-tools">
+              <form id="searchForm" class="search-box" role="search">
+                <input id="searchInput" type="search" placeholder="搜地名/年份，如：南坡 2008" aria-label="搜索影集照片">
+                <button type="submit" class="btn-soft">搜索</button>
+              </form>
+              <button id="favNavBtn" type="button" class="btn-soft" title="查看我的收藏照片">♡ 收藏</button>
+              <button id="btnModelContribute" type="button" class="btn-soft btn-contribute" title="传校园实拍照片，帮我们完善 3D 模型">📷 补图建校</button>
+              <button id="themeBtn" type="button" class="btn-soft" title="切换暖纸 / 暗房风格">暗房</button>
+              <button id="btnAbout" type="button" class="btn-soft" title="查看校园导览、免责声明与联系站长">ⓘ 说明</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -71,44 +77,50 @@
           </nav>
         </div>
         <div id="musicBar" class="bgm-bar" aria-label="背景轻音乐控制">
-          <button id="musicPlayBtn" type="button" class="bgm-btn" title="播放或暂停背景轻音乐">▶ 播放 · <span id="musicTrackName">《起风了》</span></button>
-          <button id="musicMuteBtn" type="button" class="bgm-mute" title="独立一键静音">🔊 原声</button>
+          <button id="musicPlayBtn" type="button" class="bgm-btn" title="播放或暂停背景轻音乐">▶ <span class="bgm-play-prefix">播放 · </span><span id="musicTrackName">《起风了》</span></button>
+          <button id="musicMuteBtn" type="button" class="bgm-mute" title="独立一键静音">🔊 <span class="bgm-mute-txt">原声</span></button>
           <button id="musicNextBtn" type="button" class="bgm-next" title="切换下一首">⏭</button>
         </div>
       </div>
 
       <div class="campus-frame">
-        <!-- 外置紧凑工具栏（画布上方，手机端单行优雅横滑） -->
+        <!-- 外置紧凑工具栏（按高频重要→低频少用从左到右排列，四季天气收为单键展开，手机端 5×2 等宽网格） -->
         <div id="subBar" class="campus-toolbar">
           <div class="tb-row">
-            <nav id="weatherBar" class="pill-group weather-bar" aria-label="五态四季天气">
-              <button type="button" class="wx-btn" data-weather="spring" title="春日樱花与湖畔新绿">🌸 春樱</button>
-              <button type="button" class="wx-btn active" data-weather="summer" title="盛夏浓荫与沫若湖荷花盛开（默认）">☀ 盛夏</button>
-              <button type="button" class="wx-btn" data-weather="autumn" title="秋叶金黄">🍂 秋叶</button>
-              <button type="button" class="wx-btn" data-weather="winter" title="冬日瑞雪">❄ 冬雪</button>
-              <button type="button" class="wx-btn" data-weather="storm" title="雷雨天气">⛈ 雷雨</button>
-            </nav>
+            <div class="tb-core-group">
+              <div id="eraGroup" class="pill-group era-group" role="group" aria-label="校园年代切换">
+                <button type="button" class="era-btn active" data-era="2014" title="2011–2014 昔日母校记忆（默认）">2014 昔日</button>
+                <button type="button" class="era-btn" data-era="2026" title="2026 今日母校风貌（自助切换）">2026 今日</button>
+                <select id="eraSelect" class="sr-only-select" aria-label="切换校园年代">
+                  <option value="2014" selected>年代：2014 记忆</option>
+                  <option value="2026">年代：2026 今貌</option>
+                </select>
+              </div>
 
-            <button id="btnReset" type="button" class="btn-pill" title="回到全校全景视角">归位</button>
-
-            <div class="pill-group era-group" role="group" aria-label="校园年代切换">
-              <button type="button" class="era-btn active" data-era="2014" title="2011–2014 昔日母校记忆（默认）">昔日母校 2011–2014</button>
-              <button type="button" class="era-btn" data-era="2026" title="2026 今日母校风貌（自助切换）">今日母校 2026</button>
-              <select id="eraSelect" class="sr-only-select" aria-label="切换校园年代">
-                <option value="2014" selected>年代：2014 记忆</option>
-                <option value="2026">年代：2026 今貌</option>
-              </select>
+              <div id="weatherPicker" class="weather-picker">
+                <button id="weatherTriggerBtn" type="button" class="wx-trigger" aria-haspopup="true" aria-expanded="false" title="点击展开切换五态四季天气">
+                  <span id="weatherTriggerLabel">☀ 盛夏</span><span class="wx-caret" aria-hidden="true">▾</span>
+                </button>
+                <nav id="weatherBar" class="weather-dropdown" aria-label="五态四季天气">
+                  <button type="button" class="wx-btn" data-weather="spring" title="春日樱花与湖畔新绿">🌸 春樱</button>
+                  <button type="button" class="wx-btn active" data-weather="summer" title="盛夏浓荫与沫若湖荷花盛开（默认）">☀ 盛夏</button>
+                  <button type="button" class="wx-btn" data-weather="autumn" title="秋叶金黄">🍂 秋叶</button>
+                  <button type="button" class="wx-btn" data-weather="winter" title="冬日瑞雪">❄ 冬雪</button>
+                  <button type="button" class="wx-btn" data-weather="storm" title="雷雨天气">⛈ 雷雨</button>
+                </nav>
+              </div>
             </div>
 
             <div id="indoorModeIndicator" class="indoor-mode-indicator hidden">🏫 室内漫游</div>
 
             <div class="feature-group">
-              <button type="button" class="feat-btn" data-panel="quests">🎒 寻访 <span id="questCountBadge" class="cnt">0/10</span></button>
-              <button type="button" class="feat-btn" data-panel="routes">🧭 路线</button>
-              <button type="button" class="feat-btn" data-panel="stamps">🏅 印章 <span id="stampCountBadge" class="cnt">0/7</span></button>
-              <button type="button" class="feat-btn" data-panel="teleport">⚡ 传送与室内</button>
-              <button id="btnLabels" type="button" class="feat-btn active" title="显示或隐藏地标铭牌">🏷 标签</button>
+              <button type="button" class="feat-btn feat-primary" data-panel="teleport" title="传送至校园地标与 6 处可步入室内">⚡ <span class="lbl-long">传送与室内</span><span class="lbl-short">传送</span></button>
               <button id="btnSnap3d" type="button" class="feat-btn btn-snap" title="定格当前 3D 视角制作校友明信片">📷 拍照</button>
+              <button type="button" class="feat-btn" data-panel="quests" title="寻访 10 位校园向导">🎒 寻访<span id="questCountBadge" class="cnt">0/10</span></button>
+              <button type="button" class="feat-btn" data-panel="routes" title="查看校园故事路线">🧭 路线</button>
+              <button type="button" class="feat-btn" data-panel="stamps" title="查看 7 枚校园记忆印章">🏅 印章<span id="stampCountBadge" class="cnt">0/7</span></button>
+              <button id="btnLabels" type="button" class="feat-btn active" title="显示或隐藏地标铭牌">🏷 标签</button>
+              <button id="btnReset" type="button" class="feat-btn btn-reset" title="回到全校全景视角">↺ 归位</button>
             </div>
           </div>
         </div>
@@ -127,14 +139,15 @@
 
           <section id="tourDeck" class="tour-deck" hidden aria-label="自动导览进度">
             <div class="tour-heading" aria-live="polite" aria-atomic="true">
-              <small id="tourCounter"></small>
-              <strong id="tourPlace"></strong>
+              <small id="tourCounter" class="tour-counter">01/10</small>
+              <strong id="tourPlace">西校门与校名石广场</strong>
+              <span id="tourSeasonTag" class="tour-season-tag" title="自动导览同步轮播两遍四季">☀ 盛夏</span>
             </div>
             <div class="tour-actions">
               <button id="tourPrev" type="button" aria-label="上一站" title="上一站">‹</button>
               <button id="tourPause" type="button">暂停</button>
               <button id="tourNext" type="button" aria-label="下一站" title="下一站">›</button>
-              <button id="tourSkip" type="button">进入漫游 →</button>
+              <button id="tourSkip" type="button">漫游 →</button>
             </div>
             <div class="tour-meter"><i id="tourFill"></i></div>
           </section>
@@ -165,7 +178,7 @@
             </div>
             <div class="mm-body" id="mmBody">
               <div class="mm-canvas-wrap" id="mmWrap">
-                <img id="mmBgImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=34" alt="校园小地图底图" draggable="false">
+                <img id="mmBgImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=35" alt="校园小地图底图" draggable="false">
                 <canvas id="mmOverlay" width="1024" height="829"></canvas>
               </div>
               <div class="mm-legend"><span style="color:#ab3024">▲</span> 视线方向　<span style="color:#c0392b">●</span> 红章　<span style="color:#d35400">●</span> 室内入口</div>
@@ -305,6 +318,7 @@
         </div>
         <button type="button" class="btn-soft back-campus-btn">← 返回 3D 校园</button>
       </div>
+      <div id="gallerySearchSlot" class="gallery-search-slot"></div>
       <div id="galleryViewBody" class="wide-view-body"></div>
       <p class="view-disclaimer-note">免责提示：本栏校园实拍与历史影像部分整理自成都理工大学工程技术学院官方微信公众号及公开资料，版权归校方与原作者所有，仅作校友公益怀念与交流，严禁商用。如有版权或肖像异议，请点页面底部「免责声明与联系站长」核实速删。</p>
     </section>
@@ -363,6 +377,6 @@
   <!-- 10 位校园向导非侵入暖纸对话卡片 -->
   <div id="npcBubble" class="npc-bubble hidden"></div>
 </div>
-<script type="module" src="./js/main.js?v=34"></script>
+<script type="module" src="./js/main.js?v=35"></script>
 </body>
 </html>

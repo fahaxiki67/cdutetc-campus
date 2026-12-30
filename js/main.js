@@ -1,24 +1,24 @@
-import {libraryWalk} from './library-walk.js?v=34';
-import {installBuildingLOD} from './building-lod.js?v=34';
+import {libraryWalk} from './library-walk.js?v=35';
+import {installBuildingLOD} from './building-lod.js?v=35';
 // 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋 + 跑酷金币与趣味图鉴 + 实景补图共建 + 轻量多人同屏）
-import { finishLandscape, lakeReflection } from './landscape.js?v=34';
+import { finishLandscape, lakeReflection } from './landscape.js?v=35';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=34';
-import { CampusBuilder } from './campus.js?v=34';
-import { CameraController, isPortraitMobile } from './controls.js?v=34';
-import { InteriorManager } from './interiors.js?v=34';
-import { CampusLife } from './life.js?v=34';
-import { PanoViewer } from './pano.js?v=34';
-import { LandmarkManager } from './landmarks.js?v=34';
-import { UISystem, escapeHtml } from './ui.js?v=34';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=34';
-import { CampusAtmosphere } from './atmosphere.js?v=34';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=34';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=34';
-import { CampusParkourSystem } from './parkour.js?v=34';
-import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=34';
-import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=34';
-import { MultiplayerUI } from './multiplayer-ui.js?v=34';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=35';
+import { CampusBuilder } from './campus.js?v=35';
+import { CameraController, isPortraitMobile } from './controls.js?v=35';
+import { InteriorManager } from './interiors.js?v=35';
+import { CampusLife } from './life.js?v=35';
+import { PanoViewer } from './pano.js?v=35';
+import { LandmarkManager } from './landmarks.js?v=35';
+import { UISystem, escapeHtml } from './ui.js?v=35';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=35';
+import { CampusAtmosphere } from './atmosphere.js?v=35';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=35';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=35';
+import { CampusParkourSystem } from './parkour.js?v=35';
+import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=35';
+import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=35';
+import { MultiplayerUI } from './multiplayer-ui.js?v=35';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -194,7 +194,7 @@ async function boot() {
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=34，纯相对路径） ----------------
+  // ---------------- 数据并行加载（全部带 ?v=35，纯相对路径） ----------------
   const [
     bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
   ] = await Promise.all([
@@ -275,8 +275,11 @@ async function boot() {
     onStatusHint: (txt) => { const el = document.getElementById('stMode'); if (el) el.dataset.hint = cleanText(txt); },
     onTourStopChange: (stop, idx) => {
       window.__lastTourStop = { id: stop.id, idx };
-      document.getElementById('tourCounter').textContent = '自动导览　' + String(idx + 1).padStart(2,'0') + ' / ' + kp.tourStops.length;
-      document.getElementById('tourPlace').textContent = stop.name;
+      const counterEl = document.getElementById('tourCounter');
+      if (counterEl) counterEl.textContent = String(idx + 1).padStart(2, '0') + '/' + kp.tourStops.length;
+      const placeEl = document.getElementById('tourPlace');
+      if (placeEl) placeEl.textContent = stop.name;
+      syncTourSeasonForStop(idx);
     },
     onTourComplete: () => finishTour(),
   });
@@ -437,6 +440,35 @@ async function boot() {
 
   // ---------------- 天气与年代联动（电影级冷暖三点光照 + 通透空气雾，消除泛白洗平感） ----------------
   let currentWeather = 'summer';
+  let tourManualWeatherOverride = false;
+  const WEATHER_LABELS = {
+    spring: '🌸 春樱',
+    summer: '☀ 盛夏',
+    autumn: '🍂 秋叶',
+    winter: '❄ 冬雪',
+    storm:  '⛈ 雷雨',
+  };
+  // 10 站自动导览同步轮播两遍完整四季（春樱→盛夏→秋叶→冬雪 × 2），首尾呼应且沫若湖落盛夏荷花镜面、图书馆落金秋银杏
+  const TOUR_SEASON_SCHEDULE = [
+    'summer', // 01 西校门（默认盛夏浓荫开场）
+    'spring', // 02 南坡（第1遍·春樱）
+    'summer', // 03 沫若湖与文心岛（第1遍·盛夏荷花与翡翠镜面）
+    'autumn', // 04 图书馆中轴（第1遍·金秋落叶）
+    'winter', // 05 核聚变博物馆（第1遍·冬雪）
+    'spring', // 06 教学区庭院（第2遍·春樱）
+    'summer', // 07 二食堂与半亩园（第2遍·盛夏）
+    'autumn', // 08 主运动场（第2遍·金秋）
+    'winter', // 09 东区运动群（第2遍·冬雪）
+    'summer', // 10 肖坝车站全景回望（回归盛夏，衔接自由漫游）
+  ];
+  function syncTourSeasonForStop(idx) {
+    const targetSeason = TOUR_SEASON_SCHEDULE[idx % TOUR_SEASON_SCHEDULE.length] || 'summer';
+    if (!tourManualWeatherOverride && targetSeason !== currentWeather) {
+      applyWeather(targetSeason);
+    }
+    const seasonTag = document.getElementById('tourSeasonTag');
+    if (seasonTag) seasonTag.textContent = WEATHER_LABELS[currentWeather] || '☀ 盛夏';
+  }
   const WEATHER_STYLE = {
     spring: { bg: '#6db9ec', fog: '#cde4f5', sun: '#fff2d8', sunI: 2.32, hemiI: 1.06, envI: 0.48, exp: 1.13 },
     summer: { bg: '#57a8e6', fog: '#c8e1f4', sun: '#fff4dc', sunI: 2.52, hemiI: 1.04, envI: 0.50, exp: 1.12 },
@@ -490,6 +522,10 @@ async function boot() {
     document.querySelectorAll('#weatherBar .wx-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.weather === w);
     });
+    const wxTrigLbl = document.getElementById('weatherTriggerLabel');
+    if (wxTrigLbl) wxTrigLbl.textContent = WEATHER_LABELS[w] || '☀ 盛夏';
+    const tourSeasonTag = document.getElementById('tourSeasonTag');
+    if (tourSeasonTag) tourSeasonTag.textContent = WEATHER_LABELS[w] || '☀ 盛夏';
     const st = WEATHER_STYLE[w];
     scene.background.set(st.bg);
     scene.fog.color.set(st.fog);
@@ -566,6 +602,8 @@ async function boot() {
   const featureGroupEl = document.querySelector('.feature-group');
   const topRightControlsEl = document.querySelector('.top-right-controls');
   const weatherBarEl = document.getElementById('weatherBar');
+  const weatherPickerEl = document.getElementById('weatherPicker');
+  const eraGroupEl = document.getElementById('eraGroup');
   const lightboxEl = document.getElementById('lightbox');
   let readWalk=null;
   let savedOutdoorView = null;
@@ -766,6 +804,8 @@ async function boot() {
     if (featureGroupEl) featureGroupEl.style.display = 'none';
     if (topRightControlsEl) topRightControlsEl.style.display = 'none';
     if (weatherBarEl) weatherBarEl.style.display = 'none';
+    if (weatherPickerEl) { weatherPickerEl.classList.remove('open'); weatherPickerEl.style.display = 'none'; }
+    if (eraGroupEl) eraGroupEl.style.display = 'none';
     if (indoorIndicatorEl) indoorIndicatorEl.classList.remove('hidden');
     if (interiorBarEl) interiorBarEl.classList.remove('hidden');
     if (minimapEl) minimapEl.classList.add('hidden');
@@ -811,6 +851,8 @@ async function boot() {
     if (featureGroupEl) featureGroupEl.style.display = '';
     if (topRightControlsEl) topRightControlsEl.style.display = '';
     if (weatherBarEl) weatherBarEl.style.display = '';
+    if (weatherPickerEl) weatherPickerEl.style.display = '';
+    if (eraGroupEl) eraGroupEl.style.display = '';
     if (indoorIndicatorEl) indoorIndicatorEl.classList.add('hidden');
     if (interiorBarEl) interiorBarEl.classList.add('hidden');
     if (!isPortraitMobile()) {
@@ -840,7 +882,7 @@ async function boot() {
     const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
     const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
     const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=34" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
+      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=35" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
       : '';
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
@@ -964,6 +1006,16 @@ async function boot() {
     if (m === 'pano') { openPano(); return; }
     if (interiors.current) exitInterior();
     if (camCtrl.routeFollow) camCtrl.stopStoryRoute();
+    if (m === 'tour') {
+      tourManualWeatherOverride = false;
+      // 若从远距高空进入自动导览，先贴近首站西校门中近景平缓滑入，确保开场第一帧即触发精细建模渲染
+      if (camera.position.y > 180 && kp.tourStops.length > 0) {
+        const s0 = kp.tourStops[0];
+        camera.position.set(s0.camPos.x - 28, s0.camPos.y + 14, s0.camPos.z + 28);
+        camCtrl.controls.target.set(s0.lookAt.x, s0.lookAt.y, s0.lookAt.z);
+        camera.lookAt(camCtrl.controls.target);
+      }
+    }
     camCtrl.setMode(m);
     if (m === 'overview') {
       camCtrl.controls.screenSpacePanning = false;
@@ -1208,7 +1260,7 @@ async function boot() {
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
-        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=34'));
+        bgImg = await loadImgCached(p.fullUrl || (window.__PHOTO_BASE + encodeURIComponent(p.fn) + '?v=35'));
         const fullT = cleanText(p.t || '校园实景');
         const yr = p.y ? String(p.y) + '年' : '';
         captionTxt = (yr && fullT.startsWith(yr) ? yr + ' · ' + fullT.slice(yr.length) : fullT);
@@ -1867,8 +1919,32 @@ async function boot() {
 
   // ---------------- 室内底栏按钮与顶部选择器 ----------------
   document.getElementById('eraSelect').addEventListener('change', (e) => applyEra(e.target.value));
+  const weatherTriggerBtn = document.getElementById('weatherTriggerBtn');
+  const closeWeatherPicker = () => {
+    if (!weatherPickerEl || !weatherTriggerBtn) return;
+    weatherPickerEl.classList.remove('open');
+    weatherTriggerBtn.setAttribute('aria-expanded', 'false');
+  };
+  if (weatherTriggerBtn && weatherPickerEl) {
+    weatherTriggerBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !weatherPickerEl.classList.contains('open');
+      weatherPickerEl.classList.toggle('open', willOpen);
+      weatherTriggerBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (weatherPickerEl.classList.contains('open') && !weatherPickerEl.contains(e.target)) closeWeatherPicker();
+    }, true);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && weatherPickerEl.classList.contains('open')) closeWeatherPicker();
+    });
+  }
   document.querySelectorAll('#weatherBar .wx-btn').forEach(b => {
-    b.addEventListener('click', () => applyWeather(b.dataset.weather));
+    b.addEventListener('click', () => {
+      if (camCtrl.mode === 'tour') tourManualWeatherOverride = true;
+      applyWeather(b.dataset.weather);
+      closeWeatherPicker();
+    });
   });
   const ibExit = document.getElementById('ibExitBtn');
   if (ibExit) ibExit.addEventListener('click', () => readWalk?.inside?readWalk.returnDoor():exitInterior());
@@ -2316,8 +2392,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=34'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=34'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=35'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=35'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -2512,7 +2588,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=34') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=35') &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');

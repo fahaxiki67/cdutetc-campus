@@ -1,7 +1,7 @@
 // UI 与交互系统：313 张融合影集懒渲染、11 组今昔对照（overflow:hidden + style.width + ResizeObserver）、四轨弹幕、双曲真实音乐（含 WebAudio 兜底）、小地图、红章/校史长廊/路线
 import * as THREE from 'three';
-import { cleanText, cleanIntKey } from './text_utils.js?v=34';
-import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=34';
+import { cleanText, cleanIntKey } from './text_utils.js?v=35';
+import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=35';
 
 const SENSITIVE_WORDS = ['傻逼', '傻叉', '白痴', '弱智', '废物', '垃圾人', '滚蛋', '骗子', '赌博', '博彩', '代考', '代写论文', '色情', '裸体', '辱骂', '艹', '草泥马', 'tmd', 'sb', 'cnm'];
 
@@ -93,8 +93,8 @@ export class UISystem {
         t: title,
         bid: Object.prototype.hasOwnProperty.call(rebid, p.id) ? rebid[p.id] : p.bid,
         source: 'orig',
-        thumbUrl: this.thumbBase + encodeURIComponent(p.fn) + '?v=34',
-        fullUrl: this.photoBase + encodeURIComponent(p.fn) + '?v=34',
+        thumbUrl: this.thumbBase + encodeURIComponent(p.fn) + '?v=35',
+        fullUrl: this.photoBase + encodeURIComponent(p.fn) + '?v=35',
         isOldEra: p.era === '2000_2009',
         isSouthSlope: p.cat === 'south' || title.includes('南坡'),
       };
@@ -104,8 +104,8 @@ export class UISystem {
       t: cleanText(p.t || '校园记忆'),
       bid: ['GM065','GM066','GM067','GM068'].includes(p.id) ? 'bld_cinema' : p.bid,
       source: 'goldmine',
-      thumbUrl: this.goldmineThumbBase + encodeURIComponent(p.fn) + '?v=34',
-      fullUrl: this.goldminePhotoBase + encodeURIComponent(p.fn) + '?v=34',
+      thumbUrl: this.goldmineThumbBase + encodeURIComponent(p.fn) + '?v=35',
+      fullUrl: this.goldminePhotoBase + encodeURIComponent(p.fn) + '?v=35',
       isOldEra: !!p.isOldEra || p.era === '2000_2009',
       isSouthSlope: !!p.isSouthSlope || (p.t || '').includes('南坡'),
     }));
@@ -134,8 +134,8 @@ export class UISystem {
         note: cleanText(o.note || ''),
         oldLabel, newLabel: cleanText(newLabelRaw),
         oldYear: String(cp.old.year || ''), newYear: String(cp.new.year || ''),
-        oldUrl: oldP ? (this.photoBase + encodeURIComponent(oldP.fn) + '?v=34') : '',
-        newUrl: newP ? (this.photoBase + encodeURIComponent(newP.fn) + '?v=34') : '',
+        oldUrl: oldP ? (this.photoBase + encodeURIComponent(oldP.fn) + '?v=35') : '',
+        newUrl: newP ? (this.photoBase + encodeURIComponent(newP.fn) + '?v=35') : '',
       });
     }
     const shortMap = { cx_01: '西校门今昔', cx_02: '教学楼外廊', cx_03: '食堂空间', cx_04: '博物馆展厅' };
@@ -513,7 +513,7 @@ export class UISystem {
     document.getElementById('mmToggleBase').addEventListener('click', () => {
       this.mmMode = this.mmMode === 'terrain' ? 'sat' : 'terrain';
       const src = this.mmMode === 'terrain' ? 'minimap_terrain.webp' : 'minimap_sat.webp';
-      document.getElementById('mmBgImg').src = this.assetBase + 'minimap/' + src + '?v=34';
+      document.getElementById('mmBgImg').src = this.assetBase + 'minimap/' + src + '?v=35';
       document.getElementById('mmToggleBase').textContent = this.mmMode === 'terrain' ? '切卫星' : '切纸墨';
     });
     document.getElementById('mmCollapseBtn').addEventListener('click', () => {
@@ -544,19 +544,30 @@ export class UISystem {
 
   placeMusicBarResponsive() {
     const mb = document.getElementById('musicBar');
-    const fg = document.querySelector('#subBar .feature-group');
-    const trc = document.querySelector('#topBar .top-right-controls');
-    if (!mb || !fg || !trc) return;
-    const isSmall = window.innerWidth < 860 || (window.innerHeight > window.innerWidth && window.innerWidth < 900);
-    if (isSmall) {
-      if (mb.parentElement !== fg) {
-        mb.classList.add('in-feature-bar');
-        fg.appendChild(mb);
+    const mobileMusicSlot = document.getElementById('mobileMusicSlot');
+    const campusHead = document.querySelector('#view-campus .campus-head');
+    const searchForm = document.getElementById('searchForm');
+    const gallerySearchSlot = document.getElementById('gallerySearchSlot');
+    const headerTools = document.getElementById('headerTools');
+    const isSmall = window.innerWidth <= 860 || (window.innerHeight > window.innerWidth && window.innerWidth < 900);
+    if (mb && mobileMusicSlot && campusHead) {
+      if (isSmall) {
+        if (mb.parentElement !== mobileMusicSlot) {
+          mb.classList.add('in-mobile-header');
+          mobileMusicSlot.appendChild(mb);
+        }
+      } else if (mb.parentElement !== campusHead) {
+        mb.classList.remove('in-mobile-header');
+        campusHead.appendChild(mb);
       }
-    } else {
-      if (mb.parentElement !== trc) {
-        mb.classList.remove('in-feature-bar');
-        trc.appendChild(mb);
+    }
+    if (searchForm && gallerySearchSlot && headerTools) {
+      if (isSmall) {
+        if (searchForm.parentElement !== gallerySearchSlot) {
+          gallerySearchSlot.appendChild(searchForm);
+        }
+      } else if (searchForm.parentElement !== headerTools) {
+        headerTools.insertBefore(searchForm, headerTools.firstChild);
       }
     }
   }
@@ -687,8 +698,33 @@ export class UISystem {
         themeBtn.textContent = next === 'dark' ? '暖纸' : '暗房';
       });
     }
+    // 手机端页眉「⋯ 更多」收折低频工具菜单
+    const moreWrap = document.getElementById('headerMoreWrap');
+    const moreBtn = document.getElementById('headerMoreBtn');
+    const closeHeaderMore = () => {
+      if (!moreWrap || !moreBtn) return;
+      moreWrap.classList.remove('open');
+      moreBtn.setAttribute('aria-expanded', 'false');
+    };
+    if (moreWrap && moreBtn) {
+      moreBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = !moreWrap.classList.contains('open');
+        moreWrap.classList.toggle('open', willOpen);
+        moreBtn.setAttribute('aria-expanded', String(willOpen));
+      });
+      const tools = document.getElementById('headerTools');
+      if (tools) {
+        tools.addEventListener('click', (e) => {
+          if (e.target && e.target.closest && e.target.closest('button')) closeHeaderMore();
+        });
+      }
+      document.addEventListener('pointerdown', (e) => {
+        if (moreWrap.classList.contains('open') && !moreWrap.contains(e.target)) closeHeaderMore();
+      }, true);
+    }
     document.getElementById('lightboxClose').addEventListener('click', () => this.closeLightbox());
-    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { this.closeLightbox(); this.closeDrawer(); } });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { this.closeLightbox(); this.closeDrawer(); closeHeaderMore(); } });
   }
 
   closeDrawer() {
@@ -1007,7 +1043,7 @@ export class UISystem {
       const wrap = document.createElement('div');
       wrap.className = 'gal-thumb-wrap';
       const img = document.createElement('img');
-      img.src = p.thumbUrl || (this.thumbBase + encodeURIComponent(p.fn) + '?v=34');
+      img.src = p.thumbUrl || (this.thumbBase + encodeURIComponent(p.fn) + '?v=35');
       img.loading = 'lazy';
       img.alt = cleanText(p.t || '校园照片');
       wrap.appendChild(img);
@@ -1056,7 +1092,7 @@ export class UISystem {
     if (lb.parentElement !== document.body) document.body.appendChild(lb);
     lb.style.position = 'fixed';
     lb.style.zIndex = '5400';
-    document.getElementById('lightboxImg').src = p.fullUrl || (this.photoBase + encodeURIComponent(p.fn) + '?v=34');
+    document.getElementById('lightboxImg').src = p.fullUrl || (this.photoBase + encodeURIComponent(p.fn) + '?v=35');
     const b = p.bid ? this.terrain.allObbs.find(x => x.id === p.bid) : null;
     const catZh = ({ old_era: '老时光珍藏', nature: '山水园林', sport: '运动青春', teach: '教学科研', south: '南坡记忆', museum: '核工业记忆', life: '校园生活', dorm: '宿舍岁月', lib: '图书馆', gate: '校门印记', surroundings: '校园周边' })[p.cat] || '';
     const lyRaw = String(p.y || '').trim();

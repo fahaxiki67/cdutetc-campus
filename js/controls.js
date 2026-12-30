@@ -1,6 +1,6 @@
 // 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=34';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=35';
 
 export function isPortraitMobile() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -366,7 +366,7 @@ export class CameraController {
     const mid = new THREE.Vector3().addVectors(startPos, endPos).multiplyScalar(0.5);
     const chord = endPos.clone().sub(startPos);
     const side = new THREE.Vector3(-chord.z, 0, chord.x).normalize();
-    const arcLift = Math.max(18, Math.min(120, chord.length() * 0.26));
+    const arcLift = Math.max(4, Math.min(95, chord.length() * 0.22));
     const c1 = startPos.clone().lerp(mid, 0.55).add(new THREE.Vector3(0, arcLift, 0)).addScaledVector(side, chord.length() * 0.07);
     const c2 = endPos.clone().lerp(mid, 0.55).add(new THREE.Vector3(0, arcLift * 0.85, 0)).addScaledVector(side, chord.length() * 0.07);
     this.tourCurve = new THREE.CubicBezierCurve3(startPos, c1, c2, endPos);
@@ -749,7 +749,7 @@ export class CameraController {
         const mid = sPos.clone().add(ePos).multiplyScalar(0.5);
         const chord = ePos.clone().sub(sPos);
         const side = new THREE.Vector3(-chord.z, 0, chord.x).normalize();
-        const lift = Math.max(16, Math.min(115, chord.length() * 0.25));
+        const lift = Math.max(6, Math.min(95, chord.length() * 0.22));
         const c1 = sPos.clone().lerp(mid, 0.5).add(new THREE.Vector3(0, lift, 0)).addScaledVector(side, chord.length() * 0.08);
         const c2 = ePos.clone().lerp(mid, 0.5).add(new THREE.Vector3(0, lift * 0.85, 0)).addScaledVector(side, chord.length() * 0.08);
         this.tourCurve = new THREE.CubicBezierCurve3(sPos, c1, c2, ePos);
