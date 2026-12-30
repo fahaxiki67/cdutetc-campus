@@ -44,42 +44,48 @@ function groundMap(terrain, campus, shrubs) {
     c.closePath();
   }
   polygon(bundle.campusBoundary2D);
-  c.fillStyle = '#a4bd7d';
+  c.fillStyle = '#92b46e';
   c.fill();
   c.save();
   c.clip();
-  const meadow = softDisc('212,220,139',.32);
+  const meadow = softDisc('198,216,126',.34);
+  const deepGrass = softDisc('84,128,72',.24);
   for (let i=0;i<88;i++) {
     const x=480+521*Math.sin(38*i),z=-116+317*Math.cos(13*i);
-    c.drawImage(meadow,x-70,z-46,140,92);
+    c.drawImage(i%3===0?deepGrass:meadow,x-70,z-46,140,92);
   }
   c.restore();
   c.lineJoin='round';
   for (const lake of terrain.waterBodies) {
     if (lake.id==='water_dadu_river') continue;
     polygon(lake.polygonXZ);
-    c.lineWidth=14; c.strokeStyle='#92b488'; c.stroke();
-    c.lineWidth=4; c.strokeStyle='#b1c6a2'; c.stroke();
-    c.fillStyle='#83ada1'; c.fill();
+    c.lineWidth=14; c.strokeStyle='#79a473'; c.stroke();
+    c.lineWidth=4; c.strokeStyle='#96b98b'; c.stroke();
+    c.fillStyle='#599488'; c.fill();
   }
-  // 南坡与东门外东门巷（学院街）虽在校界外，坡脚与路侧均有连续绿化边坡过渡，消除东门外地面惨白感
+  // 南坡、南门外肖坝路两侧与东门外东门巷（学院街）连续绿化边坡过渡，彻底消除南门外与东门外惨白空地
   const south=bundle.roads.find(r=>r.id==='road_campus_lishi');
   if(south){
-    const turf=softDisc('97,147,67',.72);
+    const turf=softDisc('92,144,68',.78);
     for(const [x,,z] of south.points){
-      if(z<100 || z>265) continue;
-      c.drawImage(turf,x-42,z-19,96,44);
+      if(z<95 || z>316) continue;
+      c.drawImage(turf,x-48,z-22,108,52);
     }
+  }
+  // 肖坝路南门外两侧绿化带（对照实拍 P0273：满庭芳前坪与南坡路口两侧葱翠绿带）
+  const southEntranceTurf = softDisc('102,148,74', .70);
+  for (const [gx, gz, rw, rh] of [[472, 294, 82, 42], [582, 308, 108, 48], [642, 326, 92, 44], [521, 333, 52, 44]]) {
+    c.drawImage(southEntranceTurf, gx - rw * 0.5, gz - rh * 0.5, rw, rh);
   }
   const eastRoad=bundle.roads.find(r=>r.id==='road_ext_xueyuan');
   if(eastRoad){
-    const eastTurf=softDisc('112,152,82',.62);
+    const eastTurf=softDisc('106,148,78',.66);
     for(const [x,,z] of eastRoad.points){
       if(x<970 || z>290) continue;
       c.drawImage(eastTurf,x-54,z-36,108,72);
     }
   }
-  const woodland = softDisc('63,109,75',.28);
+  const woodland = softDisc('52,98,64',.34);
   for (const t of campus.treePositions) {
     const r=t.scale*10;
     c.drawImage(woodland,t.x-r,t.z-r,2*r,2*r);
@@ -137,7 +143,13 @@ function groundMap(terrain, campus, shrubs) {
 export function finishLandscape(root, terrain, campus, landmarks) {
   const cover=groundMap(terrain,campus,landmarks.shrubAudit);
   const seen=new Set();
-  terrain.climate={uMist:{value:new THREE.Color()},uSeason:{value:new THREE.Vector4()},uWind:{value:0}};
+  terrain.climate={
+    uMist:{value:new THREE.Color()},
+    uSeason:{value:new THREE.Vector4()},
+    uWind:{value:0},
+    uSunDir:{value:new THREE.Vector3(-0.55,0.74,0.38).normalize()},
+    uSunColor:{value:new THREE.Color(0xfff4dc)},
+  };
   root.traverse(obj=>{
     const m=obj.material;
     if (!m?.isMeshStandardMaterial || seen.has(m)) return;
@@ -290,12 +302,15 @@ export function finishLandscape(root, terrain, campus, landmarks) {
         shader.uniforms.uClock=terrain.waveTime;
         shader.vertexShader='attribute float shore; varying float vShore;\n'+shader.vertexShader.replace(
           '#include <begin_vertex>','#include <begin_vertex>\n vShore=shore;');
-        fs='varying float vShore; uniform float uClock;\n'+fs.replace('#include <normal_fragment_maps>',`
+        fs='varying float vShore; uniform float uClock; uniform vec3 uSunDir, uSunColor;\n'+fs.replace('#include <normal_fragment_maps>',`
           #include <normal_fragment_maps>
           vec2 w=vSite.xz;
-          float ripple=sin(dot(w,vec2(1.8,6.3))+uClock+sin(w.x*3.))*.54
-                     +sin(dot(w,vec2(-2.2,11.1))-uClock*1.3)*.28
-                     +sin(w.y*19.+w.x+uClock*1.6)*.18;
+          float isRiver=step(vSite.y, -4.0);
+          vec2 flowW=mix(w, w + vec2(-uClock*1.35, uClock*0.25), isRiver);
+          float r1=sin(dot(flowW,vec2(1.45,4.8))+uClock*1.15+sin(flowW.x*1.8))*.48;
+          float r2=sin(dot(flowW,vec2(-2.1,9.6))-uClock*1.45)*.30;
+          float r3=sin(flowW.y*16.5+flowW.x*2.4+uClock*1.9)*.22;
+          float ripple=r1+r2+r3;
           float scatter=0.;
           if(uSeason.w>.5){
             vec2 grid=w*1.45;
@@ -306,28 +321,55 @@ export function finishLandscape(root, terrain, campus, landmarks) {
             scatter=(1.-age)*exp(-750.*d*d)*cos(99.*d);
             ripple=ripple*1.52+scatter*2.;
           }
-          normal=normalize(normal+mat3(viewMatrix)*vec3(.018*sin(w.x*6.+uClock),0.,.042*ripple));
-          float sky=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
-          vec3 shallow=vec3(.112,.318,.242);
-          float depth=smoothstep(.0,1.,vShore+.04*ripple);
-          vec3 basin=mix(shallow,diffuseColor.rgb*vec3(.54,.77,.89),depth);
-          basin*=.73+.27*smoothstep(.0,.12,vShore);
-          basin=mix(basin,uMist*.45,.47*uSeason.z+.38*uSeason.w);
-          basin*=1.+vec3(.33,-.1,-.24)*uSeason.y;
-          diffuseColor.rgb=mix(basin,uMist,sky*.54)+ripple*.013+scatter*.13;
+          vec3 waveOffset=vec3(.024*sin(flowW.x*5.2+uClock*1.2)+.014*r2, 0., .048*ripple);
+          normal=normalize(normal+mat3(viewMatrix)*waveOffset);
+          vec3 viewDirV=normalize(vViewPosition);
+          float fresnel=pow(1.-clamp(abs(dot(normal,viewDirV)),0.,1.), 2.6);
+          float sky=fresnel;
+          // 对照 P0252 实拍还原沫若湖温润翡翠碧玉水深渐变 + 大渡河清碧宽江水色
+          vec3 shallow=vec3(.145,.365,.275);
+          vec3 deepLake=vec3(.085,.255,.305);
+          vec3 riverCol=vec3(.145,.335,.365);
+          float depth=smoothstep(.0,1.,vShore+.035*ripple);
+          vec3 basin=mix(shallow,deepLake,depth);
+          basin=mix(basin,riverCol,isRiver);
+          // 湖心阴影微压与岸线清浅明暗层次
+          basin*=.78+.24*smoothstep(.0,.18,vShore);
+          // 岸边微白动态水波泡沫细线（仅沫若湖岸线）
+          float shoreFoam=(1.-isRiver)*(1.-smoothstep(.0,.095,vShore+.018*sin(w.x*3.2+w.y*2.7+uClock*2.1)))*(1.-uSeason.z*.6);
+          basin=mix(basin,vec3(.78,.89,.88),shoreFoam*.34);
+          // 四季水色氛围联动（金秋暖映、冬雪清冽、雷雨沉郁）
+          basin=mix(basin,uMist*.42,.42*uSeason.z+.38*uSeason.w);
+          basin*=1.+vec3(.24,-.04,-.18)*uSeason.y+vec3(.04,.08,.04)*uSeason.x;
+          vec3 skyTint=mix(vec3(.42,.68,.86),uMist,.52);
+          diffuseColor.rgb=mix(basin,skyTint,fresnel*.48)+ripple*.016+scatter*.14;
+        `).replace('#include <opaque_fragment>',`
+          // 物理太阳波光碎金闪烁（桌面/手机与大渡河全水域生效）
+          {
+            vec3 wNorm=normalize(normal*mat3(viewMatrix));
+            vec3 wView=normalize(cameraPosition-vSite);
+            vec3 halfV=normalize(wView+normalize(uSunDir));
+            float specWide=pow(max(dot(wNorm,halfV),0.),48.)*.24;
+            float specSharp=pow(max(dot(wNorm,halfV),0.),260.)*1.05;
+            float glintMask=(1.-uSeason.w*.85)*(1.-uSeason.z*.55);
+            outgoingLight+=uSunColor*(specWide+specSharp)*glintMask;
+          }
+          #include <opaque_fragment>
         `);
       }
       if(water && terrain.reflection) {
         Object.assign(shader.uniforms,terrain.reflection);
         fs='uniform sampler2D uMirror; uniform mat4 uVP; uniform float uAmount,uLevel;\n'+
           fs.replace('#include <opaque_fragment>',`
-            if(uAmount>0. && abs(vSite.y-uLevel)<.08){
+            if(uAmount>0. && abs(vSite.y-uLevel)<.16){
               vec4 reflected=uVP*vec4(vSite,1.);
-              vec2 st=reflected.xy/reflected.w*.5+.5;
-              float rim=smoothstep(.0,.04,min(min(st.x,st.y),min(1.-st.x,1.-st.y)));
-              st+=vec2(.002*sin(w.y*11.),.005*ripple+.001*sin(w.x*4.+uClock));
-              vec3 reflection=texture2D(uMirror,st).rgb;
-              outgoingLight=mix(outgoingLight,reflection,uAmount*rim*(.33+.50*sky));
+              if(reflected.w>0.01){
+                vec2 st=reflected.xy/reflected.w*.5+.5;
+                float rim=smoothstep(.0,.035,min(min(st.x,st.y),min(1.-st.x,1.-st.y)));
+                st+=vec2(.0024*sin(w.y*9.5+uClock*.8),.0055*ripple+.0014*sin(w.x*4.2+uClock));
+                vec3 reflection=texture2D(uMirror,clamp(st,0.002,0.998)).rgb;
+                outgoingLight=mix(outgoingLight,reflection,uAmount*rim*(.34+.52*sky));
+              }
             }
             #include <opaque_fragment>
           `);
@@ -335,11 +377,11 @@ export function finishLandscape(root, terrain, campus, landmarks) {
       shader.fragmentShader=fs.replace('#include <fog_fragment>',`
         #include <fog_fragment>
         vec2 gap=min(vSite.xz-vec2(-180.,-700.),vec2(1620.,800.)-vSite.xz);
-        float edge=1.-smoothstep(0.,160.,min(gap.x,gap.y));
-        float aerial=smoothstep(90.,550.,cameraPosition.y);
-        float outer=smoothstep(560.,860.,length((vSite.xz-vec2(492.,-105.))*vec2(.96,1.38)));
-        float veil=max(edge,outer*aerial*.88);
-        veil=max(veil,(1.-aerial)*smoothstep(420.,1350.,vFogDepth)*.35);
+        float edge=1.-smoothstep(0.,150.,min(gap.x,gap.y));
+        float aerial=smoothstep(110.,580.,cameraPosition.y);
+        float outer=smoothstep(680.,1080.,length((vSite.xz-vec2(492.,-105.))*vec2(.95,1.32)));
+        float veil=max(edge,outer*aerial*.82);
+        veil=max(veil,(1.-aerial)*smoothstep(480.,1450.,vFogDepth)*.30);
         gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(uMist,1.)).rgb,veil);
       `);
     };
@@ -385,23 +427,24 @@ export function leafTexture() {
   return texture(c);
 }
 
-// 多团簇立体树冠：柔化树芯 + 三层错落斜插叶簇，俯视/漫步仰视均饱满自然（严格控面：broad 26 tris / spire 24 tris）。
+// 多团簇立体树冠：内收柔化树芯（彻底藏入蓬松叶簇内零八面体硬角）+ 三层错落叶簇（严控 22/20 tris）。
 export function crownGeometry(spire) {
   const pos=[],norm=[],uv=[],colors=[];
   function vertex(x,y,z,u,v,brightness) {
     const h=spire?y:.5+.5*y;
-    const n=new THREE.Vector3(x,(h-.32)*1.82,z).normalize();
-    const tone=(.68+.68*h)*brightness;
+    const n=new THREE.Vector3(x,(h-.30)*1.78,z).normalize();
+    const tone=(.64+.72*h)*brightness;
     pos.push(x,y,z); norm.push(n.x,n.y,n.z);
-    uv.push(u,v); colors.push(tone*(.88+.22*h),tone,tone*(1.08-.24*h));
+    uv.push(u,v); colors.push(tone*(.88+.22*h),tone,tone*(1.06-.22*h));
   }
   const core=new THREE.OctahedronGeometry(1,0);
   const p=core.attributes.position;
   for(let i=0;i<p.count;i++){
     const x0=p.getX(i), y0=p.getY(i), z0=p.getZ(i);
-    const k=spire ? (.86-.36*y0) : (.96+.12*Math.sin(x0*3.1+z0*2.7));
+    // 树芯半径收敛至 0.72，保证近景彻底被蓬松圆润的 512 写实叶簇包裹不露三角尖角
+    const k=spire ? (.64-.24*y0) : .72;
     const angle=(i%3)*2.094;
-    vertex(x0*k, spire ? .5+.52*y0 : .90*y0, z0*k, .5+.19*Math.cos(angle), .5+.19*Math.sin(angle), .98);
+    vertex(x0*k, spire ? .48+.42*y0 : .70*y0, z0*k, .5+.15*Math.cos(angle), .5+.15*Math.sin(angle), .88);
   }
   core.dispose();
   function spray(angle,r,y,width,height,lean,light){
@@ -412,15 +455,15 @@ export function crownGeometry(spire) {
     }
   }
   if(spire){
-    // 纺锤/塔柏分层裙摆 + 尖顶（20 tris，零增面且轮廓更挺拔）
-    for(let i=0;i<3;i++) spray(i*2.094+.25,.54,.24+.04*i,1.26,.76,.50,.96);
-    for(let i=0;i<2;i++) spray(i*3.141+.95,.32,.58+.05*i,1.02,.62,.44,1.05);
-    spray(.35,.02,.86,.68,.42,.18,1.10);
+    // 川南自然卵锥/水杉香樟分层树冠（冠幅舒展自然不瘦尖，20 tris）
+    for(let i=0;i<3;i++) spray(i*2.094+.25,.60,.24+.04*i,1.42,.88,.42,.95);
+    for(let i=0;i<2;i++) spray(i*3.141+.95,.36,.58+.05*i,1.16,.70,.38,1.05);
+    spray(.35,.02,.86,.82,.48,.16,1.10);
   } else {
-    // 阔叶大乔木：下层 4 片宽展垂裙 + 中上层 2 片错落团簇 + 顶盖 1 片亮冠（22 tris，稳守 62 万面预算）
-    for(let i=0;i<4;i++) spray(i*1.5708+.22,.72+.07*Math.sin(i*2.1),-.10+.16*Math.cos(i*2.5),1.54,1.38,.16+.34*(i%2),.92+.06*(i%3));
-    for(let i=0;i<2;i++) spray(i*3.141+.95,.42,.44+.06*i,1.46,.98,.74,1.05+.03*i);
-    spray(.5,.10,.74,1.40,.74,1.06,1.10);
+    // 阔叶大乔木：下层 4 片饱满垂裙 + 中上层 2 片错落团簇 + 顶盖 1 片亮冠（22 tris）
+    for(let i=0;i<4;i++) spray(i*1.5708+.22,.70+.06*Math.sin(i*2.1),-.08+.14*Math.cos(i*2.5),1.64,1.44,.16+.30*(i%2),.92+.06*(i%3));
+    for(let i=0;i<2;i++) spray(i*3.141+.95,.40,.42+.06*i,1.54,1.04,.70,1.05+.03*i);
+    spray(.5,.08,.74,1.46,.78,1.02,1.10);
   }
   const geo=new THREE.BufferGeometry();
   for(const [name,arr,n] of [['position',pos,3],['normal',norm,3],['color',colors,3],['uv',uv,2]])
@@ -493,57 +536,93 @@ export function branchedTrunkGeometry(whitewashed = false) {
   return geo;
 }
 
-// 仅在主湖近岸启用镜像相机。镜面与相机共用投影宽高比，裁掉水位以下的地形。
-// 缓存相机矩阵；静止时只更新波纹。低配端直接使用天空散射。
+// 全沫若湖三水域（12.8m 上湖 / 11.5m 下湖 / 2.0m 西池）自适应平面镜面倒影。
+// 单 RenderTarget（768×480，0 新增纹理）按相机位置与视锥自动切换当前主湖水位，上下湖全享清晰倒影。
 export function lakeReflection(terrain, mobile, canvas) {
-  const water=terrain.group.children.find(o=>o.name.startsWith('water_mohuo_group_')&&
-    Math.abs(o.userData.waterRelY-11.5)<.01);
-  if (!water || mobile) return ()=>{};
-  const level=water.geometry.attributes.position.getY(0);
+  const basins = terrain.group.children
+    .filter(o => o.name && o.name.startsWith('water_mohuo_group_') && o.geometry?.attributes?.position?.count > 0)
+    .map(mesh => {
+      mesh.geometry.computeBoundingSphere();
+      mesh.geometry.computeBoundingBox();
+      const center = new THREE.Vector3();
+      mesh.geometry.boundingBox.getCenter(center);
+      return {
+        mesh,
+        level: mesh.geometry.attributes.position.getY(0),
+        center,
+        priority: Math.abs((mesh.userData?.waterRelY || 0) - 12.8) < 0.2 ? 1.0 : (Math.abs((mesh.userData?.waterRelY || 0) - 11.5) < 0.2 ? 0.92 : 0.65),
+      };
+    });
+  if (!basins.length || mobile) return () => {};
 
-  const rt=new THREE.WebGLRenderTarget(512,320);
-  const mirror=new THREE.PerspectiveCamera();
-  const vp=new THREE.Matrix4(), last=new THREE.Matrix4(), proj=new THREE.Matrix4();
-  const amount={value:0};
-  terrain.reflection={uMirror:{value:rt.texture},uVP:{value:vp},uAmount:amount,uLevel:{value:level}};
-  const eye=new THREE.Vector3(),dir=new THREE.Vector3(),plane=new THREE.Plane(),clip=new THREE.Vector4(),q=new THREE.Vector4();
-  const up=new THREE.Vector3(0,1,0);
-  const visible=new THREE.Frustum(),vpTemp=new THREE.Matrix4();
-  let prevTime=-Infinity, prevWeather='';
-  canvas.addEventListener('webglcontextrestored',()=>{prevWeather='';});
-  return (renderer,scene,cam,weather)=>{
-    const pos=cam.position;
-    amount.value=0;
-    if(pos.y<level+.12 || pos.y>92 || pos.x<14 || pos.x>537 || pos.z>85 || pos.z<-343) return;
+  const rt = new THREE.WebGLRenderTarget(768, 480);
+  const mirror = new THREE.PerspectiveCamera();
+  const vp = new THREE.Matrix4(), last = new THREE.Matrix4(), proj = new THREE.Matrix4();
+  const amount = { value: 0 };
+  const uLevel = { value: basins[0].level };
+  terrain.reflection = { uMirror: { value: rt.texture }, uVP: { value: vp }, uAmount: amount, uLevel };
+  const eye = new THREE.Vector3(), dir = new THREE.Vector3(), plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4();
+  const up = new THREE.Vector3(0, 1, 0);
+  const visible = new THREE.Frustum(), vpTemp = new THREE.Matrix4();
+  let prevTime = -Infinity, prevWeather = '', prevLevel = -999;
+  canvas.addEventListener('webglcontextrestored', () => { prevWeather = ''; prevLevel = -999; });
+
+  return (renderer, scene, cam, weather) => {
+    const pos = cam.position;
+    amount.value = 0;
+    if (pos.y > 168 || pos.x < -80 || pos.x > 610 || pos.z > 135 || pos.z < -380) return;
     cam.updateMatrixWorld();
-    if(!visible.setFromProjectionMatrix(vpTemp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)).intersectsObject(water))return;
-    amount.value=1-THREE.MathUtils.smoothstep(pos.y,47,92);
-    const now=performance.now();
-    if (prevWeather===weather && proj.equals(cam.projectionMatrix) &&
-        (last.equals(cam.matrixWorld) || now-prevTime<90 && eye.distanceToSquared(pos)<9)) return;
-    prevTime=now; prevWeather=weather;
+    visible.setFromProjectionMatrix(vpTemp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+
+    // 自动挑选视锥内最贴近当前相机与视线落点的主湖面（彻底打通 12.8m 上湖与 11.5m 下湖倒影）
+    cam.getWorldDirection(dir);
+    const lookT = Math.max(12, Math.min(110, (pos.y - 12) / Math.max(0.18, -dir.y || 0.25)));
+    const focusX = pos.x + dir.x * lookT, focusZ = pos.z + dir.z * lookT;
+    let chosen = null, bestScore = Infinity;
+    const tmpClamped = new THREE.Vector3();
+    for (const b of basins) {
+      if (pos.y < b.level + 0.14) continue;
+      if (!visible.intersectsObject(b.mesh)) continue;
+      b.mesh.geometry.boundingBox.clampPoint(new THREE.Vector3(focusX, b.level, focusZ), tmpClamped);
+      const distFocus = Math.hypot(focusX - tmpClamped.x, focusZ - tmpClamped.z);
+      const distCam = Math.hypot(pos.x - b.center.x, pos.z - b.center.z);
+      const score = distFocus * 2.2 + distCam * 0.28 / b.priority;
+      if (score < bestScore) { bestScore = score; chosen = b; }
+    }
+    if (!chosen) return;
+    const level = chosen.level;
+    uLevel.value = level;
+    amount.value = (1 - THREE.MathUtils.smoothstep(pos.y, 72, 168)) * 0.96;
+    if (amount.value <= 0.01) return;
+
+    const now = performance.now();
+    if (prevLevel === level && prevWeather === weather && proj.equals(cam.projectionMatrix) &&
+        (last.equals(cam.matrixWorld) || (now - prevTime < 85 && eye.distanceToSquared(pos) < 6))) return;
+    prevTime = now; prevWeather = weather; prevLevel = level;
     last.copy(cam.matrixWorld); proj.copy(cam.projectionMatrix); eye.copy(pos);
-    mirror.position.copy(pos); mirror.position.y=2*level-pos.y;
-    cam.getWorldDirection(dir); dir.y*=-1;
-    mirror.up.set(0,1,0).applyQuaternion(cam.quaternion); mirror.up.y*=-1;
+
+    mirror.position.copy(pos); mirror.position.y = 2 * level - pos.y;
+    cam.getWorldDirection(dir); dir.y *= -1;
+    mirror.up.set(0, 1, 0).applyQuaternion(cam.quaternion); mirror.up.y *= -1;
     mirror.lookAt(dir.add(mirror.position)); mirror.updateMatrixWorld();
     mirror.projectionMatrix.copy(cam.projectionMatrix);
-    vp.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
-    plane.set(up,-level+.025).applyMatrix4(mirror.matrixWorldInverse);
-    clip.set(...plane.normal.toArray(),plane.constant);
-    const p=mirror.projectionMatrix.elements;
-    q.set((Math.sign(clip.x)+p[8])/p[0],(Math.sign(clip.y)+p[9])/p[5],-1,(1+p[10])/p[14]);
-    clip.multiplyScalar(2/clip.dot(q));
-    p[2]=clip.x;p[6]=clip.y;p[10]=clip.z+1;p[14]=clip.w;
+    vp.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse);
+    plane.set(up, -level + 0.025).applyMatrix4(mirror.matrixWorldInverse);
+    clip.set(...plane.normal.toArray(), plane.constant);
+    const p = mirror.projectionMatrix.elements;
+    q.set((Math.sign(clip.x) + p[8]) / p[0], (Math.sign(clip.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]);
+    clip.multiplyScalar(2 / clip.dot(q));
+    p[2] = clip.x; p[6] = clip.y; p[10] = clip.z + 1; p[14] = clip.w;
     mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
-    const previous=renderer.getRenderTarget();
-    const mat=terrain.waterMat;
-    mat.visible=false;
+
+    const previous = renderer.getRenderTarget();
+    const mat = terrain.waterMat;
+    mat.visible = false;
     try {
       renderer.setRenderTarget(rt);
-      renderer.render(scene,mirror);
+      renderer.render(scene, mirror);
     } finally {
-      mat.visible=true;
+      mat.visible = true;
       renderer.setRenderTarget(previous);
     }
   };

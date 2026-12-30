@@ -1,11 +1,11 @@
-import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=33';
-import {buildDormWalls} from './dorm-walls.js?v=33';
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=33';
+import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=34';
+import {buildDormWalls} from './dorm-walls.js?v=34';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=34';
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
-import { crownGeometry, leafTexture, branchedTrunkGeometry } from './landscape.js?v=33';
+import { crownGeometry, leafTexture, branchedTrunkGeometry } from './landscape.js?v=34';
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=33';
+import { EXEMPT_CATS } from './terrain.js?v=34';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -91,7 +91,7 @@ export class CampusBuilder {
     const loadRepeat = (file, rx = 1, ry = 1) => {
       const key = file + '|' + rx + '|' + ry;
       if (this.v2TexCache.has(key)) return this.v2TexCache.get(key);
-      const tex = loader.load(base + 'textures/' + file + '?v=33');
+      const tex = loader.load(base + 'textures/' + file + '?v=34');
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -1716,14 +1716,13 @@ export class CampusBuilder {
             const greenMat = this._getMat('courtFencePost', { color: 0x2f6b48, roughness: 0.6 });
             this._addBox(this.group, greenMat, b.x, b.baseRelY + 0.04, b.z, b.w - 1.2, 0.04, b.d - 1.2, b.rot || 0);
           } else if (b.id === 'bld_np_south_plaza') {
-            // 肖坝路南侧小广场：复用重复石板砖与既有台基/绿地材质，彻底消除大豆腐块且零增多余 drawCalls
-            const sqMat = this._getMat('openCourtBase', { color: 0xbcb8ae, roughness: 0.92 });
-            const py = b.baseRelY + 0.04;
-            this._addBox(this.group, sqMat, b.x, py - 0.65, b.z, b.w, 1.3, b.d, b.rot || 0);
+            // 肖坝路南侧南门外广场：改用温润花岗岩铺装石板大坪，中心多层圆形景观花坛与造型树交由 landmarks.js 精建（彻底告别绿色硬方盒！）
+            const plazaMat = this._getMat('plazaPavedMat', { map: this.sharedTex.plaza, color: 0xf0eae0, roughness: 0.88 });
             const rimMat = this._getMat('curbStone', { color: 0xd3cdbf, roughness: 0.85 });
-            const bedGrass = this._getMat('courtFencePost', { color: 0x2f6b48, roughness: 0.6 });
-            this._addBox(this.group, rimMat, b.x, py + 0.22, b.z, 8.8, 0.44, 8.8, 0);
-            this._addBox(this.group, bedGrass, b.x, py + 0.42, b.z, 7.6, 0.18, 7.6, 0);
+            const py = b.baseRelY + 0.04;
+            this._addBox(this.group, plazaMat, b.x, py - 0.65, b.z, b.w, 1.3, b.d, b.rot || 0);
+            this._addBox(this.group, rimMat, b.x, py + 0.05, b.z - b.d * 0.5 + 0.2, b.w, 0.14, 0.4, b.rot || 0);
+            this._addBox(this.group, rimMat, b.x, py + 0.05, b.z + b.d * 0.5 - 0.2, b.w, 0.14, 0.4, b.rot || 0);
           } else {
             const court = b.id === 'bld_court_east_grid' || b.id === 'bld_court_chenxi_red' || b.id === 'bld_court_southwest';
             const padMat = court ? this._courtFinish(b.id === 'bld_court_east_grid') : b.cat === 'parking'
@@ -1907,6 +1906,16 @@ export class CampusBuilder {
           } else if (b.h >= 17) {
             const roofMachMat = this._getMat('outsideRoofMachine', { color: 0x989ca2, roughness: 0.84 });
             this._addGeoInstance(noBotGeo, roofMachMat, 0, baseY + b.h + 1.25, 0, Math.min(5.4, b.w * 0.36), 2.3, Math.min(5.4, b.d * 0.36), 0, group);
+            // 对照实拍 P0273（南门外肖坝路）：满庭芳本部 4 栋高层还原极具辨识度的砖红＋深灰双拼现代外立面与底商挑檐！
+            if (b.id.startsWith('bld_mtf_main_')) {
+              const mtfBrick = this._getMat('mtfRedBrickBand', { color: 0x9c483d, roughness: 0.84 });
+              const mtfShopBase = this._getMat('outsideShopBase', { color: 0x454e58, roughness: 0.62, metalness: 0.18 });
+              const mtfShopAwning = this._getMat('outsideShopAwning', { color: 0x9b4839, roughness: 0.72 });
+              // 砖红立面带紧贴外墙 +0.025m，严格退让窗户层 (+0.07m) 彻底杜绝红灰重叠闪烁！
+              this._addGeoInstance(noBotGeo, mtfBrick, 0, baseY + b.h * 0.56, 0, b.w + 0.05, b.h * 0.62, b.d * 0.44, 0, group);
+              this._addGeoInstance(noBotGeo, mtfShopBase, 0, baseY + 1.85, 0, b.w + 0.18, 3.65, b.d + 0.18, 0, group);
+              this._addGeoInstance(noBotGeo, mtfShopAwning, 0, baseY + 3.82, 0, b.w + 1.25, 0.30, b.d + 1.25, 0, group);
+            }
           }
         }
 

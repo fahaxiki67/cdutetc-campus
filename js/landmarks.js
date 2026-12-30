@@ -1,8 +1,8 @@
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=33';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=34';
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=33';
-import { EXEMPT_CATS } from './terrain.js?v=33';
+import { cleanText } from './text_utils.js?v=34';
+import { EXEMPT_CATS } from './terrain.js?v=34';
 
 class SignAtlas {
   constructor() {
@@ -298,7 +298,8 @@ export class LandmarkManager {
     }
 
     this.atlas.add('cinemaName', { text: bp.cinema.name || '理工青年影院', sub: bp.cinema.subName || '经管实验教学中心 · 礼堂', bg: '#1E3C5A', fg: '#F5CF6B', subFg: '#DCE8F5', border: '#6DA3D6' }, 5.2, 1.15);
-    this.atlas.add('southGateSign', { text: '南校门 · 礼士路', sub: '车辆抬杆通行 · 行人刷卡入校', bg: '#6E261E', fg: '#F8D878', subFg: '#F2E4C8', border: '#D4A84F', serif: true }, 6.8, 1.15);
+    this.atlas.add('southGateSign', { text: '成都理工大学工程技术学院 · 南校门', sub: '礼士路入口 · 车辆道闸通行 · 刷卡入校', pw: 520, ph: 86, bg: '#6E241C', fg: '#FAE084', subFg: '#F4E6CA', border: '#E0B454', serif: true }, 7.6, 1.15);
+    this.atlas.add('southPortalWall', { text: '成都理工大学工程技术学院', sub: '南门 · 肖坝路 222 号 · 礼士路入口', pw: 480, ph: 96, bg: '#732C22', fg: '#F7D878', subFg: '#F5E8CE', border: '#D9AE54', serif: true }, 6.4, 1.25);
     this.atlas.add('clinic585Sign', { text: '✚ 核工业五八五医院', sub: '校医院 · 南坡门诊', bg: '#F8F9FA', fg: '#C62828', subFg: '#2F4858', border: '#D32F2F' }, 5.6, 1.12);
     this.atlas.add('guardSign', { text: '保安值班室', bg: '#1D4468', fg: '#FFFFFF', border: '#9CC4E4' }, 2.4, 0.65);
     this.atlas.add('constSign', { text: '围墙修缮施工', sub: '注意安全 · 敬请绕行', bg: '#E6A817', fg: '#1D1A16', subFg: '#2B251C', border: '#1F1C18' }, 3.2, 1.25);
@@ -2537,22 +2538,50 @@ export class LandmarkManager {
     this._lodBid = null;
     this.campus.barriers.push([...point(568.4,101),...point(568.4,103),2.1]);
 
-    // 2a. 左右对称两座保安亭（适配拓宽后南坡宽阔车道与红砖人行道）
-    for (const gh of [{ x: 549.8, faceSign: 1, buildBody: false }, { x: 568.4, faceSign: -1, buildBody: true }]) {
-      const gg = ground(gh.x, gateZ);
+    // 2a. 左右对称两座保安亭（修复西保安亭 bld_gatehouse_south 原 Z=100.9 灰顶与 Z=102.0 红蓝屋顶重叠打架，统一收口对齐零重影！）
+    for (const gh of [{ x: 549.8, z: 100.9, faceSign: 1, buildBody: false }, { x: 568.4, z: gateZ, faceSign: -1, buildBody: true }]) {
+      const gz = gh.z;
+      const gg = ground(gh.x, gz);
       const botY = gg - 0.85;
-      const topBase = gg + 0.25;
-      box(this.mStoneLight, gh.x, (botY + topBase) * 0.5, gateZ, 4.4, topBase - botY, 4.4);
+      const topBase = gh.buildBody ? (gg + 0.25) : (12.32 + 0.02);
+      const roofBaseY = gh.buildBody ? (topBase + 3.42) : (12.32 + 3.92);
+      box(this.mStoneLight, gh.x, (botY + topBase) * 0.5, gz, 4.5, topBase - botY, 4.5);
       if (gh.buildBody) {
-        box(mGateGuardWall, gh.x, topBase + 1.65, gateZ, 3.9, 3.3, 3.9);
+        box(mGateGuardWall, gh.x, topBase + 1.65, gz, 4.0, 3.3, 4.0);
       }
-      // 全景蓝玻璃观察窗（朝向大坡人车通道）+ 挑檐坡屋顶 + 「保安值班室」铭牌
-      box(this.mBlueGlass, gh.x + gh.faceSign * 1.98, topBase + 1.85, gateZ, 0.10, 1.35, 2.8);
-      box(this.mBlueGlass, gh.x, topBase + 1.85, gateZ + 1.98, 2.6, 1.35, 0.10);
-      box(mGateRoof, gh.x, topBase + 3.42, gateZ, 4.75, 0.34, 4.75);
-      box(this.mRedPaint, gh.x, topBase + 3.68, gateZ, 4.15, 0.24, 4.15);
-      sign('guardSign', 2.4, 0.56, gh.x, topBase + 3.16, gateZ, 0, 0, 0, 2.08, 1);
-      column({ x: gh.x, z: gateZ, botY, refY: gg, tag: 'nanpoGuardhouse', ownerBuildingId: 'bld_gatehouse_south', roadClr: this._roadClr(gh.x, gateZ) });
+      // 全景蓝玻璃观察窗（朝向大坡人车通道与来向）+ 统一包覆挑檐坡屋顶 + 「保安值班室」铭牌
+      box(this.mBlueGlass, gh.x + gh.faceSign * 2.04, topBase + 1.85, gz, 0.10, 1.38, 2.75);
+      box(this.mBlueGlass, gh.x, topBase + 1.85, gz + 2.04, 2.65, 1.38, 0.10);
+      box(this.mStoneWhite, gh.x, roofBaseY - 0.10, gz, 4.85, 0.14, 4.85);
+      box(mGateRoof, gh.x, roofBaseY + 0.08, gz, 4.95, 0.26, 4.95);
+      box(this.mRedPaint, gh.x, roofBaseY + 0.30, gz, 4.25, 0.24, 4.25);
+      sign('guardSign', 2.4, 0.56, gh.x, roofBaseY - 0.38, gz, 0, 0, 0, 2.12, 1);
+      column({ x: gh.x, z: gz, botY, refY: gg, tag: 'nanpoGuardhouse', ownerBuildingId: 'bld_gatehouse_south', roadClr: this._roadClr(gh.x, gz) });
+    }
+
+    // 2a-ext. 南校门门前迎宾花台＋减速带＋人行引导斑马线（大幅提升南校门入校仪式感与地面精致度）
+    for (const [fx, fz] of [[549.8, 105.0], [568.4, 105.6], [549.8, 97.0], [568.4, 98.4]]) {
+      const gf = ground(fx, fz);
+      box(this.mStoneWarm, fx, gf + 0.18, fz, 3.8, 0.56, 1.25);
+      box(this.mStoneLight, fx, gf + 0.48, fz, 3.95, 0.08, 1.38);
+      for (const ox of [-1.2, 0, 1.2]) {
+        const [wx, wz] = point(fx + ox, fz);
+        this._pushShrubBall(ox === 0 ? this._mat('lmRedLoropetalum', { color: 0x8b4048, roughness: 0.92, map: this.campus.leaves, side: THREE.DoubleSide, alphaTest: 0.38 }) : this.mLeafGreen, wx, gf + 0.68, wz, 0.95, 0.62, 0.92);
+      }
+    }
+    // 门内门外两条黄黑警示减速带 + 南侧礼士路入口斑马线（严格贴地 +0.035m，不阻挡通行）
+    const mSpeedBlack = this._mat('speedBumpBlack', { color: 0x26292e, roughness: 0.85 });
+    for (const bz of [gateZ + 4.8, gateZ - 4.8]) {
+      for (let bi = -3; bi <= 3; bi++) {
+        const bx = roadCX + bi * 1.05;
+        const gb = ground(bx, bz);
+        box(bi % 2 === 0 ? mBarrierYellow : mSpeedBlack, bx, gb + 0.04, bz, 0.98, 0.07, 0.42);
+      }
+    }
+    for (let zi = -4; zi <= 4; zi++) {
+      const zx = roadCX + zi * 0.92, zz = gateZ + 7.2;
+      const gz = ground(zx, zz);
+      box(this.mStoneWhite, zx, gz + 0.035, zz, 0.44, 0.03, 2.6);
     }
 
     // 2b. 两侧遮雨小棚 + 棚下人行刷卡闸机通道（对齐拓宽后宽阔红砖顺坡道，严守车行道半宽 4.2m 之外净空）
@@ -2621,14 +2650,14 @@ export class LandmarkManager {
     buildIronFenceSpan(545.5, 548.4);
     buildIronFenceSpan(569.7, 575.2);
 
-    // 2e. 跨双保安亭上空的简洁现代南校门横梁门额（「南校门 · 礼士路」，净高 ≥4.8m 绝不挡车）
+    // 2e. 跨双保安亭上空的宏伟现代南校门横梁门额（「成都理工大学工程技术学院 · 南校门」，净高 ≥4.8m 绝不挡车）
     const archY = gGateCenter + 5.55;
     this._lodBid = southGateLodId;
     box(this.mSteelBrown, roadCX + 0.5, archY, gateZ, 19.2, 1.18, 0.65);
     box(this.mGold, roadCX + 0.5, archY + 0.64, gateZ, 19.5, 0.12, 0.72);
     this._lodBid = null;
-    sign('southGateSign', 6.8, 1.05, roadCX + 0.5, archY, gateZ, 0, 0, 0, 0.35, 1);
-    sign('southGateSign', 6.8, 1.05, roadCX + 0.5, archY, gateZ, 0, 0, 0, 0.35, -1);
+    sign('southGateSign', 7.4, 1.06, roadCX + 0.5, archY, gateZ, 0, 0, 0, 0.35, 1);
+    sign('southGateSign', 7.4, 1.06, roadCX + 0.5, archY, gateZ, 0, 0, 0, 0.35, -1);
   }
 
   // ---------------- 8c. 南坡左手边清晰两级商业大平台 + 实体青石台坎 + 双年代南坡小吃街（2014 默认夜市爆棚 / 2026 规整现代商业大棚）+ 2014 迎新红拱门 ----------------
@@ -3728,6 +3757,88 @@ export class LandmarkManager {
       const h = mr * 1.18;
       this._pushShrubBall(mat, mx, g + h * 0.42, mz, mr * 2.0, h, mr * 2.0);
       this.shrubAudit.push({ x: mx, z: mz, groundY: g, groundRefY: g, foliageBotY: g + h * 0.42 - h * 0.5, stemBotY: g - 0.08, kind: 'signatureShrub' });
+    }
+
+    // 5) 彻底重构「南门外广场（bld_np_south_plaza, 521, 332.9）」＋「肖坝路南门路口迎宾景墙与波浪花境（对照 P0273）」＋「南坡粉白蔷薇带（对照 P0155）」
+    const southPlaza = this.bundle.buildings.find(b => b.id === 'bld_np_south_plaza');
+    if (southPlaza) {
+      const px = southPlaza.x, pz = southPlaza.z, py = southPlaza.baseRelY + 0.06;
+      // 双层圆形花岗岩大花坛台基（彻底替代原来的寒酸绿方块！）
+      this._pushCyl(this.mStoneWarm, px, py + 0.16, pz, 11.4, 0.34);
+      this._pushCyl(this.mStoneLight, px, py + 0.42, pz, 9.4, 0.24);
+      this._pushCyl(this.mSoil, px, py + 0.50, pz, 8.6, 0.18);
+      // 中心太湖景石＋迎客造型桂花树
+      const mRk = new THREE.Matrix4(), qRk = new THREE.Quaternion(), eRk = new THREE.Euler();
+      for (const [dx, dy, dz, sx, sy, sz] of [[1.1, 0.95, 0.6, 1.9, 1.6, 1.5], [-0.9, 0.72, -0.7, 1.5, 1.2, 1.3]]) {
+        eRk.set(dx * 0.2, dz * 0.5, 0.1); qRk.setFromEuler(eRk);
+        mRk.compose(new THREE.Vector3(px + dx, py + dy, pz + dz), qRk, new THREE.Vector3(sx, sy, sz));
+        this._pushGeo(mTaihuRock, this.rockGeo, mRk, false);
+      }
+      this._pushCyl(this.mTrunk, px - 0.15, py + 2.35, pz - 0.10, 0.44, 3.8);
+      this._pushShrubBall(this.mLeafGreen, px - 0.15, py + 4.85, pz - 0.10, 4.9, 3.1, 4.9);
+      this._pushShrubBall(mGoldLeaf, px + 0.95, py + 4.25, pz + 0.65, 2.8, 1.9, 2.8);
+      // 环坛红花檵木/金叶女贞/翠绿三色花环（12 簇错落围合）
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const fx = px + Math.cos(a) * 3.55, fz = pz + Math.sin(a) * 3.55;
+        const mat = k % 3 === 0 ? mRedLeaf : (k % 3 === 1 ? mGoldLeaf : this.mLeafGreen);
+        this._pushShrubBall(mat, fx, py + 0.88, fz, 1.55, 0.86, 1.55);
+      }
+      // 广场四角 4 张暖木花岗岩休闲坐凳
+      for (let bi = 0; bi < 4; bi++) {
+        const a = bi * Math.PI * 0.5 + Math.PI * 0.25;
+        const bx = px + Math.cos(a) * 8.4, bz = pz + Math.sin(a) * 8.4;
+        const yaw = Math.atan2(-Math.cos(a), -Math.sin(a));
+        this._pushBox(this.mGraniteDark, bx, py + 0.22, bz, 2.6, 0.42, 0.52, 0, yaw);
+        this._pushBox(this.mWood, bx, py + 0.46, bz, 2.8, 0.10, 0.62, 0, yaw);
+      }
+    }
+
+    // 南坡路口东侧醒目「成都理工大学工程技术学院 · 南门」红砂岩迎宾景观碑墙（对照 P0273 填补肖坝路北缘空地！）
+    const portalX = 543.5, portalZ = 300.5;
+    if (safeSpot(portalX, portalZ, 3.0)) {
+      const gp = this.campus.renderGroundY(portalX, portalZ);
+      const pYaw = -0.26;
+      const mRedStone = this._mat('southPortalRedStone', { color: 0x9c4638, roughness: 0.82 });
+      // 两级花岗岩迎宾基座 + 红砂岩折面景观主墙 + 顶部金色压顶线 + 正对肖坝路校名招牌
+      this._pushBox(this.mStoneWarm, portalX, gp - 0.15, portalZ, 8.6, 1.15, 3.2, 0, pYaw);
+      this._pushBox(this.mStoneLight, portalX, gp + 0.52, portalZ, 7.8, 0.26, 2.6, 0, pYaw);
+      this._pushBox(mRedStone, portalX, gp + 2.15, portalZ, 6.8, 3.05, 0.88, 0, pYaw);
+      this._pushBox(this.mGold, portalX, gp + 3.74, portalZ, 7.1, 0.14, 1.02, 0, pYaw);
+      this._pushSignOnGroupFace('southPortalWall', 6.1, 1.38, portalX, gp + 2.30, portalZ, pYaw, 0, 0, 0.48, 1);
+      // 碑墙前红绿金三色迎宾花带
+      const coP = Math.cos(pYaw), siP = Math.sin(pYaw);
+      for (const lx of [-2.8, -1.4, 0, 1.4, 2.8]) {
+        const fx = portalX + lx * coP + 1.05 * siP, fz = portalZ - lx * siP + 1.05 * coP;
+        const mat = Math.abs(lx) < 0.5 ? mGoldLeaf : (Math.abs(lx) > 2.0 ? mRedLeaf : this.mLeafGreen);
+        this._pushShrubBall(mat, fx, gp + 0.88, fz, 1.25, 0.68, 1.10);
+      }
+    }
+
+    // 南门外肖坝路两侧波浪红花檵木带＋修剪大灌木球（对照实拍 P0273，彻底消灭南门路口东侧光秃白坡！）+ 南坡粉白蔷薇丛（P0155）
+    const mRosePinkS = this._mat('lakeRosePink', { color: 0xf092b2, roughness: 0.78 });
+    const southBorderShrubs = [
+      // 肖坝路北缘东侧绿带（南坡口→满庭芳前）
+      [554, 304, 1.15, 'red'], [559, 306, 1.35, 'green'], [565, 308, 1.10, 'gold'], [571, 310, 1.30, 'green'],
+      [577, 312, 1.15, 'red'], [583, 314, 1.35, 'green'], [590, 316, 1.15, 'red'], [597, 318, 1.28, 'gold'],
+      [605, 320, 1.35, 'green'], [613, 322, 1.15, 'red'], [621, 324, 1.30, 'green'],
+      // 路口东侧草坡中景组团球阵
+      [558, 290, 1.25, 'green'], [563, 288, 1.05, 'red'], [568, 291, 1.20, 'gold'],
+      [584, 296, 1.30, 'green'], [590, 294, 1.10, 'red'],
+      // 肖坝路北缘西侧入口绿化点缀
+      [486, 288, 1.15, 'red'], [492, 290, 1.28, 'green'], [498, 292, 1.10, 'gold'],
+      // 南坡礼士路与好汉坡边坡粉白蔷薇花丛（P0155 实景特色！）
+      [564, 178, 1.05, 'pink'], [566, 172, 1.10, 'green'], [565, 165, 1.00, 'pink'],
+      [566, 152, 1.05, 'red'], [568, 145, 1.10, 'pink'], [570, 134, 1.05, 'green'],
+      [571, 122, 1.05, 'pink'], [570, 114, 1.00, 'red'],
+    ];
+    for (const [sx, sz, sr, tone] of southBorderShrubs) {
+      if (!safeSpot(sx, sz, 1.4)) continue;
+      const g = this.campus.renderGroundY(sx, sz);
+      const mat = tone === 'red' ? mRedLeaf : (tone === 'gold' ? mGoldLeaf : (tone === 'pink' ? mRosePinkS : this.mLeafGreen));
+      const h = sr * 1.14;
+      this._pushShrubBall(mat, sx, g + h * 0.42, sz, sr * 2.0, h, sr * 2.0);
+      this.shrubAudit.push({ x: sx, z: sz, groundY: g, groundRefY: g, foliageBotY: g + h * 0.42 - h * 0.5, stemBotY: g - 0.08, kind: 'signatureShrub' });
     }
   }
 
