@@ -1,10 +1,10 @@
 // 成理工程 3D 校园 · 零费用轻量多人在线同屏引擎（支持 Supabase Realtime 原生 WebSocket 与通用 WS 中转）
 // 默认单机零连接、0 新增三角面、0 新增纹理；仅在漫步态主动开启在线后建连并按需复用 people.js 角色网格。
 import * as THREE from 'three';
-import { makePerson, poseWalk, guideProxy } from './people.js?v=35';
-import { WALK_ROLES } from './avatar.js?v=35';
-import { cleanText, countForbiddenTerms } from './text_utils.js?v=35';
-import { filterSensitive } from './ui.js?v=35';
+import { makePerson, poseWalk, guideProxy } from './people.js?v=40';
+import { WALK_ROLES } from './avatar.js?v=40';
+import { cleanText, countForbiddenTerms } from './text_utils.js?v=40';
+import { filterSensitive } from './ui.js?v=40';
 
 export const MULTIPLAYER_CONFIG = {
   provider: 'supabase', // 'supabase' | 'ws'
@@ -909,12 +909,11 @@ export class CampusMultiplayerSystem {
       peer.proxyHolder.visible = !useDetail;
 
       if (useDetail && peer.parts) {
-        const speedMul = peer.sprinting ? 5 : 1;
         peer.moveSmooth += (Number(peer.moving) - peer.moveSmooth) * animK;
         peer.airSmooth += (Number(peer.curJumpY > 0.05) - peer.airSmooth) * airK;
         peer.runSmooth += (Number(peer.moving && peer.sprinting && peer.curJumpY <= 0.05) - peer.runSmooth) * animK;
         const role = WALK_ROLES[peer.roleIdx] || WALK_ROLES[0];
-        peer.phase += dt * (8.5 + peer.runSmooth * 8) * (role.speedMult || 1) * peer.moveSmooth;
+        peer.phase += dt * (8.5 + peer.runSmooth * 5) * (role.speedMult || 1) * peer.moveSmooth;
         poseWalk(
           peer.parts, peer.phase, peer.moveSmooth,
           peer.runSmooth * (1 - peer.airSmooth), peer.airSmooth, peer.curFlip,

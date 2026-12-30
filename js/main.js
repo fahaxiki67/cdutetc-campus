@@ -1,24 +1,25 @@
-import {libraryWalk} from './library-walk.js?v=35';
-import {installBuildingLOD} from './building-lod.js?v=35';
+import { installReturnBook } from './return.js?v=40';
+import {libraryWalk} from './library-walk.js?v=40';
+import {installBuildingLOD} from './building-lod.js?v=40';
 // 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋 + 跑酷金币与趣味图鉴 + 实景补图共建 + 轻量多人同屏）
-import { finishLandscape, lakeReflection } from './landscape.js?v=35';
+import { finishLandscape, lakeReflection } from './landscape.js?v=40';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=35';
-import { CampusBuilder } from './campus.js?v=35';
-import { CameraController, isPortraitMobile } from './controls.js?v=35';
-import { InteriorManager } from './interiors.js?v=35';
-import { CampusLife } from './life.js?v=35';
-import { PanoViewer } from './pano.js?v=35';
-import { LandmarkManager } from './landmarks.js?v=35';
-import { UISystem, escapeHtml } from './ui.js?v=35';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=35';
-import { CampusAtmosphere } from './atmosphere.js?v=35';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=35';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=35';
-import { CampusParkourSystem } from './parkour.js?v=35';
-import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=35';
-import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=35';
-import { MultiplayerUI } from './multiplayer-ui.js?v=35';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=40';
+import { CampusBuilder } from './campus.js?v=40';
+import { CameraController, isPortraitMobile } from './controls.js?v=40';
+import { InteriorManager } from './interiors.js?v=40';
+import { CampusLife } from './life.js?v=40';
+import { PanoViewer } from './pano.js?v=40';
+import { LandmarkManager } from './landmarks.js?v=40';
+import { UISystem, escapeHtml } from './ui.js?v=40';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=40';
+import { CampusAtmosphere } from './atmosphere.js?v=40';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=40';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=40';
+import { CampusParkourSystem } from './parkour.js?v=40';
+import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=40';
+import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=40';
+import { MultiplayerUI } from './multiplayer-ui.js?v=40';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -414,7 +415,7 @@ async function boot() {
   })();
 
   // 10 位校园楼前向导 + RPG 寻访彩蛋任务系统（替代旧静态积木人，走近转身挥手、3D 金线指引与全校通限定印章）
-  let guideSystem = null;
+  let guideSystem = null, returnBook = null;
   function refreshInteractiveMarkers() {
     kp.stamps.forEach((s, i) => {
       const g = groundAt(s.x, s.z);
@@ -516,6 +517,7 @@ async function boot() {
   function applyWeather(w) {
     if (!WEATHER_STYLE[w]) w = 'summer';
     currentWeather = w;
+    returnBook?.resetDusk();
     campus.setWeather(w);
     landmarks.setWeather(w);
     if (life && typeof life.setWeather === 'function') life.setWeather(w);
@@ -551,6 +553,11 @@ async function boot() {
     const era = String(yearStr) === '2014' ? '2014' : '2026';
     const res = campus.setEraVisual(era);
     landmarks.setEra(era);
+    guideSystem?.setEra(era, npcBubbleEl);
+    if (era === '2014' && interiorApproachTarget?.interiorId === 'int_auditorium') {
+      interiorApproachTarget = null;
+      tipEl.classList.add('hidden');
+    }
     const lifeRescue = life.switchEra(era);
     const sel = document.getElementById('eraSelect');
     if (sel && sel.value !== era) sel.value = era;
@@ -656,7 +663,7 @@ async function boot() {
     } else {
       if (stCoord) stCoord.textContent = `坐标 ${Math.round(camera.position.x)}, ${Math.round(camera.position.z)}`;
       if (stElev) stElev.textContent = `高程 ${terrain.sampleOfficialY(camera.position.x, camera.position.z).toFixed(1)} m`;
-      if (stHint) stHint.textContent = camCtrl.mode === 'tour' ? '导览结束后自动进入自由漫游' : camCtrl.mode === 'walk' ? '拖拽环视 · 摇杆/WASD 长推2秒5×快走 · 空格/右下键三连跳' : '左键旋转 · 右键/摇杆平移 · 滚轮缩放';
+      if (stHint) stHint.textContent = camCtrl.mode === 'tour' ? '导览结束后自动进入自由漫游' : camCtrl.mode === 'walk' ? '拖拽环视 · 持续行走逐级提速至 3× · 点步速可锁定' : '左键旋转 · 右键/摇杆平移 · 滚轮缩放';
     }
   }
 
@@ -767,6 +774,7 @@ async function boot() {
   }
 
   function enterInterior(interiorId, dormEra = null) {
+    if (interiorId === 'int_auditorium' && campus.era === '2014') applyEra('2026');
     const sp = bundle.interiors3D.find(s => s.id === interiorId);
     if (!sp) return { ok: false, error: 'unknown interiorId' };
     if (!interiors.current) {
@@ -1022,8 +1030,8 @@ async function boot() {
     }
     if (parkourSystem) {
       const inWalkNow = (m === 'walk' && !interiors.current && !panoViewer.active);
-      parkourSystem.setVisible(inWalkNow);
-      if (inWalkNow) parkourSystem.ensureNearby(camCtrl.walkPos, camCtrl.walkYaw);
+      parkourSystem.setVisible(inWalkNow && !!returnBook?.coins && !pureViewActive);
+      if (inWalkNow && returnBook?.coins && !pureViewActive) parkourSystem.ensureNearby(camCtrl.walkPos, camCtrl.walkYaw);
     }
     if (m !== 'walk') {
       if (multiplayerUI) multiplayerUI.close();
@@ -1498,7 +1506,8 @@ async function boot() {
     const items = [
       ['全景俯瞰', '左键拖拽旋转 · 右键或左下磨砂小摇杆或方向键水平平移 · 滚轮缩放，一键归位看遍森林山地校园与明黄教学楼。'],
       ['自动导览', '10 处校园经典风景点平滑舒缓巡游，随时可拖动画面或切换模式接管。'],
-      ['🚶 南坡上山漫步', '默认从南坡下南门口出发，沿礼士路与好汉坡走上山！点「男」「女」和角色名选择 6 位师生（C 键轮换）。站定后拖动画面看各个角度，或点「绕一圈」自动环视，点「停在这」可暂停，再点「归位」返回。持续长按移动 2 秒可切入 5 倍速冲刺（中途拐弯换向不中断，松手即恢复），空格/右下键三连跳吃金币、撞破奇趣块收集 18 件成理与乐山趣味图鉴；顶栏点「🌐 同屏」可与此刻同游校园的校友实时同屏漫步、挥手互动或传送同行；V 键切换肩后或第一视角，走近 6 处真室内门洞按 E 或点击提示即可推门参观。'],
+      ['返校手记','走到南坡、老图书馆等地，点画面下方的地名翻看实拍，写一张明信片。纪念树、菜园、信件仅存在当前浏览器，不联网同步。清除网站数据会一并删除。童年伙伴、山顶菜园和毕业黄昏为想象场景。'],
+      ['🚶 南坡上山漫步', '默认从南坡下南门口出发，沿礼士路与好汉坡走上山！点「男」「女」和角色名选择 6 位师生（C 键轮换）。站定后拖动画面看各个角度，或点「绕一圈」自动环视，点「停在这」可暂停，再点「归位」返回。持续走 1.5 秒由散步转正常，4 秒后达到 3 倍速，点摇杆上方的步速可锁档。点「返校」重温旧照、写信、种菜、看毕业黄昏，也可以在「偏好」里重新开启跑酷。顶栏点「🌐 同屏」可与此刻同游校园的校友实时同屏漫步、挥手互动或传送同行；V 键切换肩后或第一视角，走近 6 处真室内门洞按 E 或点击提示即可推门参观。'],
       ['🎒 10 位楼前向导彩蛋', '西校门、图书馆、青年影院、一教、核聚变博物馆、二食堂、半亩园、操场、南坡早点铺、肖坝车站 10 位向导等你拜访，走近自动转身挥手、点亮金色指引线并触发专属彩蛋，集齐解锁限定「成理工程全校通」金边明信片印章。'],
       ['五态四季与沫若湖荷花', '默认盛夏浓荫，沫若湖荷叶田田、粉白荷花盛开，春樱、秋叶、冬雪、雷雨一键切换。'],
       ['2014 ↔ 2026 双年代', '一键重温 2011–2014 昔日母校记忆与 2026 今日母校新貌，宿舍内还可切换 2014 铁架上下铺与 2026 上床下桌。'],
@@ -1671,7 +1680,8 @@ async function boot() {
   guideSystem = new GuideNPCSystem(kp, groundAt, {
     onTriggerEgg: (egg) => {
       if (!egg) return;
-      if (egg.type === 'interior') enterInterior(egg.target);
+      if (egg.type === 'memory') returnBook.open('photo', egg.target);
+      else if (egg.type === 'interior') enterInterior(egg.target);
       else if (egg.type === 'era') applyEra(egg.target);
       else if (egg.type === 'galleryFilter') ui.openGalleryWithFilter(egg.target === 'south' ? 'south_slope' : egg.target);
       else if (egg.type === 'panel') ui.switchView(egg.target);
@@ -1855,7 +1865,7 @@ async function boot() {
       if (!sp) return;
       if (camCtrl.mode !== 'walk') switchMode('walk');
       camCtrl.teleportTo(sp.x, sp.z, sp.yaw);
-      if (parkourSystem) parkourSystem.ensureNearby(camCtrl.walkPos, camCtrl.walkYaw);
+      if (parkourSystem && returnBook?.coins) parkourSystem.ensureNearby(camCtrl.walkPos, camCtrl.walkYaw);
       if(btn.dataset.wspot==='nanpo'){
         // 保留初次漫步的街口出生点，快捷键直接来到小店上方的平路观察起坡。
         camCtrl.pitch=camCtrl.pitchTarget=0;
@@ -1964,6 +1974,7 @@ async function boot() {
   });
 
   window.addEventListener('keydown', (e) => {
+    if (returnBook?.dialog.open) return;
     const tag = (e.target && e.target.tagName) || '';
     const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
     if (!typing && e.code === 'KeyE' && interiors.current === null && interiorApproachTarget && camCtrl.mode === 'walk') {
@@ -2051,6 +2062,11 @@ async function boot() {
   }
 
   // ---------------- 初始机位与首屏（默认进入 2011–2014 昔日母校记忆，顶栏可自助切换至 2026 今日母校） ----------------
+  returnBook = installReturnBook({
+    camCtrl, worldRoot, ui, campus, guideSystem, markerRoot, switchMode, applyEra, applyWeather,
+    atmosphere, scene, sun, hemi, renderer, camera, parkourSystem, setPureView, groundAt,
+    weather: () => currentWeather,
+  });
   applyWeather('summer');
   applyEra('2014');
   const preset0 = (bp.camPresets && (bp.camPresets.overview2026 || Object.values(bp.camPresets)[0])) || { pos: [-175, 335, 520], target: [560, 18, -70], fov: 40 };
@@ -2061,7 +2077,7 @@ async function boot() {
   renderer.render(scene, camera);
   const mask = document.getElementById('loadingMask');
   // 保留原有地标直达链接。普通入口在全景初次绘制后开始导览。
-  const autoTour = !['#nanpo','#walk-library','#moruo'].includes(location.hash) && kp.tourStops.length > 0;
+  const autoTour = !['#nanpo','#walk-library','#moruo',...returnBook.hashes].includes(location.hash) && kp.tourStops.length > 0;
   if (autoTour) switchMode('tour');
   if (mask) { mask.classList.add('hidden'); mask.style.display = 'none'; }
 
@@ -2087,6 +2103,8 @@ async function boot() {
     frameCounter++;
 
     const takingStep=readWalk.update(dt);
+    const returning = camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active && ui.activeView === 'campus';
+    returnBook.update(returning, elapsed, currentWeather, pureViewActive);
     if (ui.activeView && ui.activeView !== 'campus') return;
 
     if (panoViewer.active) {
@@ -2103,7 +2121,7 @@ async function boot() {
       return;
     }
 
-    if (!takingStep && !(camCtrl.mode === 'tour' && (ui.activePanel || !window.__SCENE_READY))) camCtrl.update(dt);
+    if (!returnBook.dialog.open && !takingStep && !(camCtrl.mode === 'tour' && (ui.activePanel || !window.__SCENE_READY))) camCtrl.update(dt);
     if (camCtrl.mode === 'tour') {
       const completed = camCtrl.tourIndex;
       const t = camCtrl.tourTimer + (camCtrl.tourPhase === 'dwell' ? camCtrl.tourTransDur : 0);
@@ -2125,12 +2143,12 @@ async function boot() {
     const inWalkNow = camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active;
     if (inWalkNow) updateShadowFrustum(false);
     if (guideSystem) {
-      const blocking = !!ui.activePanel || !modeNotice.hidden || !!camCtrl.orbit || !!(multiplayerUI && multiplayerUI.isOpen);
+      const blocking = pureViewActive || returnBook.dialog.open || !!ui.activePanel || !modeNotice.hidden || !!camCtrl.orbit || !!(multiplayerUI && multiplayerUI.isOpen);
       guideSystem.update(camera, dt, elapsed, camCtrl.walkPos, inWalkNow, npcBubbleEl, blocking);
     }
     if (parkourSystem) {
-      parkourSystem.setVisible(inWalkNow);
-      if (inWalkNow) parkourSystem.update(dt, camCtrl.walkPos, camCtrl.walkJump.y || 0, camCtrl.walkEyeHeight);
+      parkourSystem.setVisible(inWalkNow && !!returnBook?.coins && !pureViewActive);
+      if (inWalkNow && returnBook?.coins && !pureViewActive) parkourSystem.update(dt, camCtrl.walkPos, camCtrl.walkJump.y || 0, camCtrl.walkEyeHeight);
     }
     if (multiplayerSystem) {
       multiplayerSystem.update(dt, inWalkNow);
@@ -2167,7 +2185,7 @@ async function boot() {
   }
 
   function handleProximityInteractions() {
-    const inWalk = camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active && !ui.activePanel && !ui.dmExpanded;
+    const inWalk = camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active && !ui.activePanel && !ui.dmExpanded && !pureViewActive && !returnBook.dialog.open;
     const tip = document.getElementById('interiorApproachTip');
     if (!inWalk) {
       if (tip) tip.classList.add('hidden');
@@ -2186,7 +2204,7 @@ async function boot() {
     // 室内触发环提示
     let bestIt = null, bestD = Infinity;
     for (const it of kp.interiorTriggers) {
-      if(it.interiorId==='int_library')continue;
+      if(it.interiorId==='int_library' || (it.interiorId==='int_auditorium' && campus.era==='2014'))continue;
       const d = Math.hypot(px - it.x, pz - it.z);
       const rr = Math.min(it.triggerRadiusM || 6, 9);
       if (d <= rr && d < bestD) { bestIt = it; bestD = d; }
@@ -2392,8 +2410,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=35'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=35'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=40'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=40'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -2893,7 +2911,7 @@ async function boot() {
     __bp: bp, __kp: kp, __bundle: bundle, __cleanCopy: cleanCopy,
   });
   function closePanoProper() { if (panoViewer.active) panoViewer.close(); }
-  window.__APP = { buildingLOD, libraryLOD,
+  window.__APP = { returnBook, buildingLOD, libraryLOD,
     bundle, terrain, campus, camCtrl, interiors, life, landmarks, panoViewer, ui, kp, cleanCopy, photoErrata, bp, renderer, scene, camera, worldRoot,
     parkour: parkourSystem, multiplayer: multiplayerSystem, multiplayerUI, MULTIPLAYER_CONFIG, openContributeModal, MODEL_CONTRIBUTE_FORM_URL,
     switchMode, applyWeather, applyEra, setPureView, get pureViewActive() { return pureViewActive; }, enterInterior, exitInterior, setInteriorPose, openPano, closePano: closePanoProper,
@@ -2946,6 +2964,7 @@ async function boot() {
       window.__coldStartMetrics.trianglesBudgetOK && window.__coldStartMetrics.drawCallsBudgetOK &&
       window.__coldStartMetrics.texturesLT80 && window.__coldStartMetrics.imgLE10;
     window.__SCENE_READY = true;
+    returnBook.fromHash();
     if(location.hash==='#nanpo'){
       switchMode('walk');
       camCtrl.teleportTo(559,94,-.054);

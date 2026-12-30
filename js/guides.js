@@ -1,7 +1,7 @@
 // 10 位校园楼前向导 + RPG 寻访彩蛋任务系统（转身挥手、头顶状态标、60s 防骚扰冷却、3D 金线指引与全校通限定印章）
-import { guideProfile, makePerson, poseGuide, guideProxy } from './people.js?v=35';
+import { guideProfile, makePerson, poseGuide, guideProxy } from './people.js?v=40';
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=35';
+import { cleanText } from './text_utils.js?v=40';
 
 const STORAGE_KEY = 'cdutetc_visited_guides_v4';
 const COOLDOWN_MS = 60000;
@@ -248,6 +248,21 @@ export class GuideNPCSystem {
         curYaw: baseYaw,
         waving: false,
       });
+    }
+  }
+
+  setEra(era, bubble) {
+    const g = this.guides.find(g => g.data.id === 'npc_cinema');
+    if (!g) return;
+    const old = era === '2014', modern = EXTRA_GUIDE_SPOTS.find(n => n.id === g.data.id);
+    const text = old ? '还记得二楼的微机房吗？楼角那三个红字，你一抬头就能看见。' : modern.text;
+    const spotLabel = old ? '老图书馆' : GUIDE_PROFILES.npc_cinema.spotLabel;
+    const egg = old ? {label:'翻看老图书馆照片', type:'memory', target:'library'} : GUIDE_PROFILES.npc_cinema.egg;
+    g.profile = {...g.profile, spotLabel, egg};
+    Object.assign(g.data, {name:old ? '老图书馆值班老师' : modern.name,text,desc:text,spotLabel,egg});
+    if (this.activeGuideId === g.data.id) {
+      this.activeGuideId = null;
+      bubble?.classList.add('hidden');
     }
   }
 

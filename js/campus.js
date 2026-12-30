@@ -1,11 +1,11 @@
-import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=35';
-import {buildDormWalls} from './dorm-walls.js?v=35';
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=35';
+import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=40';
+import {buildDormWalls} from './dorm-walls.js?v=40';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=40';
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
-import { crownGeometry, leafTexture, branchedTrunkGeometry } from './landscape.js?v=35';
+import { crownGeometry, leafTexture, branchedTrunkGeometry } from './landscape.js?v=40';
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=35';
+import { EXEMPT_CATS } from './terrain.js?v=40';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -2915,7 +2915,8 @@ export class CampusBuilder {
         return { x: bx, z: bz, nx, nz };
       };
       const avenue = !r.id.startsWith('road_ext');
-      const spacing = avenue ? (this.quality === 'low' ? 13.5 : 11.8) : (this.quality === 'low' ? 26 : 22);
+      // 两端沿主路保持相同树距，手机端远景和支路仍用简化密度。
+      const spacing = avenue ? 11.8 : (this.quality === 'low' ? 23 : 22);
       for (let s = 10; s < total - 6; s += spacing) {
         const sp = sampleAt(s);
         for (const side of [-1, 1]) {

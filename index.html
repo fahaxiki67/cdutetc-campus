@@ -15,14 +15,15 @@
 <title>成理工程 · 时光影集</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=35">
 <link rel="apple-touch-icon" href="./og-cover.jpg?v=35">
-<link rel="stylesheet" href="./css/main.css?v=35">
+<link rel="stylesheet" href="./css/main.css?v=40">
 <script type="importmap">
 {
   "imports": {
-    "three": "./vendor/three.module.js?v=35"
+    "three": "./vendor/three.module.js?v=40"
   }
 }
 </script>
+<link rel="stylesheet" href="./css/return.css?v=40">
 </head>
 <body data-theme="light">
 <div id="app">
@@ -156,7 +157,7 @@
               <strong role="status">自由漫游 · 操作说明</strong>
               <button id="modeNoticeClose" type="button" aria-label="关闭模式提示">×</button>
             </div>
-            <p>站定拖动看人物 · 摇杆/WASD 长推 2 秒 5× 快走（拐弯不中断）· 空格/右下键三连跳吃金币撞奇趣块 · V 切视角。</p>
+            <p>拖动环视，摇杆或 WASD 行走。持续走 1.5 秒转正常，4 秒到 3×，松手重来。点摇杆上方的步速可锁定。点「返校」翻照片、写信、种菜或打开跑酷。V 切视角，空格跳跃。</p>
             <div class="mn-actions">
               <button type="button" data-switch="overview">看校园全景</button>
               <button type="button" data-switch="tour">重播导览</button>
@@ -189,6 +190,7 @@
           <div id="walkHud" class="walk-hud hidden">
             <div class="walk-hud-top">
               <div class="walk-hud-actions">
+                <button id="returnBtn" type="button" class="wa-btn" aria-haspopup="dialog">返校<span class="wa-sub-txt">手记</span></button>
                 <button id="walkParkourBtn" type="button" class="wa-btn parkour-btn" title="查看校园跑酷与趣味图鉴">🪙 <span id="pkCoinCnt">0</span> · <span class="pk-bag-icon">🎒 </span><span id="pkDexCnt">0/18</span></button>
                 <button id="walkOnlineBtn" type="button" class="wa-btn online-btn" title="开启校友在线同屏漫步" aria-expanded="false">🌐 <span class="mp-btn-lbl">同屏</span></button>
                 <button id="walkViewToggleBtn" type="button" class="wa-btn view-toggle" title="快捷键 V">👁 肩后<span class="wa-sub-txt">视角</span></button>
@@ -198,6 +200,7 @@
                 <button id="walkExitBtn" type="button" class="wa-btn exit-btn">退出<span class="wa-sub-txt">漫游</span></button>
               </div>
             </div>
+            <button type="button" id="memoryHere" hidden></button>
             <div id="parkourCombo" class="parkour-combo hidden" aria-live="polite"></div>
             <div id="walkAlertStack" class="walk-alert-stack" aria-live="polite">
               <button id="npcAlertPill" type="button" class="walk-alert-pill hidden" title="点击展开校园向导对话"><span class="alert-bang">!</span><span id="npcAlertText">校园向导</span></button>
@@ -211,9 +214,8 @@
           </div>
           <button id="pureViewExitBtn" type="button" class="pure-view-exit hidden" title="恢复显示漫步操控与界面">退出纯净视角</button>
 
-          <!-- 左下角盐外同款磨砂圆形虚拟小摇杆（持续长按移动满 2 秒触发 5× 快走，中途拐弯换向不中断） -->
-          <div id="joyPad" class="walk-joystick" aria-label="前后左右移动虚拟小摇杆" title="拖动小摇杆：全景模式水平移动镜头，漫步模式持续长按移动满 2 秒自动 5× 快走（拐弯不中断）">
-            <button id="walkSprintChip" type="button" class="walk-sprint-chip active" hidden title="持续长按摇杆或方向键满 2 秒触发（拐弯不中断），点击可切换 5× 快走 / 1× 正常走">⚡ 快走 5×</button>
+          <div id="joyPad" class="walk-joystick" aria-label="移动方向" title="拖动摇杆移动">
+            <button id="walkSprintChip" type="button" class="walk-sprint-chip" hidden title="点击依次切换固定散步、正常、3 倍速和自动提速">自动 · 散步</button>
             <div id="joyBase" class="walk-joy-base">
               <span class="walk-joy-arr up">▲</span>
               <span class="walk-joy-arr dn">▼</span>
@@ -377,6 +379,6 @@
   <!-- 10 位校园向导非侵入暖纸对话卡片 -->
   <div id="npcBubble" class="npc-bubble hidden"></div>
 </div>
-<script type="module" src="./js/main.js?v=35"></script>
+<script type="module" src="./js/main.js?v=40"></script>
 </body>
 </html>

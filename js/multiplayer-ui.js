@@ -1,6 +1,6 @@
 // 成理工程 3D 校园 · 在线同屏大厅半透明面板与快捷互动微栏（延续 v30 轻 HUD 规范，不挡中轴跑酷视野）
-import { COHORT_OPTIONS, QUICK_EMOTES } from './multiplayer.js?v=35';
-import { escapeHtml } from './ui.js?v=35';
+import { COHORT_OPTIONS, QUICK_EMOTES } from './multiplayer.js?v=40';
+import { escapeHtml } from './ui.js?v=40';
 
 export class MultiplayerUI {
   constructor({ system, walkHudEl, onStatusHint }) {

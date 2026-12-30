@@ -1,6 +1,6 @@
 // 人物统一面向 +Z，以米为单位。每个活动关节合并成一份带顶点色的几何体。
 import * as T from 'three';
-import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js?v=35';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js?v=40';
 
 const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: .82 });
 const ivory = 0xfff6e7, ink = 0x272330, tan = 0xc78549, brass = 0xf9bf61;
@@ -251,7 +251,7 @@ export function makePerson(p){
   return {model,pivot,torso,head,sides,tail,hemPivot};
 }
 
-// 正向为 +Z，肩关节绕 X 正转将双手带到背后；五倍速才切入俯身冲刺。
+// 正向为 +Z，肩关节绕 X 正转将双手带到背后；三倍速才切入俯身冲刺。
 export function poseWalk(person,phase,move,run,air,flip,clock,coat=false) {
   const {pivot,torso,head,sides,tail}=person;
   const stride=Math.sin(phase), beat=Math.cos(phase*2);

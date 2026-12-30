@@ -1,0 +1,75 @@
+/* 返校时先看路。收集、原声和幻想都按需开启。 */
+#walkHud:not(.has-coins) :is(#walkParkourBtn,#walkJumpBtn,#walkQuestQuickBtn,#parkourCombo),
+#walkHud :is(#walkNoticeBtn,#walkPureViewBtn),
+#memoryHere[hidden],body.walk-orbit #memoryHere {display:none!important}
+#returnBtn{background:#fff3d7;color:#284f42;border-color:#ffefca}
+#walkHud .walk-hud-actions{display:flex;justify-content:center;gap:5px}
+#walkHud .walk-hud-top{justify-content:center}
+#walkHud.graduation .walk-hud-top{background:#68382edd}
+#memoryHere{position:absolute;bottom:19px;left:50%;transform:translateX(-50%);pointer-events:auto;
+  color:#523e2b;background:#fff8e9f2;border:1px solid #e1c598;box-shadow:0 2px 9px #30201330;
+  font:600 13px/1.3 var(--font-serif);border-radius:24px;padding:10px 17px;white-space:nowrap}
+#walkSprintChip{min-height:25px;background:#203b36d9;border-color:#f8f4e3aa}
+#walkSprintChip.active{background:#88442cde}
+#returnBook{width:min(510px,94vw);max-height:89dvh;box-sizing:border-box;padding:0;margin:auto;
+  border:1px solid #d7c8ae;border-radius:18px;color:#273e35;background:#faf6ec;
+  box-shadow:0 18px 80px #0004;font:14px/1.6 'PingFang SC',sans-serif;overscroll-behavior:contain}
+#returnBook[open]{display:flex;flex-direction:column}
+#returnBook::backdrop{background:#11252275;backdrop-filter:blur(4px)}
+#returnBook header,#returnBook nav,#returnBook .rbRow,#returnBook .rbEvening,#returnBook .rbSwitch,
+#returnBook .rbPlaces button,#returnBook label{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#returnBook header{padding:16px 20px 9px}
+#returnBook h2,#returnBook h3{font-family:var(--font-serif);margin:0;line-height:1.5}
+#returnBook h2{font-size:25px}
+#returnBook h3{font-size:18px;margin:12px 0}
+#returnBook p,#returnBook small{font-size:12px;color:#6e6656;display:block;line-height:1.65;white-space:normal}
+#returnBook p{margin:12px 0 5px}
+#returnBook button,#returnBook :is(input,textarea,select){font:inherit;border:1px solid #dcd1bc;background:#fffcf5;color:#214938;border-radius:9px;padding:8px 12px;line-height:1.4;min-height:36px}
+#returnBook button:hover{border-color:#6b8369}
+#returnBook button:disabled{opacity:.45}
+#returnBook button:focus-visible{outline:2px solid #b86636}
+#returnBook header button{font-size:22px;padding:1px;width:36px;border-radius:50%}
+#returnBook nav{margin:0 18px 8px;background:#ebe6d8;padding:4px;border-radius:12px}
+#returnBook nav button{flex:1;white-space:nowrap;padding:5px;background:none;border:0}
+#returnBook nav [aria-pressed=true],#returnBook .rbPrimary{background:#215548;color:white;border-color:transparent}
+#rbContent{padding:4px 19px 19px;overflow:auto;min-height:0}
+#returnBook .rbEvening{width:100%;background:linear-gradient(110deg,#683f41,#b26640);text-align:left;color:#fff;padding:16px}
+#returnBook .rbEvening small{color:#ffe3bc;margin-top:4px}
+#returnBook strong{white-space:nowrap}
+#returnBook .rbPlaces{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
+#returnBook .rbPlaces button{padding:11px 10px}
+#returnBook .rbSwitch{text-align:left;padding:13px;width:100%;margin-bottom:9px}
+#returnBook .rbSwitch small{margin-top:4px}
+#returnBook i{font-style:normal;background:#e4ded1;padding:5px 11px;border-radius:18px;font-size:12px;flex-shrink:0}
+#returnBook [aria-pressed=true] i{background:#315c4c;color:white}
+#returnBook .rbRow{flex-wrap:wrap;margin:9px 0}
+#returnBook .rbBed{padding:7px 0;border-bottom:1px dashed #cac3ac}
+#returnBook input,#returnBook textarea{width:100%;box-sizing:border-box;resize:vertical}
+#returnBook label{white-space:nowrap;margin:12px 0}
+#returnBook label input{min-width:0}
+#rbPhoto{display:block;width:100%;height:clamp(135px,34dvh,350px);object-fit:contain;background:#1c332e;border-radius:8px;margin:6px 0}
+#rbMsg:not(:empty){color:#874229;padding:4px 19px 14px;font-size:13px}
+@media(max-width:700px){
+ #walkHud .walk-hud-top{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100% - 12px);padding:4px}
+ #walkHud .wa-btn{width:auto;min-height:29px;padding:3px 8px;min-width:0}
+ #walkHud.has-coins .wa-btn{padding:3px 5px;font-size:10px}
+ #walkHud.has-coins #walkQuestQuickBtn{display:none}
+ #walkHud .walk-hud-actions{gap:3px}
+ #memoryHere{font-size:12px;padding:9px 12px;bottom:14px}
+ #walkSprintChip{left:48px}
+ #returnBook .rbBed button{font-size:12px;padding:6px}
+ #returnBook .rbPlaces button{font-size:13px;padding:10px 6px;gap:2px}
+}
+@media(max-width:360px){#returnBook .rbPlaces button small{font-size:10px}#returnBook .rbRow button{font-size:12px;padding:6px}}
+
+#lastSummer{position:absolute;bottom:68px;left:50%;transform:translateX(-50%);pointer-events:auto;
+  max-width:88%;white-space:nowrap;background:#562e2bdf;border:1px solid #ead1a9;color:#fff5d8;padding:9px 16px;font:600 13px var(--font-serif);border-radius:22px}
+#lastSummer[hidden]{display:none!important}
+#returnBook nav button{transition:none}
+@media(max-width:700px){
+  .campus-stage:has(#walkHud:not(.hidden)) #minimapBox{top:54px}
+  .campus-stage:has(#walkHud:not(.hidden)) #minimapBox:not(.collapsed){z-index:27}
+  #lastSummer{bottom:59px;font-size:12px;max-width:64%;white-space:normal}
+  #walkHud.graduation #memoryHere{bottom:13px}
+  #walkHud.graduation #lastSummer{left:auto;right:10px;transform:none}
+}

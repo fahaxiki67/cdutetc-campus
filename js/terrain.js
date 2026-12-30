@@ -1,5 +1,5 @@
 // 平场高密 DEM 地形（渲染网格绑定非豁免 pad 水平面、2.5m 缓冲裙边与门斗 6m 高程柔和压平）
-import {seatPads} from './grade.js?v=35';
+import {seatPads} from './grade.js?v=40';
 import * as THREE from 'three';
 
 export const EXEMPT_CATS = new Set(['open_paved', 'sports_ground', 'parking', 'corridor', 'bus_stop']);

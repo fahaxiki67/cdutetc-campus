@@ -1,6 +1,6 @@
 // 操控系统：全景（OrbitControls + 不取反水平摇杆） / 自动导览（贝塞尔平滑弧线） / 漫步（四向统一）
 import * as THREE from 'three';
-import { OrbitControls } from '../vendor/OrbitControls.js?v=35';
+import { OrbitControls } from '../vendor/OrbitControls.js?v=40';
 
 export function isPortraitMobile() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -32,7 +32,8 @@ export class CameraController {
     this.walkAvatar = null;
     this.walkMoving = false;
     this._smoothCamDist = 5.35;
-    // 漫步持续长按移动 2 秒自动触发 5× 快走（任意方向拐弯换向不中断，键盘换键留 0.16s 宽限，点击胶囊可切换 5× / 1×）
+    // 默认逐级提速，保留方向切换的短暂宽限。
+    this.paceMode = 'auto';
     this.walkSprint = { holdSec: 0, releaseSec: 0, fromKey: false, ready: false, enabled: true };
     // 漫步三连跳物理状态（一跳轻跃 / 二跳连跃 / 三跳高空 360° 前空翻＋弹性落地）
     this.walkJump = { y: 0, vy: 0, count: 0, flip: 0, landSquash: 0 };
@@ -71,6 +72,7 @@ export class CameraController {
   _bindEvents() {
     this.orbitButton?.addEventListener('click', () => this.toggleWalkOrbit());
     window.addEventListener('keydown', (e) => {
+      if (document.getElementById('returnBook')?.open) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
       if (e.code === 'Space' && this.mode === 'walk') {
         if (!e.repeat) {
@@ -87,13 +89,14 @@ export class CameraController {
       this._resetWalkSprint();
     });
 
-    // 5× 快走切换芯片与右下角三连跳按钮绑定
+    // 步速切换与右下角三连跳按钮绑定
     const sprintChip = document.getElementById('walkSprintChip');
     if (sprintChip) {
       sprintChip.addEventListener('pointerdown', (e) => e.stopPropagation());
       sprintChip.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.walkSprint.enabled = !this.walkSprint.enabled;
+        const levels = ['auto', 'stroll', 'normal', 'fast'];
+        this.paceMode = levels[(levels.indexOf(this.paceMode) + 1) % levels.length];
         this._syncSprintUI();
       });
     }
@@ -334,7 +337,7 @@ export class CameraController {
       this._resetWalkSprint();
       this._resetWalkJump();
       this._applyWalkCamera();
-      if (this.cb.onStatusHint) this.cb.onStatusHint('南坡上山漫步：拖动环视 · 摇杆/WASD 长推2秒触发5×快走 · 空格/右下键三连跳 · V 切视角');
+      if (this.cb.onStatusHint) this.cb.onStatusHint('南坡上山漫步：拖动环视 · 长推逐级加速至 3× · 空格/右下键三连跳 · V 切视角');
     } else if (mode === 'tour') {
       this.tourPaused = false;
       this.controls.enabled = false;
@@ -393,6 +396,7 @@ export class CameraController {
       this.camera.lookAt(this.controls.target);
       this.controls.update();
     } else {
+      this._resetWalkSprint();
       // 漫步模式下直接落脚
       if (this.terrain.pointInBuildingOBB(x, z, false)) {
         // 微调至最近门点外
@@ -510,17 +514,27 @@ export class CameraController {
     return this.walkViewMode;
   }
 
+  _pace() {
+    if (this.paceMode === 'stroll') return .5;
+    if (this.paceMode === 'normal') return 1;
+    if (this.paceMode === 'fast') return 3;
+    const s = this.walkSprint.holdSec;
+    return s >= 4 ? 3 : s >= 1.5 ? 1 : .5;
+  }
+
   _syncSprintUI() {
-    const joyPad = document.getElementById('joyPad');
+    const pace = this._pace(), active = this.mode === 'walk';
+    this.walkSprint.ready = active && pace === 3;
+    this.walkSprint.enabled = ['auto','fast'].includes(this.paceMode);
     const chip = document.getElementById('walkSprintChip');
-    const isSprint = this.mode === 'walk' && this.walkSprint.ready && this.walkSprint.enabled;
     if (chip) {
-      const wantHidden = !(this.mode === 'walk' && this.walkSprint.ready);
-      if (chip.hidden !== wantHidden) chip.hidden = wantHidden;
-      chip.classList.toggle('active', this.walkSprint.enabled);
-      chip.textContent = this.walkSprint.enabled ? '⚡ 快走 5×' : '🚶 正常 1×';
+      chip.hidden = !active;
+      const label = pace === 3 ? '快走 3×' : pace === 1 ? '正常' : '散步';
+      const text = (this.paceMode === 'auto' ? '自动 · ' : '固定 · ') + label;
+      if (chip.textContent !== text) chip.textContent = text;
+      chip.classList.toggle('active', pace === 3);
     }
-    if (joyPad) joyPad.classList.toggle('sprinting', isSprint);
+    document.getElementById('joyPad')?.classList.toggle('sprinting', active && pace === 3);
   }
 
   _resetWalkSprint() {
@@ -566,13 +580,12 @@ export class CameraController {
   }
 
   getWalkControlsState() {
-    const isSprint5x = this.mode === 'walk' && this.walkSprint.ready && this.walkSprint.enabled;
     return {
       mode: this.mode,
       holdSec: Number(this.walkSprint.holdSec.toFixed(3)),
       sprintReady: this.walkSprint.ready,
       sprintEnabled: this.walkSprint.enabled,
-      speedFactor: isSprint5x ? 5 : 1,
+      speedFactor: this._pace(), paceMode: this.paceMode,
       jumpCount: this.walkJump.count,
       jumpY: Number(this.walkJump.y.toFixed(3)),
       jumpFlip: Number(this.walkJump.flip.toFixed(3)),
@@ -786,13 +799,13 @@ export class CameraController {
     const fwd = keyFwd + (-this.joyVec.y);
     const strafe = keyStrafe + this.joyVec.x;
 
-    // 持续长按移动满 2.0 秒：显示「⚡ 快走 5×」并切入 5 倍速，中途任意方向拐弯换向均不断档；键盘换键留 0.16s 宽限，真正松手停步后复位 1×
+    // 转弯不中断，松开回到初始档。
     const inMag = Math.hypot(fwd, strafe);
     if (inMag > 0.35) {
       this.walkSprint.holdSec += dt;
       this.walkSprint.releaseSec = 0;
       this.walkSprint.fromKey = keyMoveActive;
-      if (this.walkSprint.holdSec >= 2.0) this.walkSprint.ready = true;
+
     } else if (this.walkSprint.holdSec > 0 || this.walkSprint.ready) {
       if (this.walkSprint.fromKey && this.walkSprint.releaseSec < 0.16) {
         this.walkSprint.releaseSec += dt;
@@ -804,9 +817,7 @@ export class CameraController {
       }
     }
     this._syncSprintUI();
-    const isSprint5x = this.walkSprint.ready && this.walkSprint.enabled;
-    const speedMul = isSprint5x ? 5.0 : ((this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')) ? 2.2 : 1.0);
-
+    const speedMul = this._pace();
     this.walkMoving = false;
     if (inMag > 1e-4) {
       const roleMult = (this.walkAvatar && typeof this.walkAvatar.getSpeedMult === 'function') ? this.walkAvatar.getSpeedMult() : 1.0;

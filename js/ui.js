@@ -1,7 +1,7 @@
 // UI 与交互系统：313 张融合影集懒渲染、11 组今昔对照（overflow:hidden + style.width + ResizeObserver）、四轨弹幕、双曲真实音乐（含 WebAudio 兜底）、小地图、红章/校史长廊/路线
 import * as THREE from 'three';
-import { cleanText, cleanIntKey } from './text_utils.js?v=35';
-import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=35';
+import { cleanText, cleanIntKey } from './text_utils.js?v=40';
+import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=40';
 
 const SENSITIVE_WORDS = ['傻逼', '傻叉', '白痴', '弱智', '废物', '垃圾人', '滚蛋', '骗子', '赌博', '博彩', '代考', '代写论文', '色情', '裸体', '辱骂', '艹', '草泥马', 'tmd', 'sb', 'cnm'];
 
@@ -1323,10 +1323,10 @@ export class UISystem {
       const subTxt = ci && ci.intro ? cleanText(ci.intro).slice(0, 38) + '…' : '1:1 空间还原 · 可室内漫步';
       d.innerHTML = `<h3>${escapeHtml(t)}</h3><p>${escapeHtml(subTxt)}</p>`;
       const b1 = document.createElement('button');
-      b1.className = 'card-btn primary'; b1.textContent = '步入室内';
+      b1.className = 'card-btn primary'; b1.textContent = iid==='int_auditorium' && this.campus.era==='2014' ? '切到 2026 步入影院' : '步入室内';
       b1.addEventListener('click', () => { this.closeDrawer(); window.__enterInterior(iid); });
       const b2 = document.createElement('button');
-      b2.className = 'card-btn'; b2.textContent = '先去门口看看';
+      b2.className = 'card-btn'; b2.textContent = iid==='int_auditorium' && this.campus.era==='2014' ? '看老图书馆外观' : '先去门口看看';
       b2.addEventListener('click', () => {
         this.closeDrawer();
         this.camCtrl.setMode('walk');
