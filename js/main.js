@@ -1,4 +1,4 @@
-import { installReturnBook } from './return.js?v=40';
+import { installReturnBook } from './return.js?v=41';
 import {libraryWalk} from './library-walk.js?v=40';
 import {installBuildingLOD} from './building-lod.js?v=40';
 // 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋 + 跑酷金币与趣味图鉴 + 实景补图共建 + 轻量多人同屏）
@@ -2410,7 +2410,7 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=40'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=41'));
     const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=40'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));

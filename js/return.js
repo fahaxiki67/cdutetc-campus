@@ -1,5 +1,5 @@
 // 返校手记。坐标为已有校园世界坐标，信件、种植和落款仅存本机。
-import { makeMemories } from './return-scene.js?v=40';
+import { makeMemories } from './return-scene.js?v=41';
 import { campusSounds } from './return-sounds.js?v=40';
 
 const spots = {
@@ -24,11 +24,14 @@ const crops = ['土豆','向日葵','西瓜'];
 
 export function installReturnBook(ctx) {
   const {camCtrl:c,ui,campus,guideSystem,markerRoot,applyEra,applyWeather,switchMode,renderer,scene,camera} = ctx;
-  let state = {letters:{},beds:[null,null,null],tree:null,fantasy:false};
+  let state = {letters:{},beds:[null,null,null],tree:null,fantasy:true};
   try {
     const data = JSON.parse(localStorage.getItem(key));
     if (data?.letters && Array.isArray(data.beds) && data.beds.length===3) Object.assign(state,data);
   } catch {}
+  // V40 存信或种菜也会写入默认的 false，并不能表示用户主动关闭过。
+  // 迁移时保留旧信件和种植数据，此后只认用户在新版明确设置的开关。
+  state.fantasy=state.fantasyChoice!==false;
   const sound = campusSounds();
   const dialog = document.createElement('dialog');
   dialog.id='returnBook';
@@ -113,7 +116,7 @@ export function installReturnBook(ctx) {
       <div class="rbPlaces">${Object.entries(spots).map(([k,s])=>`<button data-go="${k}">${s[0]}<small>${s[7]||''} ↗</small></button>`).join('')}</div>
       <p>同一个位置，2014 年是老图书馆，2026 年是青年影院。试试站在门口切换年代。</p>`;
     } else if(page==='prefs'){
-      body.innerHTML=toggle('fantasy','童年幻想','八位少年和各自的伙伴散落校园，影院门外有两只小守卫。',state.fantasy)+
+      body.innerHTML=toggle('fantasy','童年幻想','八个孩子各带一只小伙伴在校园里散步，走近会和你打招呼。青年影院门口还有两只守卫。',state.fantasy)+
         toggle('sound','校园原声','合成的湖水、夏蝉、球场和雨声，随地点与天气变化。',sound.enabled)+
         toggle('coins','跑酷和收集','显示金币、跳跃键、图鉴与向导标记，保留以往进度。',coins)+
         `<p>自动步速从散步开始，1.5 秒后正常行走，4 秒后达到 3 倍速。点击摇杆上方的按钮可以锁定步速。</p>
@@ -216,7 +219,7 @@ export function installReturnBook(ctx) {
       case 'remove':if(confirm('删除这个地点的信件？')){delete state.letters[place];delete drafts[place];draw();save('这封信已删除。')}break;
       case 'card':await postcard();break;
       case 'next':index++;draw();break;
-      case 'fantasy':state.fantasy=!state.fantasy;draw();save(state.fantasy?'去青年影院或南坡早点铺看看吧。':'已收起童年伙伴。');break;
+      case 'fantasy':state.fantasyChoice=state.fantasy=!state.fantasy;draw();save(state.fantasy?'去青年影院或南坡早点铺看看吧。':'已收起童年伙伴。');break;
       case 'sound':try{await sound.toggle();draw()}catch{$('rbMsg').textContent='浏览器暂时无法开启原声。'}break;
       case 'coins':toggleCoins(!coins);draw();break;
       case 'help':dialog.close();$('walkNoticeBtn').click();break;

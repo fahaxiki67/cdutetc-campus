@@ -1,3 +1,4 @@
+import {wanderers} from './companions.js?v=41';
 import * as T from 'three';
 import {makePerson,poseGuide,poseWalk} from './people.js?v=40';
 
@@ -132,26 +133,54 @@ export function makeMemories(ctx,state){
   },()=>fantasy()&&campus.era==='2026');
   site(516,297.5,1.07,g=>animal(g,0x82b991,'spirit'),fantasy);
 
-  // 每次打开页面重新排列八个地点，单次漫步中人物不会突然换位。
-  const friends=[[520,288],[13,-40],[146,-87],[718,-57],[790,-214],[598,-276],[804,151],[486,-44]];
-  for(let i=friends.length-1;i>0;i--){
-    const j=Math.floor(Math.random()*(i+1));
-    [friends[i],friends[j]]=[friends[j],friends[i]];
-  }
+  // 远处只更新行程，接近时才装配关节与伴兽。每名孩子的配色、伙伴固定。
+  const pairs=wanderers();
   const palette=[0xcb6648,0x36807f,0xd3a443,0x5473a8,0x875684,0x789a53,0xc8798e,0x35586c];
-  friends.forEach(([x,z],i)=>site(x,z,0,g=>{
+  function buildPair(pair,i){
+    const g=group(root);
+    g.name='friend-'+i+'-'+pair.zone;
     const person=makePerson({cut:['bob','tousled','pony','crop','bun','long','side','bob'][i],
       height:.72+i%3*.04,style:'backpack',hair:[0x33241c,0x402629,0x241e26][i%3],skin:0xefbf94,
       shirt:palette[i],bagColor:palette[(i+3)%8],pants:0x303754,glasses:i===1||i===6});
     g.add(person.model);
-    const pet=group(g,.69,0,.18);pet.scale.setScalar(.78);
+    const pet=group(g);pet.scale.setScalar(.86);
     const wag=animal(pet,palette[(i+2)%8],'spirit');
-    return t=>{
-      const dx=c.walkPos.x-x,dz=c.walkPos.z-z;
-      if(Math.hypot(dx,dz)>1.2)g.rotation.y=Math.atan2(dx,dz);
-      wag(t+i);poseGuide(person,t+i,Math.hypot(dx,dz)<8?.84:0,{});
+    batch(pet,(box,ball)=>{
+      ball(palette[i],0,.39,.02,.56,.107,.54);
+      ball(0xffcd67,0,.34,.294,.097,.12,.08);
+      for(const side of [-1,1]){
+        if(i%4===0)ball(cream,.315*side,.38,-.12,.19,.4,.12,-side*.76);
+        if(i%4===1)ball(palette[(i+2)%8],side*.2,.82,0,.135,.34,.12,-side*.25);
+        if(i%4===2)ball(cream,.26*side,.795,0,.164,.173,.15);
+        if(i%4===3)ball(palette[i],.094*side,.355,.283,.18,.115,.064,side*.3);
+      }
+    });
+    pair.model=g;
+    pair.pose=t=>{
+      const {x,z,px,pz,yaw,phase,walk,wave}=pair;
+      g.position.set(x,floor(x,z),z);
+      person.model.rotation.y=yaw;
+      poseWalk(person,phase,walk,0,0,0,t+i);
+      if(wave>.025)poseGuide(person,t+i,wave,{});
+      const hop=Math.abs(Math.sin(phase+.52))*walk;
+      pet.position.set(px-x,floor(px,pz)-g.position.y+.105*hop,pz-z);
+      pet.rotation.set(.09*Math.sin(phase*2)*walk,yaw,.095*Math.sin(phase)*walk);
+      wag(t+i);
     };
-  },fantasy,26));
+  }
+  let lastTick=0;
+  function walkTogether(t){
+    const dt=lastTick?Math.min(.1,Math.max(0,t-lastTick)):0;
+    lastTick=t;
+    for(let i=0;i<pairs.length;i++){
+      const pair=pairs[i];
+      if(fantasy())pair.step(dt,c.walkPos);
+      const visible=fantasy()&&Math.hypot(c.walkPos.x-pair.x,c.walkPos.z-pair.z)<42;
+      if(visible&&!pair.model)buildPair(pair,i);
+      if(pair.model)pair.model.visible=visible;
+      if(visible)pair.pose(t);
+    }
+  }
   function treeLabel(g,name){
     const cv=document.createElement('canvas');cv.width=768;cv.height=134;
     const a=cv.getContext('2d');a.fillStyle='#6a4027';a.fillRect(0,0,768,134);
@@ -278,6 +307,7 @@ export function makeMemories(ctx,state){
   let lastSeason='',lastDay=-1;
   function refresh(){if(garden.node){clear(garden.node);garden.build(garden.node,lastSeason)}}
   function update(t,season,dusk){
+    walkTogether(t);
     const today=Math.floor(Date.now()/3600000);
     if(lastSeason!==season||today!==lastDay){lastSeason=season;lastDay=today;refresh()}
     for(const a of anchors){
