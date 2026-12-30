@@ -1,4 +1,4 @@
-import { installReturnBook } from './return.js?v=41';
+import { installReturnBook } from './return.js?v=42';
 import {libraryWalk} from './library-walk.js?v=40';
 import {installBuildingLOD} from './building-lod.js?v=40';
 // 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋 + 跑酷金币与趣味图鉴 + 实景补图共建 + 轻量多人同屏）
@@ -1190,7 +1190,11 @@ async function boot() {
 
     mask._refreshStampOptions = refreshStampOptions;
 
-    const redraw = () => { pcState.drawPromise = drawPostcard(); };
+    const redraw = (e) => {
+      if (e && e.target && e.target.id === 'pcQuote') pcState.customQuote = '';
+      if (e && e.target && e.target.id === 'pcTpl' && e.target.value !== 'current3d') pcState.customCaption = '';
+      pcState.drawPromise = drawPostcard();
+    };
     for (const id of ['pcTpl', 'pcStamp', 'pcNick', 'pcCohort', 'pcQuote']) {
       mask.querySelector('#' + id).addEventListener('input', redraw);
       mask.querySelector('#' + id).addEventListener('change', redraw);
@@ -1264,7 +1268,7 @@ async function boot() {
     if (tplVal === 'current3d') {
       renderer.render(scene, camera);
       bgImg = renderer.domElement;
-      captionTxt = '沫若湖畔 · 实时 3D 校园留影';
+      captionTxt = pcState.customCaption || '沫若湖畔 · 实时 3D 校园留影';
     } else {
       const p = (ui.visiblePhotos || []).find(x => x.id === tplVal) || (ui.visiblePhotos || [])[0];
       if (p) {
@@ -1290,7 +1294,7 @@ async function boot() {
     ctx.fillText(captionTxt.slice(0, 32), PX + 4, PY + PH + 24);
 
     // 校友金句区域（独立矩形，最大 3 行，绝不出界）
-    const quote = cleanText(mask.querySelector('#pcQuote').value || (cleanCopy.postcardQuotes || [''])[0] || '岁月不老，母校常新。');
+    const quote = cleanText(pcState.customQuote || mask.querySelector('#pcQuote').value || (cleanCopy.postcardQuotes || [''])[0] || '岁月不老，母校常新。');
     ctx.fillStyle = '#C7A052';
     ctx.font = 'italic bold 54px Georgia, serif';
     ctx.fillText('“', 68, 788);
@@ -1457,7 +1461,20 @@ async function boot() {
     if (opts.template) mask.querySelector('#pcTpl').value = opts.template;
     if (opts.nickname) mask.querySelector('#pcNick').value = String(opts.nickname).slice(0, 16);
     if (opts.cohort) mask.querySelector('#pcCohort').value = String(opts.cohort).slice(0, 22);
-    if (opts.quoteIndex !== undefined) {
+    pcState.customQuote = opts.customQuote ? cleanText(String(opts.customQuote)).slice(0, 68) : '';
+    pcState.customCaption = opts.customCaption ? cleanText(String(opts.customCaption)).slice(0, 32) : '';
+    if (opts.customQuote) {
+      const qSel = mask.querySelector('#pcQuote');
+      let customOpt = qSel.querySelector('option[data-custom="1"]');
+      if (!customOpt) {
+        customOpt = document.createElement('option');
+        customOpt.dataset.custom = '1';
+        qSel.prepend(customOpt);
+      }
+      customOpt.value = pcState.customQuote;
+      customOpt.textContent = pcState.customQuote;
+      qSel.value = pcState.customQuote;
+    } else if (opts.quoteIndex !== undefined) {
       const qSel = mask.querySelector('#pcQuote');
       qSel.selectedIndex = Math.max(0, Math.min(qSel.options.length - 1, Number(opts.quoteIndex) || 0));
     }
@@ -2064,7 +2081,7 @@ async function boot() {
   // ---------------- 初始机位与首屏（默认进入 2011–2014 昔日母校记忆，顶栏可自助切换至 2026 今日母校） ----------------
   returnBook = installReturnBook({
     camCtrl, worldRoot, ui, campus, guideSystem, markerRoot, switchMode, applyEra, applyWeather,
-    atmosphere, scene, sun, hemi, renderer, camera, parkourSystem, setPureView, groundAt,
+    atmosphere, scene, sun, hemi, renderer, camera, parkourSystem, setPureView, groundAt, openPostcard,
     weather: () => currentWeather,
   });
   applyWeather('summer');
@@ -2121,7 +2138,7 @@ async function boot() {
       return;
     }
 
-    if (!returnBook.dialog.open && !takingStep && !(camCtrl.mode === 'tour' && (ui.activePanel || !window.__SCENE_READY))) camCtrl.update(dt);
+    if (!returnBook.dialog.open && !returnBook.isCameraLocked() && !takingStep && !(camCtrl.mode === 'tour' && (ui.activePanel || !window.__SCENE_READY))) camCtrl.update(dt);
     if (camCtrl.mode === 'tour') {
       const completed = camCtrl.tourIndex;
       const t = camCtrl.tourTimer + (camCtrl.tourPhase === 'dwell' ? camCtrl.tourTransDur : 0);
@@ -2410,8 +2427,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=41'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=40'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=42'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=42'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
