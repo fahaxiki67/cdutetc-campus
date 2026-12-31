@@ -411,14 +411,31 @@ export class InteriorManager {
         if (arrType === 'furniture' && z > 8.6 && sz < 0.1 && sy < 0.15 && sx > 2.0 && y < 2.7) {
           return; // 旧幕布底杆移除（已随幕布收起）
         }
-        // 24 张木课桌（桌面木纹）与讲台
-        if (arrType === 'furniture' && ((Math.abs(sy - 0.74) < 0.04 && sx < 0.8) || (Math.abs(sx - 1.5) < 0.05 && Math.abs(sy - 0.95) < 0.05))) {
+        // 24 张木课桌（桌面木纹 + 钢架桌腿与抽屉盒，消除实心方墩感）与讲台
+        if (arrType === 'furniture' && Math.abs(sy - 0.74) < 0.04 && sx < 0.8) {
+          pushBox(woodMat, x, y + sy * 0.5 - 0.025, z, sx, 0.05, sz, it.rotY || 0);
+          pushBox(woodDarkMat, x, y + sy * 0.5 - 0.14, z, sx - 0.06, 0.16, sz - 0.06, it.rotY || 0);
+          for (const lx of [-sx * 0.44, sx * 0.44]) {
+            for (const lz of [-sz * 0.4, sz * 0.4]) {
+              pushBox(steelMat, x + lx, y - 0.04, z + lz, 0.04, sy - 0.08, 0.04);
+            }
+          }
+          return;
+        }
+        if (arrType === 'furniture' && Math.abs(sx - 1.5) < 0.05 && Math.abs(sy - 0.95) < 0.05) {
           pushBox(woodMat, x, y, z, sx, sy, sz, it.rotY || 0);
           return;
         }
-        // 课椅木座背
+        // 课椅木座背（独立座板 + 靠背 + 细钢腿，对照 P0211）
         if (arrType === 'furniture' && Math.abs(sx - 0.45) < 0.04 && Math.abs(sy - 0.82) < 0.05) {
-          pushBox(this._mat('chairWood', { color: 0xb58352, roughness: 0.65 }), x, y, z, sx, sy, sz, it.rotY || 0);
+          const chWood = this._mat('chairWood', { color: 0xb58352, roughness: 0.65 });
+          const floorY = y - sy * 0.5;
+          pushBox(chWood, x, floorY + 0.44, z, sx, 0.045, sz * 0.88, it.rotY || 0);
+          pushBox(chWood, x, floorY + 0.70, z - sz * 0.4, sx, 0.24, 0.04, it.rotY || 0);
+          for (const lx of [-sx * 0.42, sx * 0.42]) {
+            pushBox(steelMat, x + lx, floorY + 0.22, z + sz * 0.36, 0.03, 0.44, 0.03);
+            pushBox(steelMat, x + lx, floorY + 0.38, z - sz * 0.4, 0.03, 0.76, 0.03);
+          }
           return;
         }
       }
@@ -491,16 +508,28 @@ export class InteriorManager {
       }
 
       if (interiorId === 'int_auditorium') {
-        // 酒红座椅 + 木扶手 + 舞台木地板与红色幕布
+        // v43: 精修青年影院座椅（彻底消除方块积木感，对照 GM068 改为酒红软包座垫 + 倾角高靠背 + 深胡桃木扶手 + 黑色金属脚架）
         if (arrType === 'furniture' && it.c === 20 && sy < 0.5) {
-          pushBox(this._mat('audSeatRed', { color: 0xb03027, roughness: 0.72 }), x, y, z, sx, sy, sz);
+          const seatVelvet = this._mat('audSeatRed', { color: 0x8f2222, roughness: 0.78 });
+          const legDark = this._mat('audSeatLeg', { color: 0x262426, roughness: 0.42, metalness: 0.55 });
+          pushBox(seatVelvet, x, y + sy * 0.25, z, sx * 0.9, 0.12, sz * 0.86);
+          pushBox(legDark, x - sx * 0.44, y - sy * 0.15, z, 0.05, sy * 0.9, 0.18);
+          pushBox(legDark, x + sx * 0.44, y - sy * 0.15, z, 0.05, sy * 0.9, 0.18);
           return;
         }
         if (arrType === 'furniture' && it.c === 20 && sy > 0.8 && sz < 0.12) {
-          pushBox(this._mat('audSeatRed2', { color: 0xa82b23, roughness: 0.72 }), x, y, z, sx, sy, sz);
-          // 两侧木扶手
-          pushBox(woodDarkMat, x - sx * 0.52, y - sy * 0.15, z + 0.2, 0.05, 0.08, 0.42);
-          pushBox(woodDarkMat, x + sx * 0.52, y - sy * 0.15, z + 0.2, 0.05, 0.08, 0.42);
+          const backVelvet = this._mat('audSeatRed2', { color: 0x7c1c1e, roughness: 0.82 });
+          const trimGold = this._mat('audSeatBackTrim', { color: 0x523424, roughness: 0.65 });
+          pushBox(backVelvet, x, y + 0.04, z, sx * 0.88, sy * 0.72, 0.08);
+          pushBox(trimGold, x, y + 0.04, z - 0.045, sx * 0.90, sy * 0.74, 0.025);
+          // 两侧深木色扶手
+          pushBox(woodDarkMat, x - sx * 0.48, y - sy * 0.14, z + 0.22, 0.06, 0.06, 0.40);
+          pushBox(woodDarkMat, x + sx * 0.48, y - sy * 0.14, z + 0.22, 0.06, 0.06, 0.40);
+          return;
+        }
+        // 把原底座整块土黄台阶拆减视觉笨重感为深暖棕影院阶梯地毯
+        if (arrType === 'furniture' && it.c !== 20 && sy > 0.4 && sy < 1.1 && sx > 3.0) {
+          pushBox(this._mat('audStepCarpet', { color: 0x5d4537, roughness: 0.92 }), x, y, z, sx, sy, sz);
           return;
         }
       }
@@ -584,13 +613,33 @@ export class InteriorManager {
       }
     }
 
-    // ===== 礼堂红色舞台幕布 + LED 舞台大屏 =====
+    // ===== 礼堂红色舞台幕布 + LED 舞台大屏 + 侧墙竖条木吸声板 + 过道暖光灯带（对照 GM068 精修） =====
     if (interiorId === 'int_auditorium') {
       const curtainMat = this._mat('stageCurtainRed', { color: 0x8c221c, roughness: 0.88 });
       for (let i = -14; i <= 14; i++) {
         pushCyl(curtainMat, i * 0.85, 5.2, 39.35, 0.78, 7.6, 0.35);
       }
       pushBox(woodDarkMat, 0, 1.03, 36.0, 12.0, 0.06, 6.0); // 舞台木地板台缘
+      // 两侧暖木竖条吸声板与上部灯槽（对照 GM068 影院侧墙声学木格栅）
+      const mAcousticWood = this._mat('audAcousticWood', { color: 0xa98560, roughness: 0.76 });
+      const mAcousticBand = this._mat('audAcousticBand', { color: 0xdcccb6, roughness: 0.82 });
+      const mAisleGlow = this._mat('audAisleGlow', { color: 0xffe4a8, emissive: 0xffc864, emissiveIntensity: 0.9, roughness: 0.35 });
+      for (const sideX of [-11.8, 11.8]) {
+        for (let az = 5.5; az <= 35.5; az += 2.6) {
+          pushBox(mAcousticWood, sideX, 3.2, az, 0.16, 4.4, 1.9);
+          pushBox(mAcousticBand, sideX, 6.1, az, 0.14, 1.5, 2.4);
+        }
+      }
+      // 中央过道暖黄地脚灯条与吊顶筒灯阵列
+      for (let az = 7.0; az <= 32.0; az += 2.5) {
+        pushBox(mAisleGlow, -1.35, 0.08, az, 0.08, 0.04, 1.2);
+        pushBox(mAisleGlow, 1.35, 0.08, az, 0.08, 0.04, 1.2);
+      }
+      for (const lx of [-6.0, 0, 6.0]) {
+        for (let lz = 8.0; lz <= 34.0; lz += 5.2) {
+          pushBox(mAisleGlow, lx, 7.65, lz, 0.65, 0.08, 0.65);
+        }
+      }
       const ledCv = this._makeCanvasTexture(1280, 512, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, w, h);
         g.addColorStop(0, '#7E1E18'); g.addColorStop(0.5, '#A62C22'); g.addColorStop(1, '#6B1915');
@@ -607,6 +656,107 @@ export class InteriorManager {
       });
       const ledMat = this._mat('stageLedScreen', { map: ledCv.tex });
       pushPlane(ledMat, 11.2, 4.4, 0, 3.2, 38.27, Math.PI); // 面朝 -Z 观众席
+    }
+
+    // ===== 教室吊装日光灯管、粉笔槽与教室班训（对照 P0206 / P0211） =====
+    if (interiorId === 'int_classroom') {
+      const tubeGlow = this._mat('classFluorescentGlow', { color: 0xf8fbff, emissive: 0xeef6ff, emissiveIntensity: 0.95, roughness: 0.3 });
+      for (const lx of [-2.4, 0, 2.4]) {
+        for (const lz of [2.2, 4.4, 6.6]) {
+          pushBox(tubeGlow, lx, 3.32, lz, 1.35, 0.06, 0.14);
+          pushBox(steelMat, lx - 0.5, 3.55, lz, 0.025, 0.45, 0.025);
+          pushBox(steelMat, lx + 0.5, 3.55, lz, 0.025, 0.45, 0.025);
+        }
+      }
+      // 黑板粉笔槽与黑板擦
+      pushBox(woodDarkMat, 0, 1.05, 8.70, 4.9, 0.06, 0.14);
+      pushBox(this._mat('chalkEraser', { color: 0x3b6e4c, roughness: 0.85 }), 1.2, 1.11, 8.68, 0.18, 0.06, 0.07);
+    }
+
+    // ===== 图书馆阅览区暖光条灯与窗口窗帘（对照 P0229 / GM039） =====
+    if (interiorId === 'int_library') {
+      const libGlow = this._mat('libCeilingGlow', { color: 0xfff5dc, emissive: 0xffe4aa, emissiveIntensity: 0.85, roughness: 0.4 });
+      const curtainBlue = this._mat('libCurtainMat', { color: 0x3a4d62, roughness: 0.88 });
+      for (const lx of [-6.0, -2.0, 2.0, 6.0]) {
+        for (const lz of [14.0, 20.0, 26.0, 32.0]) {
+          pushBox(libGlow, lx, 3.72, lz, 0.22, 0.08, 3.2);
+        }
+      }
+      for (const lz of [13.5, 21.5, 29.5]) {
+        pushBox(curtainBlue, -9.65, 2.1, lz, 0.14, 3.2, 0.85);
+        pushBox(curtainBlue, 9.65, 2.1, lz, 0.14, 3.2, 0.85);
+      }
+    }
+
+    // ===== 核聚变博物馆蓝色序厅圆柱、红框展板墙与白色工业桁架（对照 P0262 与 13726920/13726921） =====
+    if (interiorId === 'int_museum_hl1') {
+      const mBlueDrum = this._mat('musLobbyBlueDrum', { color: 0x164a96, roughness: 0.42 });
+      const mRedFrame = this._mat('musBoardRedFrame', { color: 0xb62b24, roughness: 0.55 });
+      const mBoardFace = this._mat('musBoardFace', { color: 0xf6f1e6, roughness: 0.72 });
+      const mCoilBlue = this._mat('hl1CoilBlue', { color: 0x1e5ca8, roughness: 0.35, metalness: 0.45 });
+      const mCoilGreen = this._mat('hl1CoilGreen', { color: 0x1e8a58, roughness: 0.38, metalness: 0.35 });
+      const mTruss = this._mat('musRoofTruss', { color: 0xe6e8ec, roughness: 0.55, metalness: 0.22 });
+      // 侧墙连续红框展板带（对照 13726921 环形红框展陈墙）
+      for (const sxW of [-13.4, 13.4]) {
+        for (let mz = 7.0; mz <= 29.0; mz += 4.2) {
+          pushBox(mRedFrame, sxW, 2.15, mz, 0.16, 1.85, 3.1);
+          pushBox(mBoardFace, sxW + (sxW < 0 ? 0.09 : -0.09), 2.15, mz, 0.04, 1.66, 2.9);
+        }
+      }
+      // 顶部工业钢桁架与 HL-1 上方标志性蓝/绿冷却环管
+      for (let tz = 6.0; tz <= 30.0; tz += 6.0) {
+        pushBox(mTruss, 0, 7.6, tz, 26.8, 0.34, 0.28);
+      }
+      pushCyl(mCoilBlue, 0, 5.1, 20.0, 5.6, 0.42, 5.6);
+      pushCyl(mCoilGreen, 0, 4.4, 20.0, 4.8, 0.36, 4.8);
+      pushCyl(mBlueDrum, -7.8, 1.85, 6.2, 2.4, 3.6, 2.4);
+    }
+
+    // ===== 学生食堂暖光档口招牌长廊、顶部暖灯带与前景原木长桌凳（对照 P0233 / P0221） =====
+    if (interiorId === 'int_canteen') {
+      const mWarmFascia = this._mat('canteenWarmFascia', { color: 0x8f2d22, roughness: 0.55 });
+      const mWarmLight = this._mat('canteenWarmStrip', { color: 0xfff0c4, emissive: 0xffd578, emissiveIntensity: 0.9, roughness: 0.3 });
+      const mWarmOak = this._mat('canteenWarmOak', { color: 0xc58c48, roughness: 0.62 });
+      const mBenchLeg = this._mat('canteenBenchSteel', { color: 0x454a50, roughness: 0.45, metalness: 0.5 });
+      // 明档上方连续红金檐眉 + 暖黄下照灯槽
+      pushBox(mWarmFascia, 0, 3.45, 29.4, 22.0, 0.68, 0.42);
+      pushBox(mWarmLight, 0, 3.06, 29.2, 21.6, 0.08, 0.26);
+      // 吊顶暖色格栅灯带
+      for (const cxL of [-7.5, -2.5, 2.5, 7.5]) {
+        for (const czL of [14.0, 19.5, 25.0]) {
+          pushBox(mWarmLight, cxL, 4.18, czL, 1.8, 0.08, 0.22);
+        }
+      }
+      // 补齐入口视域前景 2 排原木长餐桌与长凳（对照 P0233 暖黄长餐桌大厅，避开主通道）
+      for (const tx of [-7.2, -2.4, 2.6, 7.4]) {
+        for (const tz of [17.2, 20.4]) {
+          pushBox(mWarmOak, tx, 0.74, tz, 2.8, 0.06, 0.86);
+          pushBox(mWarmOak, tx, 0.44, tz - 0.62, 2.7, 0.05, 0.32);
+          pushBox(mWarmOak, tx, 0.44, tz + 0.62, 2.7, 0.05, 0.32);
+          for (const dxL of [-1.1, 1.1]) {
+            pushBox(mBenchLeg, tx + dxL, 0.36, tz, 0.06, 0.72, 1.45);
+          }
+        }
+      }
+    }
+
+    // ===== 宿舍柜门细节、桌下空间书架与枕被暖色层次（对照 P0238 / P0062，示意布局） =====
+    if (interiorId === 'int_dorm') {
+      const mWardrobeDoor = this._mat('dormWardrobeDoor', { color: 0xe6dcc8, roughness: 0.72 });
+      const mPillow = this._mat('dormPillow', { color: 0xf4efe6, roughness: 0.88 });
+      const mQuilt = this._mat('dormQuilt', { color: 0x6b94b8, roughness: 0.86 });
+      const mCurtain = this._mat('dormCurtain', { color: 0xd9cdb8, roughness: 0.88 });
+      for (const sideX of [-1.58, 1.58]) {
+        for (const bz of [1.8, 4.1]) {
+          pushBox(mWardrobeDoor, sideX * 0.92, 0.92, bz - 0.95, 0.56, 1.65, 0.06);
+          pushBox(steelMat, sideX * 0.78, 0.95, bz - 0.91, 0.03, 0.22, 0.04);
+          pushBox(mPillow, sideX, 1.72, bz - 0.52, 0.42, 0.14, 0.32);
+          pushBox(mQuilt, sideX, 1.69, bz + 0.22, 0.74, 0.12, 1.05);
+        }
+      }
+      // 阳台窗两侧米色窗帘
+      pushBox(mCurtain, -1.55, 1.85, 5.85, 0.45, 2.6, 0.08);
+      pushBox(mCurtain, 1.55, 1.85, 5.85, 0.45, 2.6, 0.08);
     }
 
     // 图书馆门厅挑高封板（沿用 v1 几何，材质走本地缓存）

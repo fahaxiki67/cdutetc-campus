@@ -1,7 +1,7 @@
 // 360° 全景彩蛋查看器：读取 web_pano_pack.json 与双分辨率 WebP（桌面 2K / 手机 1K 省流），精确还原 yawAthDeg/pitchUpDeg 视角与热点跳转
 import * as THREE from 'three';
-import { isPortraitMobile } from './controls.js?v=40';
-import { cleanText } from './text_utils.js?v=40';
+import { isPortraitMobile } from './controls.js?v=43';
+import { cleanText } from './text_utils.js?v=43';
 
 export class PanoViewer {
   constructor(renderer, assetBase) {
@@ -291,12 +291,17 @@ export class PanoViewer {
     if (!s) return;
     this.current = s;
     document.getElementById('panoSceneSelect').value = String(s.id);
-    document.getElementById('panoTitle').textContent = cleanText(s.sceneName) + (s.isEasterEgg ? '（精选视角 ' + s.easterEggRank + '）' : '');
-    document.getElementById('panoDesc').textContent = cleanText(s.highlightReason || s.sceneName);
+    const displayName = String(s.id) === '13882363' ? '教学区 6/7/4 教内院（原标 3/4/7 教）' : cleanText(s.sceneName);
+    document.getElementById('panoTitle').textContent = displayName + (s.isEasterEgg ? '（精选视角 ' + s.easterEggRank + '）' : '');
+    document.getElementById('panoDesc').textContent = cleanText(s.highlightReason || displayName);
     this.yaw = s.initialView.yawAthDeg;
     this.pitch = s.initialView.pitchUpDeg;
     this.yawTarget = this.yaw; this.pitchTarget = this.pitch;
-    this.fov = s.initialView.fovDeg || 90;
+    // web_pano_pack.json 的 fovDeg 为水平视场角，Three.js PerspectiveCamera.fov 为纵向视场角，按当前画幅换算
+    const hFovDeg = s.initialView.fovDeg || 80;
+    const aspect = Math.max(0.5, this.camera.aspect || 1.6);
+    const vFovDeg = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(hFovDeg) * 0.5) / aspect));
+    this.fov = Math.max(36, Math.min(92, vFovDeg));
     this.camera.fov = this.fov;
     this.camera.updateProjectionMatrix();
     this._loadTextureFor(s);

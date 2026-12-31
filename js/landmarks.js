@@ -254,6 +254,8 @@ export class LandmarkManager {
     }
     this.atlas.add('eastGate', {text:'东校门',bg:'#81392D',fg:'#FFEDC1'}, 3, .9);
     this.atlas.add('conference', {text:'会议中心',bg:'#833F32',fg:'#FFEECD'},4,.9);
+    this.atlas.add('conferenceGold', {text:'学 术 会 议 中 心', pw:560, ph:92, bg:'transparent', fg:'#E6BE58', serif:true, shadow:true}, 8.4, 1.3);
+    this.atlas.add('stationLeshan', {text:'乐   山', pw:320, ph:110, bg:'transparent', fg:'#EEF3F8', serif:true, shadow:true}, 5.6, 1.9);
     this.atlas.add('schoolName', { text: '成都理工大学工程技术学院', sub: '乐山肖坝路 222 号', bg: '#3E332B', fg: '#F5D272', subFg: '#E8C46A', border: '#C9A54E', serif: true }, 8.4, 1.6);
     this.atlas.add('stoneSchool', { text: '成都理工大学工程技术学院', pw:640, ph:80, bg: '#6C4A3D', fg: '#F5CF6B', subFg: '#E8CFA0', border: '#8A6252', serif: true, shadow: true }, 6.6, 1.22);
     this.atlas.add('banner2026', { text: bp.westGate.bannerText2026 || '青春启航 · 欢迎校友回家', bg: '#B9271D', fg: '#FCE07A', border: '#F2CA5A', serif: true }, 8.2, 1.15);
@@ -669,39 +671,70 @@ export class LandmarkManager {
     }
     const h = this.bundle.landmarkFootprints.find(b => b.id === 'bld_conference');
     if (h) {
-      // v9.7: 对照高德/Esri Z18 实测扩建为完整 U/回字形会议中心大合院（52x37m, rot=-0.26，零新增 drawCall）
+      // v43: 对照 P0222 实拍精修学术会议中心（保留 52×37m 合院轮廓，重塑正立面金色顶字「学术会议中心」、6 跨通高石柱玻璃幕墙、宽挑玻璃钢雨棚、宽石阶与门前花钵）
       const putConf = (mat, lx, ly, lz, w, hh, d) => {
         const [wx, , wz] = this._bLocalToWorld(h, lx, 0, lz);
         this._pushBox(mat, wx, h.baseRelY + ly, wz, w, hh, d, 0, h.rot);
       };
+      const mConfStone = this._mat('confWarmStone', { color: 0xddd1bc, roughness: 0.78 });
+      const mConfTrim = this._mat('confStoneTrim', { color: 0xc8b99e, roughness: 0.82 });
+      const mConfCanopyGlass = this._mat('confCanopyGlass', { color: 0x89aec4, roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.76 });
+      const mConfShrub = this._mat('confEntryShrub', { color: 0x356934, roughness: 0.9 });
       // 深扎合院统一石砌基座（防坡地悬空）
       putConf(this.mGraniteDark, 0, -1.6, 0, h.w + 0.6, 3.6, h.d + 0.6);
       // 1) 东侧主会堂高体量（深灰顶礼堂翼）
-      putConf(this.mStoneWarm, 16.0, 7.0, 0.0, 18.5, 14.0, 35.6);
+      putConf(mConfStone, 16.0, 7.0, 0.0, 18.5, 14.0, 35.6);
       putConf(this.mSteelBrown, 16.0, 14.35, 0.0, 19.6, 0.75, 36.6);
       putConf(this.mBlueGlass, 6.68, 6.2, 0.0, 0.16, 8.8, 22.0);
       putConf(this.mBlueGlass, 25.32, 6.5, 0.0, 0.16, 7.5, 24.0);
       // 2) 北侧会议办公翼 + 挑檐与带形蓝窗
-      putConf(this.mStoneWarm, -6.5, 5.2, -13.2, 31.0, 10.4, 9.6);
+      putConf(mConfStone, -6.5, 5.2, -13.2, 31.0, 10.4, 9.6);
       putConf(this.mSteelBrown, -6.5, 10.68, -13.2, 32.0, 0.62, 10.4);
       for (const fl of [2.5, 5.6, 8.4]) {
         putConf(this.mBlueGlass, -6.5, fl, -18.08, 27.6, 1.45, 0.14);
         putConf(this.mBlueGlass, -6.5, fl, -8.32, 26.0, 1.45, 0.14);
       }
-      // 3) 南侧会议办公翼 + 挑檐与带形蓝窗
-      putConf(this.mStoneWarm, -6.5, 5.2, 13.2, 31.0, 10.4, 9.6);
-      putConf(this.mSteelBrown, -6.5, 10.68, 13.2, 32.0, 0.62, 10.4);
-      for (const fl of [2.5, 5.6, 8.4]) {
-        putConf(this.mBlueGlass, -6.5, fl, 18.08, 27.6, 1.45, 0.14);
-        putConf(this.mBlueGlass, -6.5, fl, 8.32, 26.0, 1.45, 0.14);
+      // 3) 南侧主入口立面（对照 P0222：上层暖米石女儿墙金字 + 7 根通高石方柱 + 深凹6跨玻璃幕墙 + 宽幅悬挑玻璃雨棚 + 宽台阶与对称树池）
+      putConf(mConfStone, -6.5, 5.5, 13.2, 31.6, 11.0, 9.6);
+      putConf(mConfTrim, -6.5, 11.2, 13.2, 32.4, 0.55, 10.2);
+      // 上层石材女儿墙（承载顶部金色立体字「学术会议中心」）
+      putConf(mConfStone, -6.5, 9.65, 18.05, 31.6, 2.7, 0.45);
+      // 深凹玻璃幕墙（一、二层连片明窗 + 银灰横梃）
+      putConf(this.mBlueGlassDark, -6.5, 4.45, 17.86, 28.4, 7.8, 0.18);
+      putConf(this.mSteelSilver, -6.5, 4.35, 18.04, 28.8, 0.24, 0.18);
+      putConf(this.mSteelSilver, -6.5, 8.25, 18.04, 28.8, 0.26, 0.22);
+      // 7 根通高石方柱划分 6 个竖向开间（对照 P0222 韵律）
+      for (const px of [-20.7, -16.0, -11.3, -6.5, -1.7, 3.0, 7.7]) {
+        putConf(mConfStone, px, 4.35, 18.22, 0.78, 8.4, 0.72);
+        putConf(mConfTrim, px, 0.42, 18.26, 0.94, 0.84, 0.86);
       }
-      // 4) 西侧连廊门厅与内院亮白采光天窗中庭
-      putConf(this.mStoneWarm, -19.5, 3.6, 0.0, 6.6, 7.2, 17.6);
+      // 中央三开间双开玻璃大门框
+      for (const gx of [-9.4, -6.5, -3.6]) {
+        putConf(this.mRailDark, gx, 1.85, 18.02, 0.14, 3.6, 0.16);
+      }
+      // 宽幅玻璃钢雨棚（悬挑 3.2m，细钢柱与斜拉杆支撑）
+      putConf(this.mSteelSilver, -6.5, 4.18, 19.85, 18.8, 0.16, 3.3);
+      putConf(mConfCanopyGlass, -6.5, 4.28, 19.85, 18.2, 0.08, 3.0);
+      for (const cxP of [-14.8, -10.8, -2.2, 1.8]) {
+        putConf(this.mSteelSilver, cxP, 2.08, 21.15, 0.18, 4.16, 0.18);
+      }
+      // 门前宽花岗岩仪式台阶（3级稳落地面，不悬空）+ 对称球形绿植花钵
+      putConf(this.mGraniteDark, -6.5, -0.35, 20.6, 20.4, 0.9, 5.2);
+      putConf(this.mStoneWarm, -6.5, 0.22, 19.6, 19.2, 0.28, 3.1);
+      putConf(this.mStoneLight, -6.5, 0.46, 18.8, 18.4, 0.22, 1.6);
+      for (const sxP of [-15.8, 2.8]) {
+        putConf(this.mGraniteDark, sxP, 0.55, 21.2, 1.45, 0.72, 1.45);
+        const [bx, , bz] = this._bLocalToWorld(h, sxP, 0, 21.2);
+        this._pushShrubBall(mConfShrub, bx, h.baseRelY + 1.25, bz, 1.25, 1.05, 1.25);
+      }
+      // 4) 西侧连廊门厅与内院采光天窗中庭
+      putConf(mConfStone, -19.5, 3.6, 0.0, 6.6, 7.2, 17.6);
       putConf(this.mStoneLight, -19.5, 7.45, 0.0, 7.4, 0.5, 18.4);
       putConf(this.mBlueGlassDark, -22.88, 2.6, 0.0, 0.16, 4.4, 11.0);
       putConf(this.mStoneLight, -6.0, 2.2, 0.0, 19.0, 4.4, 14.0);
       putConf(this.mBlueGlass, -6.0, 4.55, 0.0, 14.0, 0.35, 9.0);
-      this._pushSignOnGroupFace('conference', 6.8, 1.5, h.x, h.baseRelY + 7.2, h.z, h.rot, -6.5, 0, h.d * 0.5 + 0.18, 1);
+      // 南立面顶部金色「学 术 会 议 中 心」立体大字（对齐 P0222 女儿墙上部）
+      this._pushSignOnGroupFace('conferenceGold', 17.8, 2.35, h.x, h.baseRelY + 9.75, h.z, h.rot, -6.5, 0, h.d * 0.5 + 0.02, 1);
     }
   }
 
@@ -759,6 +792,13 @@ export class LandmarkManager {
       }
       for(const u of [-1.34,-.67,.67,1.34])put(mSandDeep,u,baseTop+6.86,2.56,.019,8.43,.025);
       put(mSandRelief,0,baseTop+6.94,2.7,.68,.68,.22);
+      // 背面同步补齐标志性圆形日轮浮雕与分缝，确保校内外正反两面皆可清晰辨认（对照 GM030 / 13882364）
+      put(mSandDeep,0,baseTop+6.86,-2.57,.075,8.45,.06);
+      for(let i=0;i<12;i++) {
+        const angle=i*Math.PI/12;
+        this._pushBox(mSandDeep,cx-si*2.59,baseTop+6.94,cz-co*2.59,3.58,.145,.17,0,yaw,angle);
+      }
+      put(mSandRelief,0,baseTop+6.94,-2.7,.68,.68,.22);
     };
     this._lodBid = isLodBuilding('bld_gate_west_main') ? 'bld_gate_west_main' : null;
     makeMonolith(wg.northPiers, wg.northApex, 1);   // 北翼向 +Z（中轴）折翼
@@ -1151,6 +1191,33 @@ export class LandmarkManager {
       this._pushBox(this.mStoneWhite, px, b.baseRelY + b.h * 0.5, pz, 0.65, b.h - 0.5, 0.18, 0, b.rot || 0, 0);
     }
     this._lodBid=null;
+
+    // v43: 图书馆屋面大型蓝玻璃采光天窗网格 + 周边深灰防水屋面 + 4 座对称混凝土设备房（对照 P0250 与 13726912 航拍，远近景常驻不被 LOD 隐藏）
+    const libRoofY = b.baseRelY + b.h + 0.14;
+    const mRoofDark = this._mat('libRoofWaterproof', { color: 0x3b4249, roughness: 0.92 });
+    const mRoofEquip = this._mat('libRoofPenthouse', { color: 0xbec3c7, roughness: 0.78 });
+    const mSkylightGlass = this._mat('libSkylightGlass', { color: 0x457ea8, roughness: 0.18, metalness: 0.35 });
+    // 中部大型坡面蓝玻璃采光天窗（长 26m 宽 15m，带白色铝合金网格梁）
+    this._pushBox(mRoofDark, b.x, libRoofY, b.z, b.w - 4.0, 0.24, b.d - 4.0, 0, b.rot || 0);
+    this._pushBox(mRoofEquip, b.x, libRoofY + 0.55, b.z + 2.0, 16.4, 1.0, 27.2, 0, b.rot || 0);
+    this._pushBox(mSkylightGlass, b.x - 3.8, libRoofY + 1.55, b.z + 2.0, 8.2, 0.18, 26.2, 0, b.rot || 0, 0.22);
+    this._pushBox(mSkylightGlass, b.x + 3.8, libRoofY + 1.55, b.z + 2.0, 8.2, 0.18, 26.2, 0, b.rot || 0, -0.22);
+    this._pushBox(this.mSteelSilver, b.x, libRoofY + 2.45, b.z + 2.0, 0.32, 0.28, 26.4, 0, b.rot || 0);
+    for (let kz = -11; kz <= 11.1; kz += 3.6) {
+      this._pushBox(this.mSteelSilver, b.x - 3.8, libRoofY + 1.66, b.z + 2.0 + kz, 8.3, 0.14, 0.16, 0, b.rot || 0, 0.22);
+      this._pushBox(this.mSteelSilver, b.x + 3.8, libRoofY + 1.66, b.z + 2.0 + kz, 8.3, 0.14, 0.16, 0, b.rot || 0, -0.22);
+    }
+    // 两侧屋面设备房与电梯机房（对照 P0250 左右两侧灰白方块机房）
+    const penthouses = [
+      [-19.5, -24.0, 11.2, 3.2, 8.6],
+      [19.5, -24.0, 11.2, 3.2, 8.6],
+      [-19.5, 22.0, 9.8, 2.8, 7.6],
+      [19.5, 22.0, 9.8, 2.8, 7.6],
+    ];
+    for (const [px, pz, pw, ph, pd] of penthouses) {
+      this._pushBox(mRoofEquip, b.x + px, libRoofY + ph * 0.5, b.z + pz, pw, ph, pd, 0, b.rot || 0);
+      this._pushBox(mRoofDark, b.x + px, libRoofY + ph + 0.14, b.z + pz, pw + 0.3, 0.22, pd + 0.3, 0, b.rot || 0);
+    }
   }
 
   // ---------------- 3. 核聚变博物馆 ----------------
@@ -1250,6 +1317,17 @@ export class LandmarkManager {
     this._pushBox(this.mGraniteDark, sp.x, plinthTop + 1.38, sp.z, 1.62, 2.76, 0.38, 0, sp.yaw, 0);
     this._pushSignOnGroupFace('steleFace', 1.48, 2.5, sp.x, plinthTop + 1.42, sp.z, sp.yaw, 0, 0, 0.2, 1);
     this._pushSignOnGroupFace('steleFace', 1.48, 2.5, sp.x, plinthTop + 1.42, sp.z, sp.yaw, 0, 0, 0.2, -1);
+
+    // v43: 馆外广场红蓝标志立柱（对照全景 13726899 与 GM078 实拍，不臆造建筑本体立面）
+    const lp = this._dgLocalToWorld(b, cap, 11.2, 0, 6.4);
+    const lpG = this.campus.renderGroundY(lp.x, lp.z);
+    const mMusPillarRed = this._mat('museumPillarRedMat', { color: 0xb02e25, roughness: 0.52 });
+    const mMusPillarBlue = this._mat('museumPillarBlueMat', { color: 0x1c5694, roughness: 0.45 });
+    this._pushBox(this.mGraniteDark, lp.x, lpG + 0.15, lp.z, 2.2, 0.9, 1.4, 0, lp.yaw, 0);
+    this._pushBox(mMusPillarRed, lp.x, lpG + 3.6, lp.z, 1.15, 6.4, 0.68, 0, lp.yaw, 0);
+    this._pushBox(mMusPillarBlue, lp.x + Math.cos(lp.yaw) * 0.72, lpG + 3.1, lp.z - Math.sin(lp.yaw) * 0.72, 0.36, 5.4, 0.72, 0, lp.yaw, 0);
+    this._pushSignOnGroupFace('museumTower', 1.05, 5.6, lp.x, lpG + 3.65, lp.z, lp.yaw, 0, 0, 0.36, 1);
+    this._pushSignOnGroupFace('museumTower', 1.05, 5.6, lp.x, lpG + 3.65, lp.z, lp.yaw, 0, 0, 0.36, -1);
   }
 
   // ---------------- 4. 教学楼 7 栋数字与楼名标识 ----------------
@@ -1543,40 +1621,65 @@ export class LandmarkManager {
     c26.flush();
     this.group.add(this.era2026CinemaGroup);
 
-    // === B. 2011–2014 怀旧老图书馆/小图书馆（还原实拍图2：暖土黄错层立面+大格灰蓝玻璃幕窗+转角竖排红字「圖書館」+橘红门斗+鲜花池） ===
+    // === B. 2011–2014 怀旧老图书馆/小图书馆（v43 精修对照 GM003：暖土黄三层错落转角体量 + 多开间格栅玻璃窗 + 层间线脚与女儿墙压顶 + 转角高塔竖排红字「圖書館」+ 凹入玻璃门厅 + 砖砌鲜花池） ===
     this.era2014OldLibGroup = new THREE.Group();
     this.era2014OldLibGroup.name = 'oldLibraryEra2014';
     const c14 = mkEraHelper(this.era2014OldLibGroup);
-    const mOldYellow = this._mat('oldLibYellow', { color: 0xe0b25c, roughness: 0.82 });
-    const mOldTrim = this._mat('oldLibTrim', { color: 0xc99640, roughness: 0.85 });
-    const mOldGlass = this._mat('oldLibGlass', { color: 0x3b5d82, roughness: 0.26, metalness: 0.28 });
-    const mOldFrame = this._mat('oldLibFrame', { color: 0xd9d6cd, roughness: 0.55 });
-    const mOldOrange = this._mat('oldLibPortal', { color: 0xb94a2e, roughness: 0.76 });
+    const mOldYellow = this._mat('oldLibYellow', { color: 0xdda950, roughness: 0.80 });
+    const mOldYellowDeep = this._mat('oldLibYellowDeep', { color: 0xc9933c, roughness: 0.84 });
+    const mOldTrim = this._mat('oldLibTrim', { color: 0xbe8734, roughness: 0.85 });
+    const mOldGlass = this._mat('oldLibGlass', { color: 0x38587a, roughness: 0.24, metalness: 0.30 });
+    const mOldFrame = this._mat('oldLibFrame', { color: 0xe3dfd4, roughness: 0.52 });
+    const mOldOrange = this._mat('oldLibPortal', { color: 0xb5482c, roughness: 0.76 });
     const mFlowerGold = this._mat('oldLibFlowerGold', { color: 0xe3b12c, roughness: 0.86 });
     const mFlowerRed = this._mat('oldLibFlowerRed', { color: 0xc94236, roughness: 0.86 });
     const mFlowerGreen = this._mat('oldLibFlowerGreen', { color: 0x457d3b, roughness: 0.9 });
     // 主体微外扩包覆，确保切换至 2014 零现代灰白穿模
     c14.addBox(mOldYellow, cx, floorY + c.h * 0.5, cz, c.w + 1.55, c.h + 0.24, c.d + 1.55, 0, yaw, 0);
-    // 左侧前突三层阶梯体块（大格蓝白玻璃窗）
-    c14.addBox(mOldYellow, cx - 7.8, floorY + 5.6, cz + frontZ + 1.45, 20.8, 11.2, 2.6, 0, yaw, 0);
-    c14.addBox(mOldTrim, cx - 7.8, floorY + 11.3, cz + frontZ + 1.55, 21.3, 0.36, 2.9, 0, yaw, 0);
-    c14.addBox(mOldTrim, cx - 7.8, floorY + 3.9, cz + frontZ + 1.65, 21.1, 0.34, 3.0, 0, yaw, 0);
-    c14.addBox(mOldGlass, cx - 8.2, floorY + 7.5, cz + frontZ + 2.78, 16.4, 6.4, 0.14, 0, yaw, 0);
-    c14.addBox(mOldGlass, cx - 8.2, floorY + 1.9, cz + frontZ + 2.78, 16.4, 3.2, 0.14, 0, yaw, 0);
-    for (let u = -15.5; u <= -0.5; u += 2.5) c14.addBox(mOldFrame, cx + u, floorY + 5.6, cz + frontZ + 2.86, 0.14, 10.6, 0.16, 0, yaw, 0);
-    for (const h of [1.8, 5.4, 7.6, 9.8]) c14.addBox(mOldFrame, cx - 8.2, floorY + h, cz + frontZ + 2.86, 16.6, 0.12, 0.16, 0, yaw, 0);
-    // 右侧转角高塔体块 + 竖排红字「圖 書 館」+ 底部透明玻璃门厅
-    c14.addBox(mOldYellow, cx + 10.8, floorY + 7.4, cz + frontZ + 1.05, 11.2, 14.8, 2.2, 0, yaw, 0);
-    c14.addBox(mOldGlass, cx + 10.8, floorY + 1.85, cz + frontZ + 2.18, 5.2, 3.5, 0.16, 0, yaw, 0);
-    c14.addBox(mOldFrame, cx + 10.8, floorY + 3.65, cz + frontZ + 2.24, 5.6, 0.18, 0.24, 0, yaw, 0);
-    c14.addSign('oldLibVert', 2.45, 6.8, cx + 10.8, floorY + 9.2, cz, yaw, 0, 0, frontZ + 2.26, 1);
-    // 右侧橘红门斗雨棚（还原图2右角红门廊）
+    c14.addBox(mOldTrim, cx, floorY + c.h + 0.32, cz, c.w + 2.0, 0.45, c.d + 2.0, 0, yaw, 0);
+    // 1) 左侧前突三层主翼（带层间腰线、4 组竖向深凹格栅长窗与阶梯收分顶檐）
+    c14.addBox(mOldYellow, cx - 8.2, floorY + 6.0, cz + frontZ + 1.5, 20.6, 12.0, 2.8, 0, yaw, 0);
+    c14.addBox(mOldTrim, cx - 8.2, floorY + 12.15, cz + frontZ + 1.6, 21.2, 0.42, 3.1, 0, yaw, 0);
+    for (const fy of [3.9, 7.9]) {
+      c14.addBox(mOldYellowDeep, cx - 8.2, floorY + fy, cz + frontZ + 1.65, 21.0, 0.38, 3.15, 0, yaw, 0);
+    }
+    for (const wxBay of [-15.4, -10.8, -6.2, -1.6]) {
+      for (const wyBay of [2.1, 5.9, 9.8]) {
+        c14.addBox(mOldGlass, cx + wxBay, floorY + wyBay, cz + frontZ + 2.94, 3.1, 2.55, 0.14, 0, yaw, 0);
+        c14.addBox(mOldFrame, cx + wxBay, floorY + wyBay, cz + frontZ + 3.01, 0.10, 2.58, 0.12, 0, yaw, 0);
+        c14.addBox(mOldFrame, cx + wxBay, floorY + wyBay + 0.35, cz + frontZ + 3.01, 3.14, 0.10, 0.12, 0, yaw, 0);
+      }
+      // 窗间立柱凸肋增强立体层次
+      c14.addBox(mOldYellowDeep, cx + wxBay + 2.3, floorY + 6.0, cz + frontZ + 2.92, 0.55, 11.4, 0.28, 0, yaw, 0);
+    }
+    // 2) 转角高塔体块（凹入式首层玻璃大堂 + 柱廊 + 上部暖黄实墙挂竖排红字「圖 書 館」+ 顶层收分压顶）
+    c14.addBox(mOldYellow, cx + 10.6, floorY + 7.6, cz + frontZ + 1.25, 11.4, 15.2, 2.6, 0, yaw, 0);
+    c14.addBox(mOldTrim, cx + 10.6, floorY + 15.35, cz + frontZ + 1.35, 12.0, 0.45, 2.9, 0, yaw, 0);
+    // 凹入玻璃入口门厅与两根入口立柱 + 入门花岗岩踏步
+    c14.addBox(mOldGlass, cx + 10.6, floorY + 1.95, cz + frontZ + 2.48, 6.8, 3.7, 0.18, 0, yaw, 0);
+    c14.addBox(mOldFrame, cx + 10.6, floorY + 3.85, cz + frontZ + 2.58, 7.2, 0.22, 0.32, 0, yaw, 0);
+    for (const dxD of [-3.3, -1.1, 1.1, 3.3]) {
+      c14.addBox(mOldFrame, cx + 10.6 + dxD, floorY + 1.95, cz + frontZ + 2.58, 0.14, 3.7, 0.18, 0, yaw, 0);
+    }
+    c14.addBox(this.mStoneWarm, cx + 10.6, floorY + 0.16, cz + frontZ + 3.25, 7.8, 0.36, 1.6, 0, yaw, 0);
+    c14.addSign('oldLibVert', 2.6, 7.2, cx + 10.6, floorY + 9.8, cz, yaw, 0, 0, frontZ + 2.62, 1);
+    // 3) 东西两侧墙面补充三层规律条窗（消除纯色呆板侧墙，还原 GM003 右翼立面）
+    for (const sideS of [-1, 1]) {
+      const sideX = cx + sideS * (c.w * 0.5 + 0.84);
+      for (let kz = -20; kz <= 18; kz += 5.4) {
+        for (const wyS of [2.4, 6.1, 9.9]) {
+          c14.addBox(mOldGlass, sideX, floorY + wyS, cz + kz, 0.14, 2.35, 3.2, 0, yaw, 0);
+          c14.addBox(mOldFrame, sideX + sideS * 0.06, floorY + wyS, cz + kz, 0.10, 2.38, 0.10, 0, yaw, 0);
+        }
+      }
+    }
+    // 右侧橘红门斗雨棚
     c14.addBox(mOldOrange, cx + c.w * 0.5 + 1.15, floorY + 2.1, cz + frontZ - 7.5, 1.35, 4.1, 4.6, 0, yaw, 0);
-    // 楼前五彩鲜花池（两层砌砖花坛 + 黄红绿花带）
-    c14.addBox(this.mStoneWarm, cx - 8.2, floorY + 0.32, cz + frontZ + 4.05, 17.6, 0.68, 2.1, 0, yaw, 0);
-    c14.addBox(mFlowerGreen, cx - 8.2, floorY + 0.88, cz + frontZ + 4.05, 17.0, 0.55, 1.75, 0, yaw, 0);
+    // 楼前两层砌砖花坛 + 五彩鲜花带
+    c14.addBox(this.mStoneWarm, cx - 8.2, floorY + 0.32, cz + frontZ + 4.15, 18.2, 0.68, 2.1, 0, yaw, 0);
+    c14.addBox(mFlowerGreen, cx - 8.2, floorY + 0.88, cz + frontZ + 4.15, 17.6, 0.55, 1.75, 0, yaw, 0);
     for (let k = -7; k <= 7; k++) {
-      c14.addBox(k % 2 === 0 ? mFlowerGold : mFlowerRed, cx - 8.2 + k * 1.12, floorY + 1.24, cz + frontZ + 4.05 + (k % 3 - 1) * 0.26, 0.86, 0.34, 0.72, 0, yaw, 0);
+      c14.addBox(k % 2 === 0 ? mFlowerGold : mFlowerRed, cx - 8.2 + k * 1.15, floorY + 1.24, cz + frontZ + 4.15 + (k % 3 - 1) * 0.26, 0.86, 0.34, 0.72, 0, yaw, 0);
     }
     c14.flush();
     this.era2014OldLibGroup.visible = false;
@@ -1653,6 +1756,12 @@ export class LandmarkManager {
       }
       const [rx, , rz] = this._bLocalToWorld(stand, 0, 0, -stand.d * 0.08);
       this._pushBox(mMembrane, rx, roofY + 0.38, rz, 15.0, 0.45, 19.6, 0.07, stand.rot || 0, 0);
+      // v43: 中央主席台包厢与深蓝/金边前栏板（对照 P0105 实拍突出主席台层次）
+      const [pxR, , pzR] = this._bLocalToWorld(stand, 0, 0, -stand.d * 0.36);
+      const rosY = stand.baseRelY + stand.h + 1.55;
+      this._pushBox(this.mStoneWhite, pxR, rosY, pzR, 14.4, 2.8, 3.8, 0, stand.rot || 0);
+      this._pushBox(this._mat('standRostrumBlue', { color: 0x1e4c85, roughness: 0.45 }), pxR, rosY + 0.55, pzR - Math.cos(stand.rot || 0) * 1.95, 14.2, 1.25, 0.16, 0, stand.rot || 0);
+      this._pushBox(this.mSteelSilver, pxR, rosY + 1.48, pzR, 14.8, 0.18, 4.1, 0, stand.rot || 0);
       this._lodBid = null;
     }
 
@@ -3181,6 +3290,50 @@ export class LandmarkManager {
       const waveMesh = new THREE.Mesh(wg, waveMat);
       waveMesh.name = 'stationWaveMetalRoof';
       this.group.add(waveMesh);
+
+      // v43 第一优先精修：对照 P0154 重塑肖坝旅游车站标志性大幅飞翼波浪挑檐 + 西/北立面弧形蓝玻璃幕墙 + 多跨柱廊分段入口 + 檐顶「乐山」雕塑字 + 站前弧形水池景观架
+      const mStaStone = this._mat('stationFacadeStone', { color: 0xd6d2c8, roughness: 0.72 });
+      const mStaRoofDark = this._mat('stationWaveFascia', { color: 0x626b75, roughness: 0.42, metalness: 0.48 });
+      const mStaGlass = this._mat('stationCurtainBlue', { color: 0x2c6c9e, roughness: 0.14, metalness: 0.46 });
+      const mStaPool = this._mat('stationPoolWater', { color: 0x2b6e82, roughness: 0.16, metalness: 0.25 });
+      const wWallX = b.x - b.w * 0.5; // 900.0（西侧站前广场主立面，对照 x-sta 视点）
+      // 1) 西立面大幅弧形飞翼波浪挑檐（沿 Z 跨越 60m，两端上翘 + 中部波浪起伏，清晰可读！）
+      for (let i = 0; i < 18; i++) {
+        const t = (i + 0.5) / 18;
+        const zSeg = (b.z - b.d * 0.56) + t * (b.d * 1.12);
+        const wingLift = Math.pow(Math.abs(t - 0.5) * 2, 1.8) * 2.15 + Math.sin(t * Math.PI * 3) * 0.55;
+        const yWing = roofBaseY + 0.65 + wingLift;
+        this._pushBox(mStaRoofDark, wWallX - 3.6, yWing, zSeg, 9.2, 0.52, (b.d * 1.12) / 18 + 0.25, 0, 0, -0.09);
+        this._pushBox(this.mMetalRoof, wWallX - 3.5, yWing + 0.30, zSeg, 9.0, 0.18, (b.d * 1.12) / 18 + 0.22, 0, 0, -0.09);
+      }
+      // 屋檐顶部正中「乐山」标志大字牌（西面、北面双朝向可见）
+      this._pushSignOnGroupFace('stationLeshan', 11.5, 3.8, wWallX - 7.8, roofBaseY + 3.0, b.z, Math.PI * 0.5, 0, 0, 0.18, -1);
+      this._pushSignQuadWorld('stationLeshan', 12.0, b.x, roofBaseY + 3.1, b.z - b.d * 0.5 - 3.6, Math.PI, 3.9);
+      // 2) 西侧立面南段弧形大面积蓝玻璃幕墙转角翼（对照 P0154 右翼弧形蓝玻璃大厅）
+      for (let k = 0; k < 7; k++) {
+        const ang = -0.35 + (k / 6) * 1.15;
+        const gzC = b.z + 14.5 + Math.sin(ang) * 11.5;
+        const gxC = wWallX - 0.6 - Math.cos(ang) * 4.2;
+        this._pushBox(mStaGlass, gxC, baseRelY + 5.4, gzC, 0.32, 10.6, 2.55, 0, -ang * 0.85, 0);
+        this._pushBox(this.mSteelSilver, gxC - 0.12, baseRelY + 5.4, gzC, 0.12, 10.8, 0.14, 0, -ang * 0.85, 0);
+      }
+      // 3) 西立面主体多跨三层通高玻璃幕墙 + 韵律石柱廊与分段玻璃入口（消除“白墙小门”感）
+      this._pushBox(mStaGlass, wWallX - 0.18, baseRelY + 5.5, b.z - 4.0, 0.24, 9.8, 38.0);
+      for (const flY of [3.5, 6.8, 9.8]) {
+        this._pushBox(mStaStone, wWallX - 0.42, baseRelY + flY, b.z - 4.0, 0.58, 0.46, 39.2);
+      }
+      for (let pz = b.z - 22.0; pz <= b.z + 14.5; pz += 6.0) {
+        this._pushBox(mStaStone, wWallX - 0.65, baseRelY + 5.2, pz, 0.82, 10.4, 0.88);
+      }
+      // 4) 站前广场弧形浅水景池与石构框门（避开候车通道与门斗台阶，还原 P0154 前景水池）
+      const poolX = 885.5, poolZ = 468.0;
+      this._pushBox(this.mGraniteDark, poolX, plazaTopY + 0.18, poolZ, 6.4, 0.46, 22.0);
+      this._pushBox(mStaPool, poolX, plazaTopY + 0.36, poolZ, 5.4, 0.16, 20.8);
+      for (const pFrameZ of [poolZ - 9.0, poolZ, poolZ + 9.0]) {
+        this._pushBox(mStaStone, poolX - 3.0, plazaTopY + 1.45, pFrameZ, 0.42, 2.6, 0.42);
+        this._pushBox(mStaStone, poolX + 3.0, plazaTopY + 1.45, pFrameZ, 0.42, 2.6, 0.42);
+        this._pushBox(mStaStone, poolX, plazaTopY + 2.75, pFrameZ, 6.4, 0.36, 0.42);
+      }
 
       // 门斗上方立牌「肖坝旅游车站」（放在 yRelPad=8.7 处、x=899.45，但避开雨棚和门斗，挂在站房外墙立架上）
       const sb = st.signBoard || { x: 899.45, yRelPad: 8.7, z: 468.0, w: 26.0, h: 2.5, text: '肖坝旅游车站' };

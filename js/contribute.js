@@ -2,8 +2,8 @@
 // 说明：新建成理工程专属腾讯文档收集表后，只需将 URL 填入下方常量即可全站生效；严禁填入其他学校表单链接。
 export const MODEL_CONTRIBUTE_FORM_URL = '';
 
-import { cleanText, countForbiddenTerms } from './text_utils.js?v=40';
-import { escapeHtml } from './ui.js?v=40';
+import { cleanText, countForbiddenTerms } from './text_utils.js?v=43';
+import { escapeHtml } from './ui.js?v=43';
 
 export const CONTRIBUTE_ZONES = [
   {
@@ -123,16 +123,18 @@ export const CONTRIBUTE_DETAILS = [
 ];
 
 export const CONTRIBUTE_PRIORITY_SPOTS = [
-  { label: '万景园宿舍近景外立面', zoneId: 'dorm', building: '万景园学生公寓（近景外立面 / 51栋等）', details: ['建筑正面/门头招牌', '侧面/背面外立面'] },
-  { label: '芳林园楼间院落', zoneId: 'dorm', building: '芳林园学生公寓（楼间院落 / 湖畔楼群）', details: ['侧面/背面外立面', '周边道路/台阶/绿化'] },
-  { label: '半亩园与晨曦园门头', zoneId: 'dorm', building: '半亩园学生公寓（门头与立面）', details: ['建筑正面/门头招牌', '屋顶/阳台/窗户细节'] },
-  { label: '三至八教侧面与门廊', zoneId: 'teach', building: '第三教学楼（三教）', details: ['建筑正面/门头招牌', '侧面/背面外立面'] },
-  { label: '一二四五食堂内外景', zoneId: 'canteen', building: '第二、四食堂（外观与内景）', details: ['建筑正面/门头招牌', '室内实景'] },
-  { label: '风雨文体馆与球场', zoneId: 'sport', building: '南区风雨文体馆（蓝顶体育馆）', details: ['建筑正面/门头招牌', '侧面/背面外立面'] },
-  { label: '核聚变博物馆大厅', zoneId: 'lib_museum', building: '中国核聚变博物馆（展厅与大厅）', details: ['室内实景', '建筑正面/门头招牌'] },
-  { label: '南坡老街与五八五医院', zoneId: 'gate_nanpo', building: '南坡美食老街与早点摊', details: ['周边道路/台阶/绿化', '建筑正面/门头招牌'] },
-  { label: '2011–2014 昔日校园老照', zoneId: 'other', building: '2011–2014 昔日已拆改老景', era: '2011–2014 昔日记忆', details: ['昔日已拆改老景'] },
+  { label: '肖坝旅游车站正立面与转角（朝向：正北/正西，需含波浪挑檐与蓝玻璃转角）', zoneId: 'gate_nanpo', building: '肖坝车站与校外路口', details: ['建筑正面/门头招牌', '侧面/背面外立面'] },
+  { label: '学术会议中心正门与侧翼（朝向：正南入口，含顶部金字与台阶雨棚）', zoneId: 'lib_museum', building: '青年影院 / 会议中心', details: ['建筑正面/门头招牌', '侧面/背面外立面'] },
+  { label: '青年影院正面外景（2026 外立面实拍，用于老馆原址→影院外景对照）', zoneId: 'lib_museum', building: '青年影院 / 会议中心', details: ['建筑正面/门头招牌'] },
+  { label: '文体馆内外连续照（含室内乒乓/羽毛球对应馆名与外部入口）', zoneId: 'sport', building: '南区风雨文体馆（蓝顶体育馆）', details: ['建筑正面/门头招牌', '室内实景'] },
+  { label: '一食堂与五食堂门头（正面入口牌匾、层高与周边道路）', zoneId: 'canteen', building: '第一食堂（晨曦园）', details: ['建筑正面/门头招牌', '周边道路/台阶/绿化'] },
+  { label: '南坡上下坡反向照（2011–2014 优先，含街口仰拍与山顶回望下坡）', zoneId: 'gate_nanpo', building: '南坡美食老街与早点摊', era: '2011–2014 昔日记忆', details: ['周边道路/台阶/绿化', '昔日已拆改老景'] },
+  { label: '沫若湖溢流坝与桥亭全景（含水位落差、文心岛岸线与亭桥方位）', zoneId: 'lake', building: '沫若湖亲水廊亭与石拱桥', details: ['周边道路/台阶/绿化'] },
+  { label: '一教/二教蓝牌与正门宽阶（核对楼号牌与门廊朝向）', zoneId: 'teach', building: '第一教学楼（一教）', details: ['建筑正面/门头招牌', '侧面/背面外立面'] },
+  { label: '万景园与芳林园楼栋外观（含门头与园区楼号）', zoneId: 'dorm', building: '万景园学生公寓（近景外立面 / 51栋等）', details: ['建筑正面/门头招牌', '侧面/背面外立面'] },
 ];
+
+export const CONTRIBUTE_LICENSE_NOTE = '授权与隐私说明：仅征集您本人拍摄或已获原作者许可用于校友公益展示的照片，请注明拍摄年份与大致朝向；涉及清晰可辨路人正脸的照片，上线前将先做打码或裁切复核。';
 
 export function buildContributeSummary({ zoneLabel, building, era, details }) {
   const z = cleanText(zoneLabel || '校园片区');

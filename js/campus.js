@@ -1613,6 +1613,49 @@ export class CampusBuilder {
             s04Mesh.position.set(0, b.baseRelY + 0.045 - 0.65, 0);
             s04Mesh.receiveShadow = true;
             this.s04Group.add(s04Mesh);
+            // v43: 轮滑场外圈深灰沥青缓冲区、四周绿色围网与西侧阶梯观众看台（均挂入 s04Group，切 2014 零残留！）
+            const rinkApronMat = this._getMat('rinkApronAsphalt', { color: 0x565b61, roughness: 0.92 });
+            const rinkApron = new THREE.Mesh(new THREE.BoxGeometry(b.w + 6.4, 1.18, b.d + 6.4), rinkApronMat);
+            rinkApron.position.set(0, b.baseRelY + 0.015 - 0.65, 0);
+            rinkApron.receiveShadow = true;
+            this.s04Group.add(rinkApron);
+            const rfPostMat = this._getMat('courtFencePost', { color: 0x2f6b48, roughness: 0.6 });
+            const rfNetMat = this._getMat('courtFenceNet', { color: 0x3b8457, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false });
+            const rHW = b.w * 0.5 + 2.7, rHD = b.d * 0.5 + 2.7, rBaseY = b.baseRelY + 0.05;
+            const addRinkFenceSide = (x0, z0, x1, z1) => {
+              const len = Math.hypot(x1 - x0, z1 - z0);
+              const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+              const yaw = Math.atan2(x1 - x0, z1 - z0);
+              const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, len), rfPostMat);
+              topRail.position.set(mx, rBaseY + 2.55, mz); topRail.rotation.y = yaw;
+              this.s04Group.add(topRail);
+              const net = new THREE.Mesh(new THREE.PlaneGeometry(len, 2.45), rfNetMat);
+              net.position.set(mx, rBaseY + 1.32, mz); net.rotation.y = yaw + Math.PI * 0.5;
+              this.s04Group.add(net);
+              const cnt = Math.max(2, Math.round(len / 8));
+              for (let k = 0; k <= cnt; k++) {
+                const t = k / cnt;
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.6, 0.11), rfPostMat);
+                post.position.set(x0 + (x1 - x0) * t, rBaseY + 1.3, z0 + (z1 - z0) * t);
+                this.s04Group.add(post);
+              }
+            };
+            addRinkFenceSide(-rHW, -rHD, rHW, -rHD);
+            addRinkFenceSide(-rHW, rHD, rHW, rHD);
+            addRinkFenceSide(rHW, -rHD, rHW, rHD);
+            // 西侧留 8m 入口开口，两侧围网 + 3 级观众看台（对照 P0094 / P0098）
+            addRinkFenceSide(-rHW, -rHD, -rHW, -18);
+            addRinkFenceSide(-rHW, 18, -rHW, rHD);
+            const standStepMat = this._getMat('rinkStandStone', { color: 0xd6d1c6, roughness: 0.85 });
+            const standSeatMat = this._getMat('rinkStandBlue', { color: 0x2b6fa8, roughness: 0.62 });
+            for (let tier = 0; tier < 3; tier++) {
+              const step = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45 + tier * 0.42, 26.0), standStepMat);
+              step.position.set(-rHW - 1.1 - tier * 1.05, rBaseY + (0.45 + tier * 0.42) * 0.5, 0);
+              this.s04Group.add(step);
+              const seat = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.14, 24.8), standSeatMat);
+              seat.position.set(-rHW - 1.1 - tier * 1.05, rBaseY + 0.45 + tier * 0.42 + 0.08, 0);
+              this.s04Group.add(seat);
+            }
             this.group.add(this.s04Group);
 
             this.s04Era2014Group = new THREE.Group();
