@@ -745,7 +745,7 @@ body[data-theme="dark"] .weather-dropdown {
 }
 
 /* ================= 手机竖屏零裁切适配（≤860px） ================= */
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-width: 980px) and (max-height: 500px) {
   .header-inner { padding: 7px 10px 7px; }
   .brand-row { flex-wrap: nowrap; gap: 6px; align-items: center; }
   .brand-block { min-width: 0; flex: 1; }
@@ -1376,7 +1376,8 @@ body.mp-panel-open #readTask { visibility: hidden; }
 .lb-rel-item img { width: 100%; height: 58px; object-fit: cover; display: block; }
 .lb-rel-item span { display: block; font-size: 10.5px; padding: 3px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.return-photo-pill { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 4800; border: 1px solid #d4a678; background: rgba(252,248,240,0.96); color: #7d241a; border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 600; box-shadow: 0 6px 20px rgba(45,30,15,0.18); cursor: pointer; }
+#stage:has(#panoUI:not(.hidden), #routeBar:not([hidden]), #walkHud:not(.hidden), #tourDeck:not([hidden]), #interiorBar:not(.hidden)) .return-photo-pill { display: none; }
+.return-photo-pill { position: absolute; top: 9px; right: 8px; z-index: 26; border: 1px solid #d4a678; background: rgba(252,248,240,0.96); color: #7d241a; border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 600; box-shadow: 0 6px 20px rgba(45,30,15,0.18); cursor: pointer; }
 .return-photo-pill.hidden { display: none; }
 
 .cmp-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
@@ -1410,4 +1411,130 @@ body.mp-panel-open #readTask { visibility: hidden; }
   #tourPlace { font-size: 13px !important; white-space: nowrap !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; }
   .tour-actions { width: 100%; display: flex; justify-content: flex-end; gap: 6px; }
   .lb-inner { max-height: 92dvh; overflow-y: auto; }
+}
+
+/* v44 · 导览时保留路线名称和原位退出，结束后恢复原先的标签偏好 */
+#routeBar:not([hidden]) {
+  position: absolute; right: 10px; bottom: 14px; z-index: 32;
+  display: flex; align-items: center; gap: 8px; max-width: calc(100% - 112px);
+  padding: 5px 5px 5px 12px; border-radius: 14px; background: rgba(17,51,43,.9);
+  color: #ffe3a4; font-size: 12px; font-weight: 600;
+}
+#routeExit { background: #fff2d2; color: #173d34; padding: 6px 10px; min-height: 36px; flex: none; }
+#btnLabels:disabled { opacity: .55; }
+#btnWide, #panoInfoBtn, #btnWide[aria-pressed=false] path:last-child,
+#btnWide[aria-pressed=true] path:first-child { display: none; }
+#view-campus:has(#panoUI:not(.hidden)) .campus-head { display: none; }
+.pano-top { z-index: 2; }
+.pano-controls { min-width: 0; }
+#panoSceneSelect { min-width: 0; max-width: 100%; }
+.lb-inner { max-height: calc(100dvh - 94px); overflow-y: auto; overscroll-behavior: contain; }
+body:has(#lightbox:not(.hidden)) { overflow: hidden; }
+#lightboxImg { max-height: min(70dvh, calc(100dvh - 230px)); }
+.cmp-stage { touch-action: pan-y; }
+.cmp-sbs-card:focus-visible { outline: 3px solid var(--accent); }
+@media (max-width: 860px), (max-height: 500px) {
+  #btnWide { display: inline-flex; padding: 0; width: 38px; height: 38px; flex: none; }
+  #btnWide[aria-pressed=true] { color: var(--accent-text); background: var(--accent); }
+  body.campus-wide:has(#view-campus.active) :is(#topBar,#subBar) { display: none; }
+  .campus-head-left { gap: 6px; flex-wrap: nowrap; align-items: center; }
+  .mode-group { flex: 1; min-width: 0; }
+  .mode-group .mode-btn { font-size: 12px; padding: 0 2px; min-height: 32px; }
+  .tour-actions button, #mmCollapseBtn { min-height: 34px; min-width: 34px; }
+  .tour-deck:not([hidden]) { background: rgba(17,51,43,.8); }
+  .pano-top {
+    top: 8px; left: 8px; right: 8px; padding: 5px; border-radius: 14px; display: block;
+  }
+  .pano-controls { display: grid; grid-template-columns: minmax(0,1fr) auto 36px auto; gap: 4px; }
+  .pano-controls :is(button,select) { height: 36px; padding: 0 8px; font-size: 12px; }
+  #panoSceneSelect { width: 100%; grid-column: 1; grid-row: 1; text-overflow: ellipsis; }
+  #panoInfoBtn { display: block; font-size: 18px; }
+  #panoExitBtn span, #panoInfo { display: none; }
+  .pano-top:has(#panoInfoBtn[aria-expanded=true]) #panoInfo {
+    display: block; position: absolute; left: 0; top: calc(100% + 4px); right: 0;
+    padding: 10px 12px; border-radius: 12px; background: rgba(25,22,18,.88);
+  }
+  .pano-footer { font-size: 11px; padding: 6px 8px; }
+  .lb-inner { width: 100%; max-width: 100%; }
+  #lightboxImg { max-width: 100%; max-height: 48dvh; }
+  .lb-actions-row { gap: 5px; }
+  .lb-btn, .lb-close, .cmp-meta-row button { min-height: 36px; }
+  .lb-btn { padding: 6px 9px; }
+  .lb-close { top: 7px; right: 10px; }
+  .lb-caption { font-size: 12px; }
+
+  .cmp-range { height: 32px; margin: 3px 0; }
+  .header-tools { max-height: calc(100dvh - 64px); overflow-y: auto; }
+  .side-drawer { top: 10px; max-height: calc(100dvh - 20px); }
+  .drawer-body .card-btn { min-height: 38px; }
+}
+@media (max-width: 860px), (max-width: 980px) and (max-height: 500px) {
+  .brand-name { font-size: clamp(14px, 4.1vw, 18px); }
+  .mobile-music-slot .bgm-bar { padding: 1px; gap: 0; }
+  .mobile-music-slot button, .btn-soft.header-more-btn { min-width: 32px; min-height: 32px; }
+  .mobile-music-slot .bgm-btn { max-width: 86px; padding: 3px; }
+  .main-tab, .era-btn, .wx-trigger, .feat-btn { height: 34px; }
+  .main-tabs { margin-top: 5px; gap: 4px; }
+  .header-inner { padding-block: 5px; }
+  .campus-toolbar { padding-block: 4px; }
+  .gallery-search-slot .search-box input, .dm-text-in { font-size: 16px; }
+  #view-compare .section-head { position: relative; margin-bottom: 8px; padding-bottom: 6px; }
+  #view-compare h2 { font-size: 19px; line-height: 36px; }
+  #view-compare .back-campus-btn { position: absolute; top: 0; right: 0; min-height: 34px; }
+  #compareHint { font-family: inherit; font-size: 12.5px; min-height: 3.1em; }
+  .cmp-chips { gap: 5px; margin-bottom: 8px; }
+  .cmp-chips .chip { font-size: 12px; padding: 5px 8px; min-height: 34px; }
+  .cmp-meta-row { gap: 4px; }
+  .cmp-sbs-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+  .cmp-sbs-head { flex-wrap: wrap; gap: 3px; padding: 6px; font-size: 11px; }
+  .cmp-sbs-img-wrap { aspect-ratio: 1.1; }
+  .cmp-sbs-card figcaption { padding: 7px; font-size: 12px; }
+  .cmp-caption { margin-top: 12px; font-size: 14px; }
+}
+@media (max-width: 406px), (min-width: 560px) and (max-width: 980px) and (max-height: 500px) {
+  .mobile-music-slot .bgm-btn { font-size: 0; padding: 0; }
+  .mobile-music-slot .bgm-btn::before { content: '▶'; font-size: 12px; }
+  .mobile-music-slot .bgm-btn.active::before { content: 'Ⅱ'; }
+  .btn-soft.header-more-btn { width: 34px; font-size: 0; padding: 0; }
+  .header-more-btn::before { content: '⋯'; font-size: 17px; }
+}
+@media (min-width: 560px) and (max-width: 980px) and (max-height: 500px) {
+  .header-inner { display: flex; align-items: center; gap: 8px; }
+  .brand-name { font-size: 14px; }
+  .brand-sub, .main-tab .tab-cnt { display: none; }
+  .brand-row { flex: none; }
+  .main-tabs { flex: 1; margin: 0; }
+  .tb-row { grid-template-columns: repeat(10,minmax(0,1fr)); gap: 2px; }
+  .era-btn, .feat-btn, .wx-trigger { font-size: 10.5px; padding: 0; }
+  .weather-dropdown { max-height: 42dvh; overflow-y: auto; }
+}
+@media (max-height: 500px) {
+  .lightbox { padding: 44px 10px 6px; }
+  .lb-inner { max-height: calc(100dvh - 52px); }
+  .lb-close { top: 4px; }
+  .tour-deck:not([hidden]) { bottom: 5px; }
+  .campus-head-left h2 { display: none; }
+  .campus-head { margin-bottom: 3px; }
+}
+
+@media (min-width: 560px) and (max-width: 980px) and (max-height: 500px) {
+  .main-tabs { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 2px; }
+  .main-tab { padding: 0; font-size: 11px; }
+}
+@media (max-width: 580px) and (max-height: 500px) {
+  .header-inner { padding-inline: 5px; }
+  .brand-name { font-size: 13px; }
+  .tb-row { gap: 1px; }
+  .tb-row .era-btn, .tb-row .feat-btn, .tb-row .wx-trigger { font-size: 10px; }
+  .wx-caret { display: none; }
+}
+@media (min-width: 560px) and (max-width: 739px) and (max-height: 500px) {
+  .brand-block { display: none; }
+  .main-tab { font-size: 10.5px; }
+  #tourDeck:not([hidden]) { flex-wrap: nowrap !important; }
+  #tourDeck .tour-heading { flex: 1 !important; }
+  #tourDeck .tour-actions { width: auto; }
+}
+@media (max-width: 340px) {
+  .tb-row .era-btn { font-size: 10px; padding-inline: 0; }
 }

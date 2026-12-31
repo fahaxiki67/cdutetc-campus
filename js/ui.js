@@ -97,6 +97,12 @@ export class UISystem {
   // 3D 场景异步启动完成后挂载 3D 依赖，支持无 WebGL 时先完整运行影集/校史/对照
   attach3D(ctx3d = {}) {
     Object.assign(this, ctx3d);
+    // 直达照片可能先于 3D 完成加载，仅补齐当前照片的操作，不重载图片或移动焦点。
+    this._syncPhotoActions?.();
+    if (this.pendingPano && this.activeView === 'campus') {
+      this.pendingPano = false;
+      queueMicrotask(() => this.openPano());
+    }
     if (this.bundle && this.photoIndex) this.photoIndex.syncRuntimeBuildingPhotoIds(this.bundle);
   }
 
@@ -456,7 +462,7 @@ export class UISystem {
   // ================= 小地图（双底图一键切 + 线性公式投影 + 点击传送） =================
   _initMinimap() {
     const box = document.getElementById('minimapBox');
-    if (window.innerWidth < 860 || (window.innerHeight > window.innerWidth && window.innerWidth < 900)) {
+    if (window.matchMedia('(max-width: 860px), (max-width: 980px) and (max-height: 500px)').matches) {
       box.classList.add('collapsed');
     }
     this.mmMode = 'terrain';
@@ -502,7 +508,7 @@ export class UISystem {
     const searchForm = document.getElementById('searchForm');
     const gallerySearchSlot = document.getElementById('gallerySearchSlot');
     const headerTools = document.getElementById('headerTools');
-    const isSmall = window.innerWidth <= 860 || (window.innerHeight > window.innerWidth && window.innerWidth < 900);
+    const isSmall = window.matchMedia('(max-width: 860px), (max-width: 980px) and (max-height: 500px)').matches;
     if (mb && mobileMusicSlot && campusHead) {
       if (isSmall) {
         if (mb.parentElement !== mobileMusicSlot) {
@@ -573,10 +579,12 @@ export class UISystem {
   switchView(viewName) {
     if (viewName === 'pano') {
       this.switchView('campus');
-      this.openPano();
+      if (this.openPano) this.openPano();
+      else this.pendingPano = !window.__3D_UNAVAILABLE;
       return;
     }
     this.closeDrawer();
+    this.pendingPano = false;
     this.activeView = viewName || 'campus';
     document.querySelectorAll('.main-tab[data-view]').forEach(b => {
       b.classList.toggle('active', b.dataset.view === this.activeView);
@@ -1166,6 +1174,7 @@ export class UISystem {
     this._savedReturnState = prevState;
     this.closeLightbox(true);
     this.switchView('campus');
+    window.scrollTo(0, 0);
 
     const cam = this.photoIndex.getVerifiedCamera(p);
     let targetEra = null;
@@ -1198,9 +1207,10 @@ export class UISystem {
       pill.id = 'returnPhotoPill';
       pill.type = 'button';
       pill.className = 'return-photo-pill';
-      document.body.appendChild(pill);
+      document.getElementById('stage').appendChild(pill);
     }
-    pill.textContent = `← 返回刚才的照片（${this.photoIndex.formatTitle(p).slice(0, 14)}）`;
+    pill.textContent = '← 返回照片';
+    pill.title = this.photoIndex.formatTitle(p);
     pill.classList.remove('hidden');
     pill.onclick = () => {
       const st = this._savedReturnState;
@@ -1314,20 +1324,20 @@ export class UISystem {
     navRow.appendChild(favBtn);
 
     // 3D 联动按钮（仅已核机位显示“回到拍摄点”，只知建筑/区域显示“查看附近”，未定位不跳）
-    const can3D = !!(this.camCtrl && this.terrain);
+    const pending3D = [];
     const verCam = this.photoIndex.getVerifiedCamera(p);
     const regInfo = this.photoIndex.getRegionInfo(p.regionId);
-    if (can3D && (verCam || p.bid || (regInfo && regInfo.cam))) {
+    if (verCam || p.bid || (regInfo && regInfo.cam)) {
       const btn3d = document.createElement('button');
       btn3d.type = 'button';
       btn3d.className = 'lb-btn lb-btn-primary';
       btn3d.textContent = verCam ? '📍 回到拍摄点' : '🗺 查看附近';
       btn3d.onclick = () => this._jumpFromPhotoTo3D(p);
-      navRow.appendChild(btn3d);
+      pending3D.push(btn3d);
     }
 
     const nearbyPano = this._findNearbyPanoId(p);
-    if (can3D && nearbyPano && typeof this.openPano === 'function') {
+    if (nearbyPano) {
       const btnPano = document.createElement('button');
       btnPano.type = 'button';
       btnPano.className = 'lb-btn';
@@ -1337,8 +1347,21 @@ export class UISystem {
         this.switchView('campus');
         this.openPano(nearbyPano);
       };
-      navRow.appendChild(btnPano);
+      pending3D.push(btnPano);
     }
+    const pending = document.createElement('span');
+    pending.className = 'lb-counter';
+    pending.setAttribute('role', 'status');
+    this._syncPhotoActions = () => {
+      pending.remove();
+      if (this.camCtrl && this.terrain) {
+        navRow.append(...pending3D);
+      } else if (pending3D.length && !window.__3D_UNAVAILABLE) {
+        pending.textContent = '正在加载 3D 机位…';
+        navRow.appendChild(pending);
+      }
+    };
+    this._syncPhotoActions();
     toolsEl.appendChild(navRow);
 
     if (p.evidence || p.dateConflict) {
@@ -1374,6 +1397,7 @@ export class UISystem {
   }
 
   closeLightbox(skipFocusRestore = false) {
+    this._syncPhotoActions = null;
     const lb = document.getElementById('lightbox');
     if (!lb) return;
     lb.classList.add('hidden');
@@ -1392,6 +1416,11 @@ export class UISystem {
     if (this.roInstance) { this.roInstance.disconnect(); this.roInstance = null; }
     const pair = pairs[this.cmpPairIndex % pairs.length];
     const useSlider = pair.mode === 'slider' && !this.cmpForceSideBySide;
+    const hint = useSlider ? '左右拖动画面或下方滑块，对照同一地点的旧影与今貌。'
+      : pair.mode === 'slider' ? '两张照片分别展示。点「切回滑块对照」可拖动比较。'
+      : '这组照片拍摄角度不同，分别展示。带 ⇄ 的地点支持滑块对照。';
+    if (isWide) document.getElementById('compareHint').textContent = hint;
+    else document.getElementById('drawerTitle').textContent = useSlider ? '今昔对照 · 左右拖动' : '今昔对照 · 双图';
     body.innerHTML = '';
 
     const host = document.createElement('div');
@@ -1441,6 +1470,7 @@ export class UISystem {
 
       const range = document.createElement('input');
       range.type = 'range'; range.min = '0'; range.max = '100'; range.value = '50';
+      range.setAttribute('aria-label', '调整旧影显示比例');
       range.className = 'cmp-range'; range.id = 'cmpRange';
       host.appendChild(range);
 
@@ -1464,22 +1494,19 @@ export class UISystem {
       this.roInstance.observe(stage);
 
       range.addEventListener('input', () => applyPct(parseFloat(range.value)));
-      let dragging = false;
-      stage.addEventListener('pointerdown', (e) => {
-        dragging = true;
+      const moveDivider = (e) => {
         const rect = stage.getBoundingClientRect();
-        const pct = (e.clientX - rect.left) / rect.width * 100;
-        range.value = String(Math.round(Math.max(0, Math.min(100, pct))));
-        applyPct(parseFloat(range.value));
+        range.value = String(Math.round(100 * (e.clientX - rect.left) / rect.width));
+        applyPct(Number(range.value));
+      };
+      stage.addEventListener('pointerdown', e => {
+        if (!e.isPrimary || e.button !== 0) return;
+        stage.setPointerCapture(e.pointerId);
+        moveDivider(e);
       });
-      window.addEventListener('pointermove', (e) => {
-        if (!dragging || (this.activePanel !== 'compare' && this.activeView !== 'compare')) return;
-        const rect = stage.getBoundingClientRect();
-        const pct = (e.clientX - rect.left) / rect.width * 100;
-        range.value = String(Math.round(Math.max(0, Math.min(100, pct))));
-        applyPct(parseFloat(range.value));
+      stage.addEventListener('pointermove', e => {
+        if (stage.hasPointerCapture(e.pointerId)) moveDivider(e);
       });
-      window.addEventListener('pointerup', () => { dragging = false; });
 
       window.__cmpTest = {
         applyPct,
@@ -1512,6 +1539,11 @@ export class UISystem {
           <figcaption>${escapeHtml(label)}</figcaption>`;
         if (photoObj) {
           fig.style.cursor = 'pointer';
+          fig.tabIndex = 0;
+          fig.setAttribute('role', 'button');
+          fig.onkeydown = e => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fig.click(); }
+          };
           fig.onclick = () => this.openLightbox(photoObj, [pair.oldPhoto, pair.newPhoto].filter(Boolean));
         }
         return fig;
@@ -1547,6 +1579,7 @@ export class UISystem {
       b1.addEventListener('click', () => {
         this.closeDrawer();
         this.camCtrl.startStoryRoute(r.id);
+        if (this.camCtrl.routeFollow) this.camCtrl.routeFollow.name = cleanText(r.name);
         if (this.onStatusHint) this.onStatusHint('金线导览：' + cleanText(r.name));
       });
       const b2 = document.createElement('button'); b2.className = 'card-btn'; b2.textContent = '关闭金线';

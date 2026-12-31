@@ -15,7 +15,7 @@
 <title>成理工程 · 时光影集</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=35">
 <link rel="apple-touch-icon" href="./og-cover.jpg?v=35">
-<link rel="stylesheet" href="./css/main.css?v=43">
+<link rel="stylesheet" href="./css/main.css?v=44">
 <script type="importmap">
 {
   "imports": {
@@ -76,6 +76,9 @@
             <button id="btnModeWalk" type="button" class="mode-btn btn-walk" data-mode="walk">自由漫游</button>
             <button id="btnModeOverview" type="button" class="mode-btn" data-mode="overview">校园全景</button>
           </nav>
+          <button type="button" id="btnWide" class="btn-soft" aria-pressed="false" aria-label="宽景" title="宽景">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/></svg>
+          </button>
         </div>
         <div id="musicBar" class="bgm-bar" aria-label="背景轻音乐控制">
           <button id="musicPlayBtn" type="button" class="bgm-btn" title="播放或暂停背景轻音乐">▶ <span class="bgm-play-prefix">播放 · </span><span id="musicTrackName">《起风了》</span></button>
@@ -138,6 +141,10 @@
             </div>
           </div>
 
+          <div id="routeBar" hidden>
+            <span id="routeTitle"></span>
+            <button type="button" id="routeExit">结束导览</button>
+          </div>
           <section id="tourDeck" class="tour-deck" hidden aria-label="自动导览进度">
             <div class="tour-heading" aria-live="polite" aria-atomic="true">
               <small id="tourCounter" class="tour-counter">01/10</small>
@@ -241,14 +248,15 @@
 
           <div id="panoUI" class="pano-ui hidden">
             <div class="pano-top">
-              <div>
+              <div id="panoInfo" aria-live="polite">
                 <div id="panoTitle" class="pano-title">全景机位</div>
                 <div id="panoDesc" class="pano-desc"></div>
               </div>
               <div class="pano-controls">
                 <button id="panoQualityBtn" type="button" class="pill-btn">2K 高清</button>
-                <select id="panoSceneSelect" class="pill-select"></select>
-                <button id="panoExitBtn" type="button" class="pill-btn primary">返回 3D 校园</button>
+                <select id="panoSceneSelect" class="pill-select" aria-label="选择全景机位"></select>
+                <button id="panoInfoBtn" type="button" class="pill-btn" aria-label="机位说明" aria-expanded="false" aria-controls="panoInfo">ⓘ</button>
+                <button id="panoExitBtn" type="button" class="pill-btn primary">返回<span> 3D 校园</span></button>
               </div>
             </div>
             <div id="panoHotspotLayer" class="pano-hotspot-layer"></div>
@@ -259,7 +267,7 @@
               </div>
               <button id="panoRetryBtn" type="button" class="pano-retry-btn hidden">全景图加载失败，点这里重试</button>
             </div>
-            <div class="pano-footer">拖拽环视 · 滚轮缩放 · 点击画面热点跳转相邻机位</div>
+            <div class="pano-footer">拖动环视 · 双指或滚轮缩放 · 点热点换机位</div>
           </div>
         </div>
 
@@ -325,12 +333,12 @@
       <p class="view-disclaimer-note">免责提示：本栏校园实拍与历史影像部分整理自成都理工大学工程技术学院官方微信公众号及公开资料，版权归校方与原作者所有，仅作校友公益怀念与交流，严禁商用。如有版权或肖像异议，请点页面底部「免责声明与联系站长」核实速删。</p>
     </section>
 
-    <!-- 主视图 3：今昔对照宽屏滑块（11 组今昔实景对照） -->
+    <!-- 主视图 3：今昔对照（按机位选择双图或滑块） -->
     <section id="view-compare" class="view">
       <div class="section-head">
         <div>
-          <h2>今昔对照 · 岁月滑块</h2>
-          <p class="section-sub">左右拖动滑块，对照老校门、老图书馆、2008 南坡街景与今日校园的岁月变迁；手里有更清晰的楼栋或南坡实拍？欢迎点右上角「📷 补图建校」帮我们完善 3D 模型</p>
+          <h2>今昔对照</h2>
+          <p id="compareHint" class="section-sub" aria-live="polite">选一个地点，看看校园的变化。</p>
         </div>
         <button type="button" class="btn-soft back-campus-btn">← 返回 3D 校园</button>
       </div>
@@ -379,6 +387,6 @@
   <!-- 10 位校园向导非侵入暖纸对话卡片 -->
   <div id="npcBubble" class="npc-bubble hidden"></div>
 </div>
-<script type="module" src="./js/main.js?v=43"></script>
+<script type="module" src="./js/main.js?v=44"></script>
 </body>
 </html>

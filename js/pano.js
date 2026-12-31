@@ -25,8 +25,7 @@ export class PanoViewer {
     this.quality = isPortraitMobile() ? '1k' : '2k';
     this.yaw = 0; this.pitch = 0; this.fov = 90;
     this.yawTarget = 0; this.pitchTarget = 0;
-    this.dragging = false;
-    this.lx = 0; this.ly = 0;
+    this.pointers = new Map();
     this.active = false;
     this.hsButtons = [];
     this.loadTimeoutMs = 12000;
@@ -41,19 +40,37 @@ export class PanoViewer {
 
   _bind() {
     const dom = this.renderer.domElement;
+    const fingers = this.pointers;
+    const distance = () => {
+      const [a, b] = fingers.values();
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
     dom.addEventListener('pointerdown', e => {
-      if (!this.active) return;
-      this.dragging = true; this.lx = e.clientX; this.ly = e.clientY;
+      if (!this.active || fingers.size >= 2) return;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      dom.setPointerCapture(e.pointerId);
     });
-    window.addEventListener('pointermove', e => {
-      if (!this.active || !this.dragging) return;
-      const dx = e.clientX - this.lx, dy = e.clientY - this.ly;
-      this.lx = e.clientX; this.ly = e.clientY;
-      this.yawTarget -= dx * 0.13;
-      this.pitchTarget += dy * 0.13;
-      this.pitchTarget = Math.max(-85, Math.min(85, this.pitchTarget));
+    dom.addEventListener('pointermove', e => {
+      const point = fingers.get(e.pointerId);
+      if (!this.active || !point) return;
+      const before = fingers.size === 2 ? distance() : 0;
+      const dx = e.clientX - point.x, dy = e.clientY - point.y;
+      point.x = e.clientX;
+      point.y = e.clientY;
+      if (fingers.size === 2) {
+        this.fov = Math.max(32, Math.min(108, this.fov + (before - distance()) * 0.18));
+      } else {
+        this.yawTarget -= dx * 0.13;
+        this.pitchTarget = Math.max(-85, Math.min(85, this.pitchTarget + dy * 0.13));
+      }
     });
-    window.addEventListener('pointerup', () => { this.dragging = false; });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      dom.addEventListener(event, e => fingers.delete(e.pointerId));
+    }
+    const infoBtn = document.getElementById('panoInfoBtn');
+    infoBtn.addEventListener('click', () => {
+      infoBtn.setAttribute('aria-expanded', String(infoBtn.getAttribute('aria-expanded') !== 'true'));
+    });
     dom.addEventListener('wheel', e => {
       if (!this.active) return;
       e.preventDefault();
@@ -62,11 +79,6 @@ export class PanoViewer {
 
     document.getElementById('panoExitBtn').addEventListener('click', () => this.close());
     document.getElementById('panoQualityBtn').addEventListener('click', () => {
-      if (isPortraitMobile()) {
-        this.quality = '1k';
-        this._syncQualityBtn();
-        return;
-      }
       this.quality = this.quality === '2k' ? '1k' : '2k';
       this._syncQualityBtn();
       if (this.current) this._loadTextureFor(this.current);
@@ -245,6 +257,8 @@ export class PanoViewer {
   close() {
     if (!this.active) return;
     this.active = false;
+    this.pointers.clear();
+    document.getElementById('panoInfoBtn').setAttribute('aria-expanded', 'false');
     this._loadSeq++;
     this._clearTimers();
     this._abortPackFetch();
@@ -285,7 +299,6 @@ export class PanoViewer {
 
   loadScene(panoId) {
     if (!this.pack || !Array.isArray(this.pack.scenes)) return;
-    if (isPortraitMobile()) this.quality = '1k';
     this._syncQualityBtn();
     const s = this.pack.scenes.find(x => String(x.id) === String(panoId));
     if (!s) return;
@@ -404,12 +417,8 @@ export class PanoViewer {
     this._clearTimers();
     this._disposePendingTextures();
 
-    const portrait = isPortraitMobile();
-    if (portrait) {
-      this.quality = '1k';
-      this._syncQualityBtn();
-    }
-    const want2k = !portrait && this.quality === '2k' && !!(s.files && s.files.webp2k);
+    // 竖屏默认 1K，用户主动切换后才下载高清纹理。
+    const want2k = this.quality === '2k' && !!(s.files && s.files.webp2k);
     const rel1k = s.files && s.files.webp1k;
     const rel2k = s.files && s.files.webp2k;
 

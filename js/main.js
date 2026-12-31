@@ -9,9 +9,9 @@ import { CampusBuilder } from './campus.js?v=43';
 import { CameraController, isPortraitMobile } from './controls.js?v=43';
 import { InteriorManager } from './interiors.js?v=43';
 import { CampusLife } from './life.js?v=43';
-import { PanoViewer } from './pano.js?v=43';
+import { PanoViewer } from './pano.js?v=44';
 import { LandmarkManager } from './landmarks.js?v=43';
-import { UISystem, escapeHtml } from './ui.js?v=43';
+import { UISystem, escapeHtml } from './ui.js?v=44';
 import { PhotoIndex } from './photo-index.js?v=43';
 import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=43';
 import { CampusAtmosphere } from './atmosphere.js?v=43';
@@ -189,6 +189,7 @@ async function boot() {
 
   const show3DFallback = (reasonMsg) => {
     window.__3D_UNAVAILABLE = true;
+    ui._syncPhotoActions?.();
     window.__3D_ERROR = String(reasonMsg || 'WebGL 不可用');
     const mask = document.getElementById('loadingMask');
     if (mask) {
@@ -213,8 +214,8 @@ async function boot() {
   // ---------------- 阶段 B：异步启动 3D 校园引擎（WebGL 或单资源失败不阻塞影集） ----------------
   const stageEl = document.getElementById('stage');
   const getStageSize = () => ({
-    w: Math.max(320, (stageEl && stageEl.clientWidth) || window.innerWidth),
-    h: Math.max(320, (stageEl && stageEl.clientHeight) || window.innerHeight),
+    w: stageEl.clientWidth || window.innerWidth,
+    h: stageEl.clientHeight || window.innerHeight,
   });
   const initSz = getStageSize();
   const canvas = document.getElementById('webgl');
@@ -1152,11 +1153,14 @@ async function boot() {
     if (parkourSystem) parkourSystem.setVisible(false);
     if (multiplayerUI) multiplayerUI.close();
     if (multiplayerSystem && multiplayerSystem.status !== 'offline') multiplayerSystem.disconnect({ reason: '' });
-    await panoViewer.open(panoId || null);
+    if (camCtrl.routeFollow) camCtrl.stopStoryRoute();
+    const opening = panoViewer.open(panoId || null);
+    window.scrollTo(0, 0);
     camCtrl.mode = 'pano';
     landmarks.update(camera,0,{uiMode:'pano'});
     camCtrl.controls.enabled = false;
     syncModeUI();
+    await opening;
     return { active: panoViewer.active, scenes: panoViewer.pack ? panoViewer.pack.scenes.length : 0 };
   }
 
@@ -1219,7 +1223,7 @@ async function boot() {
 
   document.querySelectorAll('.mode-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      if (btn.dataset.mode !== camCtrl.mode) switchMode(btn.dataset.mode);
+      if (camCtrl.routeFollow || btn.dataset.mode !== camCtrl.mode) switchMode(btn.dataset.mode);
     });
   });
 
@@ -2185,7 +2189,41 @@ async function boot() {
     }
   });
 
-  window.addEventListener('resize', () => {
+  const wideBtn = document.getElementById('btnWide');
+  const compact = window.matchMedia('(max-width: 860px), (max-height: 500px)');
+  function setWide(on) {
+    document.body.classList.toggle('campus-wide', on);
+    wideBtn.setAttribute('aria-pressed', String(on));
+    wideBtn.title = on ? '退出宽景' : '宽景';
+    window.scrollTo(0, 0);
+  }
+  wideBtn.addEventListener('click', () => setWide(!document.body.classList.contains('campus-wide')));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.body.classList.contains('campus-wide') && !ui.activePanel) setWide(false);
+  });
+  const routeBar = document.getElementById('routeBar');
+  const routeTitle = document.getElementById('routeTitle');
+  document.getElementById('routeExit').addEventListener('click', () => camCtrl.stopStoryRoute());
+  let shownRoute = null;
+  function syncRouteBar(route) {
+    if (shownRoute === route) return;
+    shownRoute = route;
+    routeBar.hidden = !route;
+    routeTitle.textContent = route?.name || '金线导览';
+    btnLabels.disabled = !!route;
+    btnLabels.classList.toggle('active', !route && landmarks.labelsVisible);
+    btnLabels.title = route ? '金线导览期间暂时收起地标' : '显示或隐藏地标铭牌';
+    syncModeUI();
+  }
+
+  // 按工具栏实际高度给舞台留出空间，旋转屏幕、切换全景和宽景时同步相机比例。
+  function resizeStage() {
+    if (!stageEl.clientWidth) return;
+    if (compact.matches || panoViewer.active) {
+      const top = stageEl.getBoundingClientRect().top + window.scrollY;
+      const height = Math.max(168, Math.floor(window.innerHeight - top - 8));
+      stageEl.style.height = height + 'px';
+    } else stageEl.style.removeProperty('height');
     const sz = getStageSize();
     camera.aspect = sz.w / sz.h;
     const ov=bp.camPresets.overview2026;
@@ -2199,7 +2237,13 @@ async function boot() {
       panoViewer.camera.aspect = sz.w / sz.h;
       panoViewer.camera.updateProjectionMatrix();
     }
-  });
+  }
+  window.addEventListener('resize', resizeStage);
+  const layoutObserver = new ResizeObserver(resizeStage);
+  for (const el of document.querySelectorAll('#topBar, .campus-head, #subBar, #view-campus .campus-frame')) {
+    layoutObserver.observe(el);
+  }
+  resizeStage();
 
   // ---------------- WebGL 上下文丢失与恢复 ----------------
   const contextState = { lostCount: 0, restoredCount: 0, isLost: false };
@@ -2324,7 +2368,8 @@ async function boot() {
     atmosphere.update(dt);
     if (terrain.climate && terrain.climate.uWind) terrain.climate.uWind.value = elapsed;
     if (typeof terrain.update === 'function') terrain.update(elapsed);
-    landmarks.update(camera, dt, { uiMode: camCtrl.mode });
+    syncRouteBar(camCtrl.routeFollow);
+    landmarks.update(camera, dt, { uiMode: camCtrl.routeFollow ? 'route' : camCtrl.mode });
     life.modeIsWalk = (camCtrl.mode === 'walk');
     lifeRefXZ.x = camCtrl.walkPos.x; lifeRefXZ.z = camCtrl.walkPos.z;
     life.update(dt, elapsed, lifeRefXZ, camera.position);
@@ -3175,6 +3220,8 @@ async function boot() {
 }
 
 boot().catch((err) => {
+  window.__3D_UNAVAILABLE = true;
+  window.__ui?._syncPhotoActions?.();
   console.error('BOOT_FAILED', err);
   window.__bootError = String((err && (err.stack || err.message)) || err);
   const mask = document.getElementById('loadingMask');
