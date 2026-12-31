@@ -1,25 +1,26 @@
-import { installReturnBook } from './return.js?v=42';
-import {libraryWalk} from './library-walk.js?v=40';
-import {installBuildingLOD} from './building-lod.js?v=40';
-// 成理工程 · 时光影集 v9 主入口（盐外级暖纸画册大布局 + 电影级天空阴影 + 森林花园 2350+ 乔木与沫若湖荷花 + 南坡上山漫步 + 10 位校园向导彩蛋 + 跑酷金币与趣味图鉴 + 实景补图共建 + 轻量多人同屏）
-import { finishLandscape, lakeReflection } from './landscape.js?v=40';
+import { installReturnBook } from './return.js?v=43';
+import {libraryWalk} from './library-walk.js?v=43';
+import {installBuildingLOD} from './building-lod.js?v=43';
+// 成理工程 · 时光影集 v43 主入口（统一照片索引 + 无 WebGL 影集优先降级 + 地标与室内精修 + 双向联动与性能优化）
+import { finishLandscape, lakeReflection } from './landscape.js?v=43';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=40';
-import { CampusBuilder } from './campus.js?v=40';
-import { CameraController, isPortraitMobile } from './controls.js?v=40';
-import { InteriorManager } from './interiors.js?v=40';
-import { CampusLife } from './life.js?v=40';
-import { PanoViewer } from './pano.js?v=40';
-import { LandmarkManager } from './landmarks.js?v=40';
-import { UISystem, escapeHtml } from './ui.js?v=40';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=40';
-import { CampusAtmosphere } from './atmosphere.js?v=40';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=40';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=40';
-import { CampusParkourSystem } from './parkour.js?v=40';
-import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=40';
-import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=40';
-import { MultiplayerUI } from './multiplayer-ui.js?v=40';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=43';
+import { CampusBuilder } from './campus.js?v=43';
+import { CameraController, isPortraitMobile } from './controls.js?v=43';
+import { InteriorManager } from './interiors.js?v=43';
+import { CampusLife } from './life.js?v=43';
+import { PanoViewer } from './pano.js?v=43';
+import { LandmarkManager } from './landmarks.js?v=43';
+import { UISystem, escapeHtml } from './ui.js?v=43';
+import { PhotoIndex } from './photo-index.js?v=43';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=43';
+import { CampusAtmosphere } from './atmosphere.js?v=43';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=43';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=43';
+import { CampusParkourSystem } from './parkour.js?v=43';
+import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=43';
+import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=43';
+import { MultiplayerUI } from './multiplayer-ui.js?v=43';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -48,13 +49,22 @@ window.addEventListener('unhandledrejection', (e) => {
 
 function v2Url(u) {
   const s = String(u);
-  return s + (s.includes('?') ? '&' : '?') + 'v=9';
+  return s + (s.includes('?') ? '&' : '?') + 'v=43';
 }
 
 async function fetchJSON(u) {
   const res = await fetch(v2Url(u), { cache: 'no-store' });
   if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + u);
   return res.json();
+}
+
+async function fetchJSONSafe(u, fallback = null) {
+  try {
+    return await fetchJSON(u);
+  } catch (err) {
+    window.__runtimeErrors.push({ type: 'optional_data_load', url: String(u), message: String((err && err.message) || err) });
+    return fallback;
+  }
 }
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -108,6 +118,99 @@ function drawImageCover(ctx, img, dx, dy, dw, dh) {
 }
 
 async function boot() {
+  // ---------------- 阶段 A：优先加载影集、校史、对照与统一索引（零 WebGL 依赖，弱设备立即可看图） ----------------
+  const [bundle, cleanCopy, photoErrata, goldmineData, auditOverrides] = await Promise.all([
+    fetchJSONSafe(window.__ASSET_BASE + 'campus_web_bundle.json', { photos: [], buildings: [], content: {}, interiors3D: [] }),
+    fetchJSONSafe(window.__V2_DATA_BASE + 'alumni_copy_clean.json', {}),
+    fetchJSONSafe(window.__V2_DATA_BASE + 'photo_errata.json', {}),
+    fetchJSONSafe(window.__GOLDMINE_BASE + 'goldmine_merged.json', { photos: [], verifiedEvents: [] }),
+    fetchJSONSafe('./data/photo_audit_overrides.json', {}),
+  ]);
+
+  const photoIndex = new PhotoIndex({
+    bundle,
+    goldmineData,
+    photoErrata,
+    auditOverrides,
+    photoBase: window.__PHOTO_BASE,
+    thumbBase: window.__ASSET_BASE + 'thumbs_webp/',
+    goldminePhotoBase: window.__GOLDMINE_PHOTO_BASE,
+    goldmineThumbBase: window.__GOLDMINE_THUMB_BASE,
+    assetVersion: 'v=43',
+  });
+  photoIndex.syncRuntimeBuildingPhotoIds(bundle);
+
+  const ui = new UISystem({
+    bundle,
+    photoIndex,
+    assetBase: window.__ASSET_BASE,
+    cleanCopy,
+    photoErrata,
+    goldmineData,
+    auditOverrides,
+  });
+  window.__ui = ui;
+  window.__PHOTO_INDEX = photoIndex;
+  window.__APP_STATE.ui = ui;
+  window.__2D_READY = true;
+
+  const galCntElInit = document.querySelector('.main-tab[data-view="gallery"] .tab-cnt');
+  if (galCntElInit) galCntElInit.textContent = String(ui.visiblePhotos.length);
+  const cmpCntElInit = document.querySelector('.main-tab[data-view="compare"] .tab-cnt');
+  if (cmpCntElInit) cmpCntElInit.textContent = String(ui.compareItems.length);
+
+  createContributeModal();
+  const bindEarlyContribute = (id) => {
+    const el = document.getElementById(id);
+    if (el && !el.dataset.earlyBound) {
+      el.dataset.earlyBound = '1';
+      el.addEventListener('click', () => openContributeModal());
+    }
+  };
+  bindEarlyContribute('btnModelContribute');
+  bindEarlyContribute('footerModelContribute');
+
+  // 立即处理 2D 视图与照片深链接（#photo=P0246 / #view=gallery|compare|timeline）
+  const apply2DDeepLink = () => {
+    const h = String(location.hash || '');
+    if (h.startsWith('#photo=')) {
+      const pid = decodeURIComponent(h.slice(7).split('&')[0]);
+      const p = photoIndex.getById(pid);
+      if (p) {
+        ui.switchView('gallery');
+        ui.openLightbox(p);
+      }
+    } else if (h === '#view=gallery' || h === '#view=compare' || h === '#view=timeline') {
+      ui.switchView(h.slice(6));
+    }
+  };
+  apply2DDeepLink();
+  window.addEventListener('hashchange', apply2DDeepLink);
+
+  const show3DFallback = (reasonMsg) => {
+    window.__3D_UNAVAILABLE = true;
+    window.__3D_ERROR = String(reasonMsg || 'WebGL 不可用');
+    const mask = document.getElementById('loadingMask');
+    if (mask) {
+      mask.classList.remove('hidden');
+      mask.style.display = 'flex';
+      mask.innerHTML = `<div class="load-card webgl-fallback-card">
+        <div class="load-seal">成理</div>
+        <div class="load-title">3D 校园暂不可用，影集与校史可正常浏览</div>
+        <div class="load-sub">${escapeHtml(cleanText(reasonMsg || '当前设备或浏览器暂未开启 WebGL 图形加速。'))}</div>
+        <div class="fallback-actions">
+          <button id="btnFallbackGallery" type="button" class="card-btn primary">仅看影集（${ui.visiblePhotos.length} 张）</button>
+          <button id="btnFallbackRetry3D" type="button" class="card-btn">重试 3D</button>
+        </div>
+      </div>`;
+      const bGal = document.getElementById('btnFallbackGallery');
+      if (bGal) bGal.onclick = () => ui.switchView('gallery');
+      const bRetry = document.getElementById('btnFallbackRetry3D');
+      if (bRetry) bRetry.onclick = () => location.reload();
+    }
+  };
+
+  // ---------------- 阶段 B：异步启动 3D 校园引擎（WebGL 或单资源失败不阻塞影集） ----------------
   const stageEl = document.getElementById('stage');
   const getStageSize = () => ({
     w: Math.max(320, (stageEl && stageEl.clientWidth) || window.innerWidth),
@@ -117,9 +220,15 @@ async function boot() {
   const canvas = document.getElementById('webgl');
   const mobile = isPortraitMobile();
   const quality = mobile ? 'low' : 'high';
-  const renderer = new THREE.WebGLRenderer({
-    canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance',
-  });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance',
+    });
+  } catch (err) {
+    show3DFallback('当前浏览器未开启 WebGL 或显卡受限（' + String((err && err.message) || err) + '）。您仍可完整浏览时光影集、搜索照片、收藏与查看今昔对照。');
+    return;
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(initSz.w, initSz.h, false);
   // 仅静态建筑与树冠投影。初次加载、季节、年代和可见性切换后重绘。
@@ -195,22 +304,21 @@ async function boot() {
   worldRoot.name = 'campusWorldRoot';
   scene.add(worldRoot);
 
-  // ---------------- 数据并行加载（全部带 ?v=35，纯相对路径） ----------------
-  const [
-    bundle, graded, kpV2, mmMeta, styles, cleanCopy, bp, photoErrata, eraDiff, sr, goldmineData,
-  ] = await Promise.all([
-    fetchJSON(window.__ASSET_BASE + 'campus_web_bundle.json'),
-    fetchJSON(window.__ASSET_BASE + 'terrain_dem_graded.json'),
-    fetchJSON(window.__V2_DATA_BASE + 'campus_key_points_v2.json'),
-    fetchJSON(window.__ASSET_BASE + 'minimap/minimap_meta.json'),
-    fetchJSON('./data/building_styles.json'),
-    fetchJSON(window.__V2_DATA_BASE + 'alumni_copy_clean.json'),
-    fetchJSON(window.__V2_DATA_BASE + 'landmark_blueprints.json'),
-    fetchJSON(window.__V2_DATA_BASE + 'photo_errata.json'),
-    fetchJSON(window.__V2_DATA_BASE + 'era_visual_diff.json'),
-    fetchJSON(window.__V2_DATA_BASE + 'story_routes_on_road.json'),
-    fetchJSON(window.__GOLDMINE_BASE + 'goldmine_merged.json'),
+  // ---------------- 3D 专属数据并行加载（单项失败独立兜底，绝不拦住影集） ----------------
+  const [graded, kpV2, mmMeta, styles, bp, eraDiff, sr] = await Promise.all([
+    fetchJSONSafe(window.__ASSET_BASE + 'terrain_dem_graded.json', null),
+    fetchJSONSafe(window.__V2_DATA_BASE + 'campus_key_points_v2.json', null),
+    fetchJSONSafe(window.__ASSET_BASE + 'minimap/minimap_meta.json', null),
+    fetchJSONSafe('./data/building_styles.json', {}),
+    fetchJSONSafe(window.__V2_DATA_BASE + 'landmark_blueprints.json', {}),
+    fetchJSONSafe(window.__V2_DATA_BASE + 'era_visual_diff.json', { floaters: [], eraByBuildingId: {} }),
+    fetchJSONSafe(window.__V2_DATA_BASE + 'story_routes_on_road.json', { routes: [] }),
   ]);
+
+  if (!graded || !kpV2) {
+    show3DFallback('地形或校园坐标数据加载失败，请检查网络连接后重试 3D，或先点击「仅看影集」浏览校园照片。');
+    return;
+  }
 
   // ---------------- 合并干净前台文案（以 kp_v2 坐标为权威） ----------------
   const cleanNpcMap = new Map((cleanCopy.npcs || []).map(n => [n.id, n]));
@@ -262,8 +370,18 @@ async function boot() {
 
   const interiors = new InteriorManager(bundle, worldRoot, terrain, renderer, { cleanCopy });
   interiors.galleryEvidence = goldmineData.photos;
+  interiors.photoIndex = photoIndex;
   const life = new CampusLife(bundle, terrain, campus, kp, quality);
   worldRoot.add(life.group);
+
+  // 按年代动态输出导览站名（2014 模式下第 9 站不提前出现新建轮滑场）
+  function getEraTourStopName(stop, era) {
+    if (!stop) return '';
+    if (stop.id === 'tour_09_rink_sports') {
+      return era === '2014' ? '东区球场与老林地片区（2014 旧址）' : '轮滑场与东区运动群';
+    }
+    return cleanText(stop.name || stop.title || '校园一站');
+  }
 
   // ---------------- 相机与操控 ----------------
   let minimapAutoCollapsedFlag = false;
@@ -279,7 +397,7 @@ async function boot() {
       const counterEl = document.getElementById('tourCounter');
       if (counterEl) counterEl.textContent = String(idx + 1).padStart(2, '0') + '/' + kp.tourStops.length;
       const placeEl = document.getElementById('tourPlace');
-      if (placeEl) placeEl.textContent = stop.name;
+      if (placeEl) placeEl.textContent = getEraTourStopName(stop, campus.era);
       syncTourSeasonForStop(idx);
     },
     onTourComplete: () => finishTour(),
@@ -296,13 +414,58 @@ async function boot() {
   const updateLake=lakeReflection(terrain,mobile,canvas);
   finishLandscape(worldRoot,terrain,campus,landmarks);
   campus._buildStoryRouteLines();
+  // 模型/地标点选反查关联照片浮卡（严格使用统一最终 photoIndex）
+  function showBuildingPhotoPopover(bid, displayName) {
+    if (!bid) return;
+    const list = photoIndex.getForBuilding(bid);
+    let pop = document.getElementById('bldPhotoPop');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'bldPhotoPop';
+      pop.className = 'bld-photo-pop hidden';
+      document.body.appendChild(pop);
+    }
+    const nameText = cleanText(displayName || photoIndex.getBuildingName(bid) || '校园地标');
+    const thumbsHtml = list.slice(0, 4).map(p => `<button type="button" class="bpp-thumb" data-pid="${escapeHtml(p.id)}" title="${escapeHtml(photoIndex.formatTitle(p))}"><img src="${p.thumbUrl}" alt="${escapeHtml(photoIndex.formatTitle(p))}" loading="lazy"><span>${escapeHtml(photoIndex.formatDateLabel(p))}</span></button>`).join('');
+    pop.innerHTML = `<div class="bpp-head"><strong>${escapeHtml(nameText)}</strong><button type="button" class="bpp-close" aria-label="关闭">×</button></div>
+      <div class="bpp-meta">${list.length ? `已核关联实拍 ${list.length} 张` : '暂无精确单栋实拍，欢迎通过「补图建校」补充'}</div>
+      ${thumbsHtml ? `<div class="bpp-thumbs">${thumbsHtml}</div>` : ''}
+      <div class="bpp-actions">
+        ${list.length ? `<button type="button" class="card-btn primary bpp-all">查看全部实拍 (${list.length})</button>` : `<button type="button" class="card-btn bpp-contrib">📷 补图建校</button>`}
+      </div>`;
+    pop.querySelector('.bpp-close').onclick = () => pop.classList.add('hidden');
+    pop.querySelectorAll('.bpp-thumb').forEach(btn => {
+      btn.onclick = () => {
+        const p = photoIndex.getById(btn.dataset.pid);
+        if (p) ui.openLightbox(p, list);
+      };
+    });
+    const allBtn = pop.querySelector('.bpp-all');
+    if (allBtn) {
+      allBtn.onclick = () => {
+        pop.classList.add('hidden');
+        ui.galleryFilter = 'all';
+        ui.showFavOnly = false;
+        ui.gallerySearch = nameText.replace(/（.*?）/g, '').trim();
+        const inp = document.getElementById('searchInput');
+        if (inp) inp.value = ui.gallerySearch;
+        ui.switchView('gallery');
+      };
+    }
+    const cBtn = pop.querySelector('.bpp-contrib');
+    if (cBtn) cBtn.onclick = () => { pop.classList.add('hidden'); openContributeModal(); };
+    pop.classList.remove('hidden');
+  }
+
   landmarks.onLabelClick = (l) => {
     if(l?.id==='mohuo_lake'){
       camCtrl.setPresetView([231,19,-116],[207,14.7,-135],camera.aspect<1?68:48);
+      const lakePhotos = photoIndex.getForRegion('moruo_lake');
+      if (lakePhotos.length) showBuildingPhotoPopover('bld_pavilion_lake', '沫若湖与文心岛');
       return;
     }
     const targetId = l && (l.targetBuildingId || l.buildingId || l.bid || l.anchorId);
-    const b = targetId ? terrain.allObbs.find(x => x.id === targetId) : null;
+    const b = targetId ? (terrain.allObbs.find(x => x.id === targetId) || (bundle.landmarkFootprints || []).find(x => x.id === targetId)) : null;
     if (!b && l && Number.isFinite(l.x)) {
       const y=campus.renderGroundY(l.x,l.z);
       camCtrl.setPresetView([l.x,y+68,l.z+93],[l.x,y+5,l.z],48);
@@ -310,6 +473,7 @@ async function boot() {
     if (b) {
       const gy = campus.renderGroundY(b.x, b.z);
       camCtrl.setPresetView([b.x + 62, gy + 54, b.z + 92], [b.x, gy + 12, b.z], 46);
+      showBuildingPhotoPopover(b.id, (l && l.text) || b.name);
     }
   };
 
@@ -562,6 +726,12 @@ async function boot() {
     const sel = document.getElementById('eraSelect');
     if (sel && sel.value !== era) sel.value = era;
     document.querySelectorAll('.era-btn').forEach(b => b.classList.toggle('active', b.dataset.era === era));
+    // 同步当前导览站名（如第 9 站 2014 旧址 vs 2026 轮滑场）
+    if (camCtrl && camCtrl.mode === 'tour' && kp.tourStops && kp.tourStops.length) {
+      const curStop = kp.tourStops[camCtrl.tourIndex || 0];
+      const placeEl = document.getElementById('tourPlace');
+      if (curStop && placeEl) placeEl.textContent = getEraTourStopName(curStop, era);
+    }
     window.__lastEraSwitchLog = { era, ...res, rescue: lifeRescue };
     if (interiors.current && interiors.current.id === 'int_dorm') {
       enterInterior('int_dorm', era);
@@ -875,9 +1045,10 @@ async function boot() {
     return { ok: true, texturesRemaining: renderer.info.memory.textures, baseRootVisible: worldRoot.visible };
   }
 
-  // 24 处年代变迁浮标点击弹窗（body 顶层 position:fixed，实时按需插图，不污染首屏 <img> 与纹理预算）
+  // 24 处年代变迁浮标点击弹窗（统一走 photoIndex 解析，支持 GM 图、缩略图回退与无图纯文字模式）
   function openEraDiffModal(f) {
     if (!f) return false;
+    const resolved = photoIndex.resolveEraMarker(f);
     let mask = document.getElementById('eraDiffModal');
     if (!mask) {
       mask = document.createElement('div');
@@ -886,16 +1057,16 @@ async function boot() {
       mask.style.zIndex = '5200';
       document.body.appendChild(mask);
     }
-    const p = bundle.photos.find(x => x.id === f.photoId);
-    const rtTitle = (p && photoErrata.retitle && photoErrata.retitle[p.id] && photoErrata.retitle[p.id].title) ? photoErrata.retitle[p.id].title : (p ? p.t : '');
-    const cap = cleanText((rtTitle || '校园实景记忆') + (p && p.y ? '（' + p.y + ' 年实拍）' : ''));
-    const photoHtml = p && p.fn
-      ? `<div style="margin-top:10px"><img src="${window.__PHOTO_BASE}${encodeURIComponent(p.fn)}?v=35" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8" /><div style="font-size:11px;color:#6e6353;margin-top:4px">${escapeHtml(cap)}</div></div>`
-      : '';
+    const p = resolved ? resolved.photo : null;
+    const cap = p ? photoIndex.formatCaption(p) : '';
+    const photoNote = resolved && resolved.photoNote ? resolved.photoNote : '';
+    const photoHtml = p
+      ? `<div style="margin-top:10px"><img id="eraDiffImg" src="${p.fullUrl}" alt="${escapeHtml(cap)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;background:#EAE4D8;cursor:pointer" /><div style="font-size:11.5px;color:#5f5546;margin-top:5px">${escapeHtml(cap)}</div>${photoNote ? `<div style="font-size:11px;color:#8a7860;margin-top:2px">${escapeHtml(photoNote)}</div>` : ''}</div>`
+      : (photoNote ? `<div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:#F5EFE4;font-size:12px;color:#6d5e4b">📷 ${escapeHtml(photoNote)}</div>` : '');
     mask.innerHTML = `
       <div class="pc-dialog" role="dialog" aria-label="年代变迁对比" style="width:min(640px,92vw);max-height:calc(100dvh - 40px);overflow-y:auto;background:#FCF9F3;border-radius:16px;padding:16px 18px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
-          <strong style="font-size:16px;color:#8B4E08">⏳ 2011→2026 变迁 · ${escapeHtml(cleanText(f.title || '母校旧貌'))}</strong>
+          <strong style="font-size:16px;color:#8B4E08">⏳ 2011→2026 变迁 · ${escapeHtml(cleanText((resolved && resolved.title) || f.title || '母校旧貌'))}</strong>
           <button class="pill-btn era-modal-close" type="button">关闭</button>
         </div>
         <div class="info-card" style="margin-bottom:8px;padding:9px 11px;background:#FFF6E8;border-left:4px solid #D98B1E;border-radius:8px">
@@ -908,6 +1079,11 @@ async function boot() {
         </div>
         ${photoHtml}
       </div>`;
+    const im = mask.querySelector('#eraDiffImg');
+    if (im && p) {
+      im.onerror = () => { if (im.src !== p.thumbUrl) { im.onerror = null; im.src = p.thumbUrl; } };
+      im.onclick = () => { closeModal('eraDiffModal'); ui.openLightbox(p); };
+    }
     mask.querySelector('.era-modal-close').addEventListener('click', () => closeModal('eraDiffModal'));
     mask.addEventListener('click', (e) => { if (e.target === mask) closeModal('eraDiffModal'); }, { once: true });
     mask.classList.remove('hidden');
@@ -1754,10 +1930,10 @@ async function boot() {
     return true;
   }
 
-  const ui = new UISystem({
-    bundle, keyPoints: kp, mmMeta, terrain, campus, camCtrl, interiors, life, guideSystem,
-    assetBase: window.__ASSET_BASE, cleanCopy, photoErrata, goldmineData,
+  ui.attach3D({
+    keyPoints: kp, mmMeta, terrain, campus, camCtrl, interiors, life, guideSystem,
     openPano: (id) => openPano(id || null),
+    onApplyEra: (era) => applyEra(era),
     onVisitGuide: (id) => visitGuideById(id),
     onGuideLineTo: (id) => {
       ui.switchView('campus');
@@ -1824,7 +2000,6 @@ async function boot() {
 
   createPostcardModal();
   createAboutModal();
-  createContributeModal();
 
   const galCntEl = document.querySelector('.main-tab[data-view="gallery"] .tab-cnt');
   if (galCntEl) galCntEl.textContent = String(ui.visiblePhotos.length);
@@ -1924,10 +2099,6 @@ async function boot() {
   }
   const btnPostcard = document.getElementById('btnPostcard');
   if (btnPostcard) btnPostcard.addEventListener('click', () => openPostcard());
-  const btnModelContribute = document.getElementById('btnModelContribute');
-  if (btnModelContribute) btnModelContribute.addEventListener('click', () => openContributeModal());
-  const footerModelContribute = document.getElementById('footerModelContribute');
-  if (footerModelContribute) footerModelContribute.addEventListener('click', () => openContributeModal());
   const footerDisclaimerBtn = document.getElementById('footerDisclaimerBtn');
   if (footerDisclaimerBtn) footerDisclaimerBtn.addEventListener('click', () => openAboutModal({ focusDisclaimer: true }));
 
@@ -2114,6 +2285,7 @@ async function boot() {
   const libraryLOD=buildingLOD.libraryLOD;
   function animate(now) {
     requestAnimationFrame(animate);
+    if (document.hidden) { lastT = now; return; }
     const dt = Math.min(0.1, Math.max(0.001, (now - lastT) / 1000));
     lastT = now;
     elapsed += dt;

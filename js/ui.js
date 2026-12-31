@@ -1,7 +1,8 @@
-// UI 与交互系统：313 张融合影集懒渲染、11 组今昔对照（overflow:hidden + style.width + ResizeObserver）、四轨弹幕、双曲真实音乐（含 WebAudio 兜底）、小地图、红章/校史长廊/路线
+// UI 与交互系统（v43）：统一照片索引驱动 313 张影集、12 组今昔对照（已校准滑块 + 默认并排）、四轨弹幕、双曲真实音乐、小地图、红章/校史长廊/路线与无 WebGL 降级可用
 import * as THREE from 'three';
-import { cleanText, cleanIntKey } from './text_utils.js?v=40';
-import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=40';
+import { cleanText, cleanIntKey } from './text_utils.js?v=43';
+import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=43';
+import { PhotoIndex } from './photo-index.js?v=43';
 
 const SENSITIVE_WORDS = ['傻逼', '傻叉', '白痴', '弱智', '废物', '垃圾人', '滚蛋', '骗子', '赌博', '博彩', '代考', '代写论文', '色情', '裸体', '辱骂', '艹', '草泥马', 'tmd', 'sb', 'cnm'];
 
@@ -30,7 +31,20 @@ export class UISystem {
     this.audioBase = window.__AUDIO_BASE || (siteBase + 'audio/');
     this.goldmineData = ctx.goldmineData || { photos: [], verifiedEvents: [] };
     this.errata = ctx.photoErrata || { hide: [], retitle: {}, featuredOrder: [], comparePairOverrides: {}, extraCompare: [] };
+    this.auditOverrides = ctx.auditOverrides || null;
     this.cleanCopy = ctx.cleanCopy || null;
+    this.photoIndex = ctx.photoIndex || new PhotoIndex({
+      bundle: this.bundle,
+      goldmineData: this.goldmineData,
+      photoErrata: this.errata,
+      auditOverrides: this.auditOverrides,
+      photoBase: this.photoBase,
+      thumbBase: this.thumbBase,
+      goldminePhotoBase: this.goldminePhotoBase,
+      goldmineThumbBase: this.goldmineThumbBase,
+      assetVersion: 'v=43',
+    });
+    this.photoIndex.syncRuntimeBuildingPhotoIds(this.bundle);
     this._prepareErrataData();
     this._prepareCompareItems();
     this.activePanel = null;
@@ -42,16 +56,21 @@ export class UISystem {
     this.showFavOnly = false;
     this.timelineFilter = 'all';
     this.cmpPairIndex = 0;
+    this.cmpForceSideBySide = false;
     this.unlockedStamps = new Set();
     this.observedCompare = false;
     this.roInstance = null;
+    this._lightboxList = [];
+    this._lightboxIdx = -1;
+    this._lastLightboxTrigger = null;
+    this._savedReturnState = null;
 
     // 弹幕状态
     this.dmTracks = [[], [], [], []]; // 4 轨：每轨数组元素 {el, x, width}
     this.dmQueueIdx = 0;
     this.dmSpawnTimer = 0;
     const ccDm = (this.cleanCopy && this.cleanCopy.danmu) || [];
-    this.dmPool = (ccDm.length ? ccDm.map(d => ({ text: cleanText(d.text || ''), badge: cleanText(d.badge || d.cohort || '校友') })) : (this.bundle.content.danmu || []).map(t => ({ text: cleanText(String(t)), badge: '校友' }))).filter(d => d.text);
+    this.dmPool = (ccDm.length ? ccDm.map(d => ({ text: cleanText(d.text || ''), badge: cleanText(d.badge || d.cohort || '校友') })) : ((this.bundle && this.bundle.content && this.bundle.content.danmu) || []).map(t => ({ text: cleanText(String(t)), badge: '校友' }))).filter(d => d.text);
     this.dmLayer = document.getElementById('danmuLayer');
 
     // 背景音乐状态（锁定两首：《起风了》与《把回忆拼好给你》，真实 <audio> 播放 + 加载失败自动降级 WebAudio 兜底）
@@ -70,95 +89,26 @@ export class UISystem {
     };
 
     this._initMusic();
-    this._initDanmu();
+    if (this.dmLayer) this._initDanmu();
     this._initMinimap();
     this._initDrawerEvents();
   }
 
+  // 3D 场景异步启动完成后挂载 3D 依赖，支持无 WebGL 时先完整运行影集/校史/对照
+  attach3D(ctx3d = {}) {
+    Object.assign(this, ctx3d);
+    if (this.bundle && this.photoIndex) this.photoIndex.syncRuntimeBuildingPhotoIds(this.bundle);
+  }
+
   // ================= 音乐三控（铁律 5） =================
   _prepareErrataData() {
-    const hide = new Set(this.errata.hide || []);
-    const rt = this.errata.retitle || {};
-    const rebid = this.errata.rebid || {};
-    const byId = new Map(this.bundle.photos.map(p => [p.id, p]));
-    const feat = [];
-    for (const id of (this.errata.featuredOrder || [])) {
-      if (!hide.has(id) && byId.has(id)) feat.push(byId.get(id));
-    }
-    const rest = this.bundle.photos.filter(p => !hide.has(p.id) && !feat.includes(p));
-    const origVisible = [...feat, ...rest].map(p => {
-      const title = cleanText(rt[p.id] || p.t || '校园记忆');
-      return {
-        ...p,
-        t: title,
-        bid: Object.prototype.hasOwnProperty.call(rebid, p.id) ? rebid[p.id] : p.bid,
-        source: 'orig',
-        thumbUrl: this.thumbBase + encodeURIComponent(p.fn) + '?v=35',
-        fullUrl: this.photoBase + encodeURIComponent(p.fn) + '?v=35',
-        isOldEra: p.era === '2000_2009',
-        isSouthSlope: p.cat === 'south' || title.includes('南坡'),
-      };
-    });
-    const gmVisible = ((this.goldmineData && this.goldmineData.photos) || []).map(p => ({
-      ...p,
-      t: cleanText(p.t || '校园记忆'),
-      bid: ['GM065','GM066','GM067','GM068'].includes(p.id) ? 'bld_cinema' : p.bid,
-      source: 'goldmine',
-      thumbUrl: this.goldmineThumbBase + encodeURIComponent(p.fn) + '?v=35',
-      fullUrl: this.goldminePhotoBase + encodeURIComponent(p.fn) + '?v=35',
-      isOldEra: !!p.isOldEra || p.era === '2000_2009',
-      isSouthSlope: !!p.isSouthSlope || (p.t || '').includes('南坡'),
-    }));
-    // 首页首格保持西校门 P0246，随后穿插官微 2008 南坡与老时光珍藏照，合并 313 张零重复
-    const topGate = origVisible.slice(0, 1);
-    const gmHighlights = gmVisible.filter(p => p.catalogId === 4 || p.catalogId === 10 || p.catalogId === 1 || p.catalogId === 3);
-    const gmRest = gmVisible.filter(p => !gmHighlights.includes(p));
-    this.visiblePhotos = [...topGate, ...gmHighlights, ...origVisible.slice(1), ...gmRest];
+    this.visiblePhotos = this.photoIndex.visiblePhotos;
   }
 
   _prepareCompareItems() {
-    const items = [];
-    const rt = this.errata.retitle || {};
-    const ov = this.errata.comparePairOverrides || {};
-    for (const cp of (this.bundle.content.comparePairs || [])) {
-      const o = ov[cp.id] || {};
-      const oldP = this.bundle.photos.find(x => x.id === cp.old.photoId);
-      const newP = this.bundle.photos.find(x => x.id === cp.new.photoId);
-      const oldLabel = cleanText((rt[cp.old.photoId] || cp.old.label || cp.old.year || '') + '');
-      let newLabelRaw = rt[cp.new.photoId] || cp.new.label || cp.new.year || '';
-      if (o.new && o.new.labelSuffixFromRetitle && rt[cp.new.photoId]) newLabelRaw = rt[cp.new.photoId];
-      items.push({
-        id: cp.id,
-        chip: ({ cp_01: '运动场看台', cp_02: '主运动场', cp_03: '田径跑道' }[cp.id] || cleanText(o.caption || cp.caption || '今昔对照').slice(0, 8)),
-        caption: cleanText(o.caption || cp.caption || ''),
-        note: cleanText(o.note || ''),
-        oldLabel, newLabel: cleanText(newLabelRaw),
-        oldYear: String(cp.old.year || ''), newYear: String(cp.new.year || ''),
-        oldUrl: oldP ? (this.photoBase + encodeURIComponent(oldP.fn) + '?v=35') : '',
-        newUrl: newP ? (this.photoBase + encodeURIComponent(newP.fn) + '?v=35') : '',
-      });
-    }
-    const shortMap = { cx_01: '西校门今昔', cx_02: '教学楼外廊', cx_03: '食堂空间', cx_04: '博物馆展厅' };
-    for (const ex of (this.errata.extraCompare || [])) {
-      const resUrl = (u) => {
-        if (!u) return '';
-        const abs = new URL(u, location.href).href;
-        return abs + (abs.includes('?') ? '&' : '?') + 'v=9';
-      };
-      items.push({
-        id: ex.id,
-        chip: ex.chip || shortMap[ex.id] || cleanText(ex.title || '').slice(0, 8),
-        caption: cleanText(ex.title || ''),
-        note: cleanText(ex.note || ''),
-        oldLabel: cleanText(ex.old && ex.old.label ? ex.old.label : (ex.oldPhotoId && rt[ex.oldPhotoId]) || ''),
-        newLabel: cleanText(ex.new && ex.new.label ? ex.new.label : (ex.newPhotoId && rt[ex.newPhotoId]) || ''),
-        oldYear: String((ex.old && ex.old.year) || ''),
-        newYear: String((ex.new && ex.new.year) || ''),
-        oldUrl: resUrl(ex.old && ex.old.src),
-        newUrl: resUrl(ex.new && ex.new.src),
-      });
-    }
-    this.compareItems = items.filter(it => it.oldUrl && it.newUrl);
+    this.compareItems = this.photoIndex.buildCompareItems();
+    const cmpCntEl = document.querySelector('.main-tab[data-view="compare"] .tab-cnt');
+    if (cmpCntEl) cmpCntEl.textContent = String(this.compareItems.length);
   }
 
   _initMusic() {
@@ -528,15 +478,18 @@ export class UISystem {
       }
     });
     const wrap = document.getElementById('mmWrap');
-    wrap.addEventListener('click', (e) => {
-      const rect = wrap.getBoundingClientRect();
-      const m = this.mmMeta;
-      const px = (e.clientX - rect.left) / rect.width * m.widthPx;
-      const py = (e.clientY - rect.top) / rect.height * m.heightPx;
-      const x = m.minX + px / m.scaleX;
-      const z = m.minZ + py / m.scaleZ;
-      this.camCtrl.teleportTo(x, z);
-    });
+    if (wrap) {
+      wrap.addEventListener('click', (e) => {
+        if (!this.mmMeta || !this.camCtrl) return;
+        const rect = wrap.getBoundingClientRect();
+        const m = this.mmMeta;
+        const px = (e.clientX - rect.left) / rect.width * m.widthPx;
+        const py = (e.clientY - rect.top) / rect.height * m.heightPx;
+        const x = m.minX + px / m.scaleX;
+        const z = m.minZ + py / m.scaleZ;
+        this.camCtrl.teleportTo(x, z);
+      });
+    }
     this.mmCanvas = document.getElementById('mmOverlay');
     this.mmCtx = this.mmCanvas.getContext('2d');
     this.mmDrawTimer = 0;
@@ -667,15 +620,13 @@ export class UISystem {
     document.querySelectorAll('.back-campus-btn').forEach(btn => {
       btn.addEventListener('click', () => this.switchView('campus'));
     });
-    // 顶部搜索与收藏联动时光影集
+    // 顶部搜索与收藏联动时光影集（搜索与收藏、年代筛选取交集）
     const searchForm = document.getElementById('searchForm');
     if (searchForm) {
       searchForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const q = (document.getElementById('searchInput') || {}).value || '';
         this.gallerySearch = q.trim();
-        this.showFavOnly = false;
-        this.galleryFilter = 'all';
         this.switchView('gallery');
       });
     }
@@ -683,7 +634,6 @@ export class UISystem {
     if (favBtn) {
       favBtn.addEventListener('click', () => {
         this.showFavOnly = !this.showFavOnly;
-        this.gallerySearch = '';
         favBtn.textContent = this.showFavOnly ? `♥ 收藏 (${this.favIds.size})` : '♡ 收藏';
         this.switchView('gallery');
       });
@@ -724,7 +674,37 @@ export class UISystem {
       }, true);
     }
     document.getElementById('lightboxClose').addEventListener('click', () => this.closeLightbox());
-    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { this.closeLightbox(); this.closeDrawer(); closeHeaderMore(); } });
+    const lbEl = document.getElementById('lightbox');
+    if (lbEl) {
+      lbEl.addEventListener('click', (e) => {
+        if (e.target === lbEl) this.closeLightbox();
+      });
+      // 手机左右滑动切换灯箱上一张/下一张
+      let lbTouchX = null;
+      lbEl.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length === 1) lbTouchX = e.touches[0].clientX;
+        else lbTouchX = null;
+      }, { passive: true });
+      lbEl.addEventListener('touchend', (e) => {
+        if (lbTouchX === null || !e.changedTouches || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - lbTouchX;
+        lbTouchX = null;
+        if (Math.abs(dx) > 56) this.stepLightbox(dx < 0 ? 1 : -1);
+      }, { passive: true });
+    }
+    window.addEventListener('keydown', (e) => {
+      const lbOpen = lbEl && !lbEl.classList.contains('hidden');
+      if (e.key === 'Escape') {
+        if (lbOpen) this.closeLightbox();
+        else { this.closeDrawer(); closeHeaderMore(); }
+      } else if (lbOpen && e.key === 'ArrowRight') {
+        e.preventDefault();
+        this.stepLightbox(1);
+      } else if (lbOpen && e.key === 'ArrowLeft') {
+        e.preventDefault();
+        this.stepLightbox(-1);
+      }
+    });
   }
 
   closeDrawer() {
@@ -974,10 +954,11 @@ export class UISystem {
 
   _eraLabelZh(k) {
     if (k === 'all') return '全部';
+    if (k === 'school_2011_2014' || k === '2011_2014') return '🎓 在校记忆 2011–2014';
     if (k === 'old_era') return '✨ 2000–2009 老时光';
     if (k === 'south_slope') return '🏮 南坡记忆';
     if (!k) return null;
-    const map = { undated: '年代未标注', before_2000: '2000 年前', '2000_2009': '2000–2009', '2010_2019': '2010–2019', '2011_2014': '2011–2014', '2015_2019': '2015–2019', '2020_2026': '2020–2026' };
+    const map = { undated: '年代待核', before_2000: '2000 年前', '2000_2009': '2000–2009', '2015_2019': '2015–2019', '2020_2026': '2020–2026' };
     if (map[k]) return map[k];
     const m = String(k).match(/^(\d{4})_(\d{4})$/);
     if (m) return m[1] + '–' + m[2];
@@ -985,92 +966,148 @@ export class UISystem {
   }
 
   _matchGalleryFilter(p, filterKey) {
-    if (filterKey === 'all') return true;
-    if (filterKey === 'old_era') return !!p.isOldEra || p.era === '2000_2009';
-    if (filterKey === 'south_slope') return !!p.isSouthSlope;
-    return p.era === filterKey;
+    return this.photoIndex.matchesFilter(p, filterKey);
+  }
+
+  getFilteredGalleryList() {
+    const photos = this.visiblePhotos || [];
+    let list = photos.filter(p => this._matchGalleryFilter(p, this.galleryFilter));
+    if (this.showFavOnly) list = list.filter(p => this.favIds.has(p.id));
+    if (this.gallerySearch) list = list.filter(p => this.photoIndex.matchesSearch(p, this.gallerySearch));
+    if (this.galleryFilter === 'south_slope' || this.galleryFilter === 'old_era' || this.galleryFilter === 'school_2011_2014') {
+      list = [...list].sort((a, b) => (a.priorityRank || 500) - (b.priorityRank || 500));
+    }
+    return list;
   }
 
   _renderGallery(body, isWide = false) {
     if (!body) return;
-    const photos = this.visiblePhotos || this.bundle.photos;
-    const actualEras = [...new Set(photos.map(p => p.era))].filter(e => e && e !== '2000_2009');
-    const filterKeys = ['all', 'old_era', 'south_slope', ...actualEras];
+    const filterDefs = this.photoIndex.getFilterDefinitions();
     const chipBar = document.createElement('div');
     chipBar.className = 'gal-filters';
-    for (const fk of filterKeys) {
-      const cnt = photos.filter(p => this._matchGalleryFilter(p, fk)).length;
-      if (!cnt) continue;
+    for (const fd of filterDefs) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'chip' + (!this.showFavOnly && this.galleryFilter === fk ? ' active' : '');
-      b.textContent = (this._eraLabelZh(fk) || fk) + ' (' + cnt + ')';
+      b.className = 'chip' + (this.galleryFilter === fd.key ? ' active' : '');
+      b.textContent = `${fd.label} (${fd.count})`;
       b.addEventListener('click', () => {
-        this.showFavOnly = false;
-        this.galleryFilter = fk;
-        this.galleryShown = isWide ? 24 : 7;
+        this.galleryFilter = fd.key;
+        this.galleryShown = isWide ? 24 : 8;
         this._renderGallery(body, isWide);
       });
       chipBar.appendChild(b);
     }
+    // 收藏开关放在筛选栏中，与年代、关键词取交集
+    const favChip = document.createElement('button');
+    favChip.type = 'button';
+    favChip.className = 'chip' + (this.showFavOnly ? ' active' : '');
+    favChip.textContent = `♥ 只看收藏 (${this.favIds.size})`;
+    favChip.addEventListener('click', () => {
+      this.showFavOnly = !this.showFavOnly;
+      const favNav = document.getElementById('favNavBtn');
+      if (favNav) favNav.textContent = this.showFavOnly ? `♥ 收藏 (${this.favIds.size})` : '♡ 收藏';
+      this.galleryShown = isWide ? 24 : 8;
+      this._renderGallery(body, isWide);
+    });
+    chipBar.appendChild(favChip);
+
     body.innerHTML = '';
     body.appendChild(chipBar);
-    let list = photos.filter(p => this._matchGalleryFilter(p, this.galleryFilter));
-    if (this.showFavOnly) list = photos.filter(p => this.favIds.has(p.id));
-    if (this.gallerySearch) {
-      const terms = this.gallerySearch.toLowerCase().split(/\s+/).filter(Boolean);
-      list = list.filter(p => {
-        const hay = `${p.t || ''} ${p.y || ''} ${p.cat || ''} ${p.credit || ''}`.toLowerCase();
-        return terms.every(tm => hay.includes(tm));
+
+    const list = this.getFilteredGalleryList();
+
+    // 激活筛选/搜索交集状态条
+    if (this.gallerySearch || this.showFavOnly || this.galleryFilter !== 'all') {
+      const bar = document.createElement('div');
+      bar.className = 'gal-active-bar';
+      const parts = [];
+      if (this.galleryFilter !== 'all') parts.push(`分类：${this._eraLabelZh(this.galleryFilter)}`);
+      if (this.showFavOnly) parts.push('仅看收藏');
+      if (this.gallerySearch) parts.push(`关键词「${this.gallerySearch}」`);
+      bar.innerHTML = `<span>当前条件（${parts.join(' + ')}）命中 <strong>${list.length}</strong> 张</span>`;
+      const clr = document.createElement('button');
+      clr.type = 'button';
+      clr.className = 'btn-soft';
+      clr.style.cssText = 'padding:3px 10px;font-size:12px';
+      clr.textContent = '清空条件';
+      clr.addEventListener('click', () => {
+        this.galleryFilter = 'all';
+        this.showFavOnly = false;
+        this.gallerySearch = '';
+        const inp = document.getElementById('searchInput');
+        if (inp) inp.value = '';
+        const favNav = document.getElementById('favNavBtn');
+        if (favNav) favNav.textContent = '♡ 收藏';
+        this._renderGallery(body, isWide);
       });
+      bar.appendChild(clr);
+      body.appendChild(bar);
     }
-    if (this.galleryFilter === 'south_slope' || this.galleryFilter === 'old_era') {
-      list = [...list].sort((a, b) => (a.priorityRank || 500) - (b.priorityRank || 500));
-    }
+
     if (!list.length) {
       const emp = document.createElement('p');
       emp.style.cssText = 'text-align:center;color:var(--muted);padding:32px 0';
-      emp.textContent = this.showFavOnly ? '还没有收藏照片，点照片右上角 ♡ 即可收藏。' : '未找到匹配的老照片，换个关键词试试吧。';
+      emp.textContent = this.showFavOnly
+        ? '当前筛选条件下暂无已收藏照片，可切换「全部」或点照片右上角 ♡ 收藏。'
+        : '未找到匹配的老照片，试试搜索编号（如 P0246）、一教、老馆、南坡或年份。';
       body.appendChild(emp);
       return;
     }
+
     const grid = document.createElement('div');
     grid.className = isWide ? 'gal-grid-wide' : 'waterfall';
     const slice = list.slice(0, this.galleryShown);
     for (const p of slice) {
       const card = document.createElement('div');
       card.className = 'gal-card';
+      card.tabIndex = 0;
+      card.dataset.photoId = p.id;
       const wrap = document.createElement('div');
       wrap.className = 'gal-thumb-wrap';
       const img = document.createElement('img');
-      img.src = p.thumbUrl || (this.thumbBase + encodeURIComponent(p.fn) + '?v=35');
+      img.src = p.thumbUrl;
       img.loading = 'lazy';
-      img.alt = cleanText(p.t || '校园照片');
+      img.alt = this.photoIndex.formatTitle(p);
       wrap.appendChild(img);
       const fav = document.createElement('button');
       fav.type = 'button';
       fav.className = 'gal-fav-btn' + (this.favIds.has(p.id) ? ' faved' : '');
       fav.textContent = this.favIds.has(p.id) ? '♥' : '♡';
+      fav.setAttribute('aria-label', this.favIds.has(p.id) ? '取消收藏' : '收藏这张照片');
       fav.title = '收藏这张照片';
       fav.addEventListener('click', (ev) => {
+        ev.preventDefault();
         ev.stopPropagation();
         if (this.favIds.has(p.id)) this.favIds.delete(p.id); else this.favIds.add(p.id);
         this._saveFavs();
-        fav.classList.toggle('faved', this.favIds.has(p.id));
-        fav.textContent = this.favIds.has(p.id) ? '♥' : '♡';
+        const isFav = this.favIds.has(p.id);
+        fav.classList.toggle('faved', isFav);
+        fav.textContent = isFav ? '♥' : '♡';
+        const favNav = document.getElementById('favNavBtn');
+        if (favNav && this.showFavOnly) favNav.textContent = `♥ 收藏 (${this.favIds.size})`;
+        if (this.showFavOnly) this._renderGallery(body, isWide);
       });
       wrap.appendChild(fav);
       const meta = document.createElement('div');
       meta.className = 'gal-meta';
-      const yrRaw = String(p.y || '').trim();
-      const hasNumYear = /^\d{4}$/.test(yrRaw);
-      const fullTitle = cleanText(p.t || '校园照片');
-      const yrPrefix = hasNumYear ? (yrRaw + '年') : '';
-      const shortT = yrPrefix && fullTitle.startsWith(yrPrefix) ? fullTitle.slice(yrPrefix.length) : fullTitle;
-      meta.innerHTML = `<div class="gal-title">${hasNumYear ? `<span style="color:var(--warm);margin-right:5px">${yrRaw}年</span>` : ''}${escapeHtml(shortT)}</div>${p.credit ? `<div class="gal-credit">${escapeHtml(p.credit)}</div>` : ''}`;
+      const dateLbl = this.photoIndex.formatDateLabel(p);
+      const titleClean = this.photoIndex.formatTitle(p);
+      const subTag = p.dateConflict
+        ? '<span class="gal-tag warn">日期待核</span>'
+        : (p.cameraId ? '<span class="gal-tag verified">已核机位</span>' : '');
+      meta.innerHTML = `<div class="gal-title"><span style="color:var(--warm);margin-right:5px">${escapeHtml(dateLbl)}</span>${escapeHtml(titleClean)} ${subTag}</div>${p.credit ? `<div class="gal-credit">${escapeHtml(p.credit)}</div>` : ''}`;
       card.appendChild(wrap);
       card.appendChild(meta);
-      card.addEventListener('click', () => this.openLightbox(p));
+      card.addEventListener('click', (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest('.gal-fav-btn')) return;
+        this.openLightbox(p, list, card);
+      });
+      card.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          this.openLightbox(p, list, card);
+        }
+      });
       grid.appendChild(card);
     }
     body.appendChild(grid);
@@ -1087,36 +1124,274 @@ export class UISystem {
     }
   }
 
-  openLightbox(p) {
+  _findNearbyPanoId(p) {
+    if (!p) return null;
+    const bidMap = {
+      bld_gate_west_main: '20399515',
+      bld_lib: '13726911',
+      bld_t6: '13882363',
+      bld_t7: '13882363',
+      bld_t4: '13882363',
+      bld_t3: '13726903',
+      bld_t2: '13726914',
+      bld_museum: '13726899',
+      bld_canteen2: '13726915',
+      bld_pavilion_lake: '13726908',
+    };
+    if (p.bid && bidMap[p.bid]) return bidMap[p.bid];
+    const regMap = {
+      west_gate: '20399515',
+      library_core: '13726911',
+      moruo_lake: '13726908',
+      museum_585: '13726899',
+      teach_core: '13726903',
+      canteen_area: '13726915',
+    };
+    return (p.regionId && regMap[p.regionId]) || null;
+  }
+
+  _jumpFromPhotoTo3D(p) {
+    if (!this.camCtrl || !this.terrain) return;
+    const prevState = {
+      view: this.activeView,
+      filter: this.galleryFilter,
+      search: this.gallerySearch,
+      favOnly: this.showFavOnly,
+      scrollY: window.scrollY || 0,
+      photoId: p.id,
+      era: this.campus ? this.campus.era : '2014',
+      camPos: this.camCtrl.camera ? this.camCtrl.camera.position.toArray() : null,
+      camTarget: this.camCtrl.controls ? this.camCtrl.controls.target.toArray() : null,
+    };
+    this._savedReturnState = prevState;
+    this.closeLightbox(true);
+    this.switchView('campus');
+
+    const cam = this.photoIndex.getVerifiedCamera(p);
+    let targetEra = null;
+    if (cam) {
+      targetEra = cam.era || null;
+      if (targetEra && this.onApplyEra) this.onApplyEra(targetEra);
+      if (window.__setPresetView) window.__setPresetView(cam.pos, cam.target, cam.fov || 46);
+    } else if (p.bid) {
+      if (p.historicalBuilding === '老图书馆' && this.onApplyEra) this.onApplyEra('2014');
+      else if (p.bid === 'bld_cinema' && this.onApplyEra) this.onApplyEra('2026');
+      else if (p.bid === 'bld_rink' && this.onApplyEra) this.onApplyEra('2026');
+      const b = this.terrain.allObbs.find(x => x.id === p.bid) || (this.bundle.landmarkFootprints || []).find(x => x.id === p.bid);
+      if (b && window.__setPresetView) {
+        const gy = this.campus ? this.campus.renderGroundY(b.x, b.z) : (b.baseRelY || 16);
+        window.__setPresetView([b.x + 52, gy + 40, b.z + 74], [b.x, gy + 10, b.z], 46);
+      }
+    } else if (p.regionId) {
+      const reg = this.photoIndex.getRegionInfo(p.regionId);
+      if (reg && reg.cam && reg.target && window.__setPresetView) {
+        window.__setPresetView(reg.cam, reg.target, 48);
+      }
+    }
+    this._showReturnToPhotoBanner(p);
+  }
+
+  _showReturnToPhotoBanner(p) {
+    let pill = document.getElementById('returnPhotoPill');
+    if (!pill) {
+      pill = document.createElement('button');
+      pill.id = 'returnPhotoPill';
+      pill.type = 'button';
+      pill.className = 'return-photo-pill';
+      document.body.appendChild(pill);
+    }
+    pill.textContent = `← 返回刚才的照片（${this.photoIndex.formatTitle(p).slice(0, 14)}）`;
+    pill.classList.remove('hidden');
+    pill.onclick = () => {
+      const st = this._savedReturnState;
+      pill.classList.add('hidden');
+      if (!st) return;
+      if (st.era && this.onApplyEra) this.onApplyEra(st.era);
+      if (st.camPos && st.camTarget && window.__setPresetView) window.__setPresetView(st.camPos, st.camTarget, 44);
+      this.galleryFilter = st.filter;
+      this.gallerySearch = st.search;
+      this.showFavOnly = st.favOnly;
+      this.switchView(st.view || 'gallery');
+      requestAnimationFrame(() => {
+        window.scrollTo(0, st.scrollY || 0);
+        const orig = this.photoIndex.getById(st.photoId);
+        if (orig) this.openLightbox(orig, this.getFilteredGalleryList());
+      });
+    };
+  }
+
+  stepLightbox(delta) {
+    if (!this._lightboxList || !this._lightboxList.length) return;
+    const n = this._lightboxList.length;
+    this._lightboxIdx = (this._lightboxIdx + delta + n) % n;
+    this.openLightbox(this._lightboxList[this._lightboxIdx], this._lightboxList, this._lastLightboxTrigger);
+  }
+
+  openLightbox(p, list = null, triggerEl = null) {
+    if (!p) return;
+    if (triggerEl) this._lastLightboxTrigger = triggerEl;
+    if (Array.isArray(list) && list.length) {
+      this._lightboxList = list;
+      this._lightboxIdx = Math.max(0, list.findIndex(x => x.id === p.id));
+    } else if (!this._lightboxList.length || !this._lightboxList.some(x => x.id === p.id)) {
+      this._lightboxList = this.visiblePhotos;
+      this._lightboxIdx = Math.max(0, this._lightboxList.findIndex(x => x.id === p.id));
+    } else {
+      this._lightboxIdx = Math.max(0, this._lightboxList.findIndex(x => x.id === p.id));
+    }
+
     const lb = document.getElementById('lightbox');
     if (lb.parentElement !== document.body) document.body.appendChild(lb);
     lb.style.position = 'fixed';
     lb.style.zIndex = '5400';
-    document.getElementById('lightboxImg').src = p.fullUrl || (this.photoBase + encodeURIComponent(p.fn) + '?v=35');
-    const b = p.bid ? this.terrain.allObbs.find(x => x.id === p.bid) : null;
-    const catZh = ({ old_era: '老时光珍藏', nature: '山水园林', sport: '运动青春', teach: '教学科研', south: '南坡记忆', museum: '核工业记忆', life: '校园生活', dorm: '宿舍岁月', lib: '图书馆', gate: '校门印记', surroundings: '校园周边' })[p.cat] || '';
-    const lyRaw = String(p.y || '').trim();
-    const lyText = /^\d{4}$/.test(lyRaw) ? (lyRaw + ' 年 · ') : ((lyRaw && lyRaw !== 'undated') ? (cleanText(lyRaw) + ' · ') : '年代未标注 · ');
-    const creditSuffix = p.credit ? ('　[' + p.credit + ']') : '';
-    document.getElementById('lightboxCaption').textContent = cleanText(`${lyText}${p.t || ''}${catZh ? ' · ' + catZh : ''}${b ? ' · ' + b.name : ''}${creditSuffix}`);
+
+    const imgEl = document.getElementById('lightboxImg');
+    const capEl = document.getElementById('lightboxCaption');
+    let tipEl = document.getElementById('lightboxFallbackTip');
+    if (!tipEl) {
+      tipEl = document.createElement('div');
+      tipEl.id = 'lightboxFallbackTip';
+      tipEl.className = 'lb-fallback-tip hidden';
+      capEl.parentNode.insertBefore(tipEl, capEl);
+    }
+    tipEl.classList.add('hidden');
+    tipEl.textContent = '';
+
+    imgEl.onerror = () => {
+      if (imgEl.src !== p.thumbUrl && p.thumbUrl) {
+        imgEl.onerror = null;
+        imgEl.src = p.thumbUrl;
+        tipEl.textContent = '高清大图加载失败，已自动回退清晰缩略图';
+        tipEl.classList.remove('hidden');
+      }
+    };
+    imgEl.alt = this.photoIndex.formatTitle(p);
+    imgEl.src = p.fullUrl;
+
+    capEl.textContent = this.photoIndex.formatCaption(p);
+
+    // 动态构建灯箱工具栏（上一张/下一张、收藏、在3D中看/查看附近、附近全景、同地点照片）
+    let toolsEl = document.getElementById('lightboxTools');
+    if (!toolsEl) {
+      toolsEl = document.createElement('div');
+      toolsEl.id = 'lightboxTools';
+      toolsEl.className = 'lb-tools';
+      capEl.parentNode.appendChild(toolsEl);
+    }
+    toolsEl.innerHTML = '';
+
+    const navRow = document.createElement('div');
+    navRow.className = 'lb-actions-row';
+
+    if (this._lightboxList.length > 1) {
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'lb-btn';
+      prevBtn.textContent = '‹ 上一张';
+      prevBtn.onclick = () => this.stepLightbox(-1);
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'lb-btn';
+      nextBtn.textContent = '下一张 ›';
+      nextBtn.onclick = () => this.stepLightbox(1);
+      const counter = document.createElement('span');
+      counter.className = 'lb-counter';
+      counter.textContent = `${this._lightboxIdx + 1} / ${this._lightboxList.length}`;
+      navRow.append(prevBtn, counter, nextBtn);
+    }
+
+    const favBtn = document.createElement('button');
+    favBtn.type = 'button';
+    favBtn.className = 'lb-btn';
+    const syncFavBtn = () => { favBtn.textContent = this.favIds.has(p.id) ? '♥ 已收藏' : '♡ 收藏'; };
+    syncFavBtn();
+    favBtn.onclick = () => {
+      if (this.favIds.has(p.id)) this.favIds.delete(p.id); else this.favIds.add(p.id);
+      this._saveFavs();
+      syncFavBtn();
+      if (this.activeView === 'gallery') this._renderGallery(document.getElementById('galleryViewBody'), true);
+    };
+    navRow.appendChild(favBtn);
+
+    // 3D 联动按钮（仅已核机位显示“回到拍摄点”，只知建筑/区域显示“查看附近”，未定位不跳）
+    const can3D = !!(this.camCtrl && this.terrain);
+    const verCam = this.photoIndex.getVerifiedCamera(p);
+    const regInfo = this.photoIndex.getRegionInfo(p.regionId);
+    if (can3D && (verCam || p.bid || (regInfo && regInfo.cam))) {
+      const btn3d = document.createElement('button');
+      btn3d.type = 'button';
+      btn3d.className = 'lb-btn lb-btn-primary';
+      btn3d.textContent = verCam ? '📍 回到拍摄点' : '🗺 查看附近';
+      btn3d.onclick = () => this._jumpFromPhotoTo3D(p);
+      navRow.appendChild(btn3d);
+    }
+
+    const nearbyPano = this._findNearbyPanoId(p);
+    if (can3D && nearbyPano && typeof this.openPano === 'function') {
+      const btnPano = document.createElement('button');
+      btnPano.type = 'button';
+      btnPano.className = 'lb-btn';
+      btnPano.textContent = '🔭 附近全景';
+      btnPano.onclick = () => {
+        this.closeLightbox(true);
+        this.switchView('campus');
+        this.openPano(nearbyPano);
+      };
+      navRow.appendChild(btnPano);
+    }
+    toolsEl.appendChild(navRow);
+
+    if (p.evidence || p.dateConflict) {
+      const evDiv = document.createElement('div');
+      evDiv.className = 'lb-evidence';
+      evDiv.textContent = `${p.relationLabel}${p.evidence ? ' · ' + p.evidence : ''}`;
+      toolsEl.appendChild(evDiv);
+    }
+
+    const related = this.photoIndex.getRelatedPhotos(p, 6);
+    if (related.length) {
+      const relWrap = document.createElement('div');
+      relWrap.className = 'lb-related';
+      relWrap.innerHTML = `<div class="lb-rel-title">同地点照片（${related.length}）</div>`;
+      const strip = document.createElement('div');
+      strip.className = 'lb-rel-strip';
+      for (const rp of related) {
+        const rb = document.createElement('button');
+        rb.type = 'button';
+        rb.className = 'lb-rel-item';
+        rb.title = this.photoIndex.formatTitle(rp);
+        rb.innerHTML = `<img src="${rp.thumbUrl}" alt="${escapeHtml(this.photoIndex.formatTitle(rp))}" loading="lazy"><span>${escapeHtml(this.photoIndex.formatDateLabel(rp))}</span>`;
+        rb.onclick = () => this.openLightbox(rp, [p, ...related], this._lastLightboxTrigger);
+        strip.appendChild(rb);
+      }
+      relWrap.appendChild(strip);
+      toolsEl.appendChild(relWrap);
+    }
+
     lb.classList.remove('hidden');
+    const closeBtn = document.getElementById('lightboxClose');
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
   }
 
-  closeLightbox() {
+  closeLightbox(skipFocusRestore = false) {
     const lb = document.getElementById('lightbox');
     if (!lb) return;
     lb.classList.add('hidden');
     const im = document.getElementById('lightboxImg');
-    if (im) im.removeAttribute('src');
+    if (im) { im.onerror = null; im.removeAttribute('src'); }
+    if (!skipFocusRestore && this._lastLightboxTrigger && this._lastLightboxTrigger.isConnected) {
+      try { this._lastLightboxTrigger.focus({ preventScroll: true }); } catch (_) {}
+    }
   }
 
-  // ================= 今昔对照滑块（原生 overflow:hidden + style.width + ResizeObserver） =================
+  // ================= 今昔对照（已校准同机位开放滑块，其余默认并排不拉伸凑对齐） =================
   _renderCompare(body, isWide = false) {
     if (!body) return;
     const pairs = this.compareItems || [];
     if (!pairs.length) { body.textContent = '暂无对照数据'; return; }
     if (this.roInstance) { this.roInstance.disconnect(); this.roInstance = null; }
     const pair = pairs[this.cmpPairIndex % pairs.length];
+    const useSlider = pair.mode === 'slider' && !this.cmpForceSideBySide;
     body.innerHTML = '';
 
     const host = document.createElement('div');
@@ -1129,34 +1404,128 @@ export class UISystem {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip' + (idx === this.cmpPairIndex % pairs.length ? ' active' : '');
-      b.textContent = cleanText(cp.chip);
-      b.addEventListener('click', () => { this.cmpPairIndex = idx; this._renderCompare(body, isWide); });
+      b.textContent = cleanText(cp.chip) + (cp.mode === 'slider' ? ' ⇄' : '');
+      b.addEventListener('click', () => { this.cmpPairIndex = idx; this.cmpForceSideBySide = false; this._renderCompare(body, isWide); });
       chipBar.appendChild(b);
     });
     host.appendChild(chipBar);
 
-    const stage = document.createElement('div');
-    stage.className = 'cmp-stage';
-    stage.id = 'cmpStage';
-    stage.innerHTML = `
-      <img class="cmp-new-img" id="cmpNewImg" alt="今貌" draggable="false">
-      <div class="cmp-old-wrap" id="cmpOldWrap">
-        <img class="cmp-old-img" id="cmpOldImg" alt="旧影" draggable="false">
-      </div>
-      <div class="cmp-divider" id="cmpDivider"></div>
-      <div class="cmp-label left">${escapeHtml(cleanText(pair.oldYear || '旧影'))}</div>
-      <div class="cmp-label right">${escapeHtml(cleanText(pair.newYear || '今貌'))}</div>
-    `;
-    host.appendChild(stage);
+    const metaRow = document.createElement('div');
+    metaRow.className = 'cmp-meta-row';
+    metaRow.innerHTML = `<span class="cmp-kind-badge ${pair.mode === 'slider' ? 'calibrated' : ''}">${escapeHtml(pair.kindLabel || '并排对照')}</span>`;
+    if (pair.mode === 'slider') {
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'btn-soft';
+      toggleBtn.style.cssText = 'padding:3px 10px;font-size:12px';
+      toggleBtn.textContent = useSlider ? '切为并排视图' : '切回滑块对照';
+      toggleBtn.onclick = () => { this.cmpForceSideBySide = !this.cmpForceSideBySide; this._renderCompare(body, isWide); };
+      metaRow.appendChild(toggleBtn);
+    }
+    host.appendChild(metaRow);
 
-    const range = document.createElement('input');
-    range.type = 'range'; range.min = '0'; range.max = '100'; range.value = '50';
-    range.className = 'cmp-range'; range.id = 'cmpRange';
-    host.appendChild(range);
+    if (useSlider) {
+      const stage = document.createElement('div');
+      stage.className = 'cmp-stage';
+      stage.id = 'cmpStage';
+      stage.innerHTML = `
+        <img class="cmp-new-img" id="cmpNewImg" alt="今貌" draggable="false">
+        <div class="cmp-old-wrap" id="cmpOldWrap">
+          <img class="cmp-old-img" id="cmpOldImg" alt="旧影" draggable="false">
+        </div>
+        <div class="cmp-divider" id="cmpDivider"></div>
+        <div class="cmp-label left">${escapeHtml(cleanText(pair.oldYear || '旧影'))}</div>
+        <div class="cmp-label right">${escapeHtml(cleanText(pair.newYear || '今貌'))}</div>
+      `;
+      host.appendChild(stage);
+
+      const range = document.createElement('input');
+      range.type = 'range'; range.min = '0'; range.max = '100'; range.value = '50';
+      range.className = 'cmp-range'; range.id = 'cmpRange';
+      host.appendChild(range);
+
+      const oldWrap = document.getElementById('cmpOldWrap');
+      const oldImg = document.getElementById('cmpOldImg');
+      const divider = document.getElementById('cmpDivider');
+      const newImg = document.getElementById('cmpNewImg');
+      newImg.src = pair.newUrl;
+      oldImg.src = pair.oldUrl;
+
+      const applyPct = (pct) => {
+        const clamped = Math.max(0, Math.min(100, pct));
+        oldWrap.style.width = clamped.toFixed(2) + '%';
+        divider.style.left = clamped.toFixed(2) + '%';
+        oldImg.style.width = stage.clientWidth + 'px';
+      };
+      applyPct(50);
+      this.roInstance = new ResizeObserver(() => {
+        oldImg.style.width = stage.clientWidth + 'px';
+      });
+      this.roInstance.observe(stage);
+
+      range.addEventListener('input', () => applyPct(parseFloat(range.value)));
+      let dragging = false;
+      stage.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        const rect = stage.getBoundingClientRect();
+        const pct = (e.clientX - rect.left) / rect.width * 100;
+        range.value = String(Math.round(Math.max(0, Math.min(100, pct))));
+        applyPct(parseFloat(range.value));
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!dragging || (this.activePanel !== 'compare' && this.activeView !== 'compare')) return;
+        const rect = stage.getBoundingClientRect();
+        const pct = (e.clientX - rect.left) / rect.width * 100;
+        range.value = String(Math.round(Math.max(0, Math.min(100, pct))));
+        applyPct(parseFloat(range.value));
+      });
+      window.addEventListener('pointerup', () => { dragging = false; });
+
+      window.__cmpTest = {
+        applyPct,
+        getWidths: () => ({
+          stageW: stage.clientWidth,
+          wrapStyleWidth: oldWrap.style.width,
+          wrapPx: oldWrap.getBoundingClientRect().width,
+          innerImgPx: oldImg.getBoundingClientRect().width,
+          oldSrc: oldImg.currentSrc || oldImg.src,
+          newSrc: newImg.currentSrc || newImg.src,
+        }),
+        cssHasForbiddenRule: () => {
+          for (const sheet of document.styleSheets) {
+            try {
+              for (const r of sheet.cssRules) if (r.cssText && r.cssText.toLowerCase().includes('clip-' + 'path')) return true;
+            } catch (_) {}
+          }
+          return false;
+        },
+      };
+    } else {
+      // 默认并排视图：保持各自原始比例，不拉伸凑滑块
+      const grid = document.createElement('div');
+      grid.className = 'cmp-sbs-grid';
+      const makeCard = (tag, year, label, url, photoObj) => {
+        const fig = document.createElement('figure');
+        fig.className = 'cmp-sbs-card';
+        fig.innerHTML = `<div class="cmp-sbs-head"><span class="cmp-sbs-tag">${escapeHtml(tag)}</span><span class="cmp-sbs-year">${escapeHtml(year)}</span></div>
+          <div class="cmp-sbs-img-wrap"><img src="${url}" alt="${escapeHtml(label)}" loading="lazy"></div>
+          <figcaption>${escapeHtml(label)}</figcaption>`;
+        if (photoObj) {
+          fig.style.cursor = 'pointer';
+          fig.onclick = () => this.openLightbox(photoObj, [pair.oldPhoto, pair.newPhoto].filter(Boolean));
+        }
+        return fig;
+      };
+      grid.append(
+        makeCard('旧影', pair.oldYear || '旧影', pair.oldLabel || pair.oldYear, pair.oldUrl, pair.oldPhoto),
+        makeCard('今貌 / 后续', pair.newYear || '今貌', pair.newLabel || pair.newYear, pair.newUrl, pair.newPhoto)
+      );
+      host.appendChild(grid);
+    }
 
     const cap = document.createElement('div');
     cap.className = 'cmp-caption';
-    cap.textContent = cleanText(`${pair.caption}　旧影：${pair.oldLabel || pair.oldYear}；今貌：${pair.newLabel || pair.newYear}`);
+    cap.textContent = cleanText(`${pair.caption}　旧影：${pair.oldLabel || pair.oldYear}；对照：${pair.newLabel || pair.newYear}`);
     host.appendChild(cap);
     if (pair.note) {
       const nt = document.createElement('div');
@@ -1164,63 +1533,6 @@ export class UISystem {
       nt.textContent = cleanText(pair.note);
       host.appendChild(nt);
     }
-
-    const oldWrap = document.getElementById('cmpOldWrap');
-    const oldImg = document.getElementById('cmpOldImg');
-    const divider = document.getElementById('cmpDivider');
-    const newImg = document.getElementById('cmpNewImg');
-    newImg.src = pair.newUrl;
-    oldImg.src = pair.oldUrl;
-
-    const applyPct = (pct) => {
-      const clamped = Math.max(0, Math.min(100, pct));
-      oldWrap.style.width = clamped.toFixed(2) + '%';
-      divider.style.left = clamped.toFixed(2) + '%';
-      oldImg.style.width = stage.clientWidth + 'px';
-    };
-    applyPct(50);
-    this.roInstance = new ResizeObserver(() => {
-      oldImg.style.width = stage.clientWidth + 'px';
-    });
-    this.roInstance.observe(stage);
-
-    range.addEventListener('input', () => applyPct(parseFloat(range.value)));
-    let dragging = false;
-    stage.addEventListener('pointerdown', (e) => {
-      dragging = true;
-      const rect = stage.getBoundingClientRect();
-      const pct = (e.clientX - rect.left) / rect.width * 100;
-      range.value = String(Math.round(Math.max(0, Math.min(100, pct))));
-      applyPct(parseFloat(range.value));
-    });
-    window.addEventListener('pointermove', (e) => {
-      if (!dragging || (this.activePanel !== 'compare' && this.activeView !== 'compare')) return;
-      const rect = stage.getBoundingClientRect();
-      const pct = (e.clientX - rect.left) / rect.width * 100;
-      range.value = String(Math.round(Math.max(0, Math.min(100, pct))));
-      applyPct(parseFloat(range.value));
-    });
-    window.addEventListener('pointerup', () => { dragging = false; });
-
-    window.__cmpTest = {
-      applyPct,
-      getWidths: () => ({
-        stageW: stage.clientWidth,
-        wrapStyleWidth: oldWrap.style.width,
-        wrapPx: oldWrap.getBoundingClientRect().width,
-        innerImgPx: oldImg.getBoundingClientRect().width,
-        oldSrc: oldImg.currentSrc || oldImg.src,
-        newSrc: newImg.currentSrc || newImg.src,
-      }),
-      cssHasForbiddenRule: () => {
-        for (const sheet of document.styleSheets) {
-          try {
-            for (const r of sheet.cssRules) if (r.cssText && r.cssText.toLowerCase().includes('clip-' + 'path')) return true;
-          } catch (_) {}
-        }
-        return false;
-      },
-    };
   }
 
   // ================= 其余抽屉内容 =================

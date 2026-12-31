@@ -627,12 +627,14 @@ export class InteriorManager {
     for (const pf of photoFrames) {
       if (!pf || !pf.p || !pf.s) continue;
       pushBox(frameMat, pf.p[0], pf.p[1], pf.p[2], pf.s[0] + 0.12, pf.s[1] + 0.12, pf.s[2] || 0.06, pf.rotY || 0);
-      const press = (this.galleryEvidence || []).find(p=>p.id===pf.photoId);
-      const fn = press ? press.fn : this.getPhotoFn(pf.photoId);
-      if (fn) {
-        const tex = this._loadTex((press ? window.__GOLDMINE_PHOTO_BASE : pb) + encodeURIComponent(fn), root, 1, 1);
+      const indexedPhoto = this.photoIndex ? this.photoIndex.getById(pf.photoId) : null;
+      const press = !indexedPhoto && (this.galleryEvidence || []).find(p=>p.id===pf.photoId);
+      const fn = indexedPhoto ? indexedPhoto.fn : (press ? press.fn : this.getPhotoFn(pf.photoId));
+      const texUrl = indexedPhoto ? indexedPhoto.fullUrl : (fn ? ((press ? window.__GOLDMINE_PHOTO_BASE : pb) + encodeURIComponent(fn)) : null);
+      if (texUrl) {
+        const tex = this._loadTex(texUrl, root, 1, 1);
         tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
-        const pm = this._mat('photo_' + fn, { map: tex }, true);
+        const pm = this._mat('photo_' + (fn || pf.photoId), { map: tex }, true);
         // 照片框法线朝房间内：rotY 为正时 (sin, cos)，但若照片在 +Z 前墙 rotY=0 需面朝 -Z，做中心点朝向判断
         const dxC = (this._obCenterX(space) - pf.p[0]), dzC = (4.0 - pf.p[2]);
         let nX = Math.sin(pf.rotY || 0), nZ = Math.cos(pf.rotY || 0);

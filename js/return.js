@@ -1,20 +1,35 @@
-// 返校手记与童年奇遇（v42）。坐标为已有校园世界坐标，信件、种植、奇遇记录与落款仅存本机。
-import { makeMemories } from './return-scene.js?v=42';
-import { campusSounds } from './return-sounds.js?v=42';
+// 返校手记与童年奇遇（v43）。坐标为已有校园世界坐标，信件、种植、奇遇记录与落款仅存本机。
+import { makeMemories } from './return-scene.js?v=43';
+import { campusSounds } from './return-sounds.js?v=43';
 
 const spots = {
   home:    ['南坡街口', 521.5, 300, -.24, -.055, '头一回上南坡，谁帮你提的箱子？', 'GM004 GM012 GM010'],
-  shop:    ['南坡早点铺', 519, 296, .75, -.12, '“虽然吃不到叔的饼，但也要好好吃早饭。”', 'GM062 GM061 GM010'],
-  library: ['老图书馆', 768, -48, 0, .11, '靠窗那个位子，还有人吗？', 'GM003 GM042', '2014'],
+  shop:    ['南坡早点铺', 519, 296, .75, -.12, '“虽然吃不到叔的饼，但也要好好吃早饭。”', 'GM062'],
+  library: ['老图书馆', 768, -48, 0, .11, '靠窗那个位子，还有人吗？', 'GM003', '2014'],
   cinema:  ['青年影院', 768, -48, 0, .11, '散场以后，你们走的哪条路？', 'GM068 GM067 GM065', '2026'],
-  dorm:    ['半亩园', 484, -45, Math.PI, -.015, '熄灯以后，谁还在小声说话？', 'GM058 GM063 GM064'],
-  lake:    ['沫若湖', 143, -80, -.4, -.05, '绕了一圈又一圈，还舍不得回去。', 'P0127 P0115 GM086'],
-  gate:    ['西校门', 8, -18, -.36, .08, '后来，我们在校门口拍了最后一张合照。', 'GM001 GM013 P0246'],
+  dorm:    ['半亩园', 484, -45, Math.PI, -.015, '熄灯以后，谁还在小声说话？', 'GM058'],
+  lake:    ['沫若湖', 143, -80, -.4, -.05, '绕了一圈又一圈，还舍不得回去。', 'P0115 P0151 GM086'],
+  gate:    ['西校门', 8, -18, -.36, .08, '后来，我们在校门口拍了最后一张合照。', 'P0246 GM030 GM001'],
   class:   ['第一教学楼', 802, -220, 1.24, .14, '你还记得第一节课坐在哪一排吗？', 'GM005 GM002'],
-  canteen: ['二食堂', 603, -272, 1.44, .08, '毕业这么久，最想再吃一口什么？', 'GM009 GM057'],
-  garden:  ['山顶菜园', 810, 162, Math.PI, -.19, '在操场边，留下一棵属于你的树。', 'GM015 GM014'],
-  track:   ['主运动场', 806, 127, -1.05, .04, '那天的风，把毕业帽吹向了哪一边？', 'GM015 GM014'],
-  station: ['肖坝车站', 883, 470, -1.5, .09, '那天以为只是放了一个很长的暑假。', 'GM011 GM004'],
+  canteen: ['二食堂', 603, -272, 1.44, .08, '毕业这么久，最想再吃一口什么？', 'P0255 GM009 GM057'],
+  garden:  ['山顶菜园', 810, 162, Math.PI, -.19, '在操场边，留下一棵属于你的树。', ''],
+  track:   ['主运动场', 806, 127, -1.05, .04, '那天的风，把毕业帽吹向了哪一边？', 'P0254 GM015'],
+  station: ['肖坝车站', 883, 470, -1.5, .09, '那天以为只是放了一个很长的暑假。', 'P0154 P0157'],
+};
+
+const spotPhotoNotes = {
+  home: 'GM004 为 2008 年南坡街口；GM012、GM010 为南坡街巷与摊位记忆，不锁定具体门牌。',
+  shop: 'GM062 为南坡早餐铺实拍；干锅店 GM061 与小吃摊 GM010 已分归南坡餐饮故事。',
+  library: '保留 2000 年代老图书馆实拍 GM003；同址在 2026 年切换为青年影院。',
+  cinema: 'GM067、GM068 为影院礼堂内景；GM065 为 2018 年礼堂活动记录。',
+  dorm: 'GM058 为宿舍生活主题实拍（未注明具体楼栋）；芳林园室内照 GM063/GM064 已移归芳林园。',
+  lake: '主图采用沫若湖水面与文心岛实拍，骑行剪影 P0127 已归校道主题。',
+  gate: '主图采用西校门正面实拍，GM001 作早期广场沿革对照。',
+  class: 'GM005 原注 2006、画面印字 2011-05-14（待核）；GM002 为教学片区俯瞰。',
+  canteen: 'P0255 为食堂与生活区片区俯瞰，GM009/GM057 为食堂就餐题材。',
+  garden: '山顶菜园为校友互动虚构场景，不借用运动场历史照片作同址实证。',
+  track: 'P0254 为主运动场与看台实拍，GM015 为旧运动会回忆。',
+  station: '主图采用肖坝旅游车站站房实拍 P0154；P0157 站名与拍摄年代待进一步核实。',
 };
 
 const $ = id => document.getElementById(id);
@@ -429,17 +444,28 @@ export function installReturnBook(ctx) {
       $('rbName').value = state.tree?.name || '';
     } else {
       const s = spots[place];
-      const photos = s[6].split(' ').map(id => ui.visiblePhotos.find(p => p.id === id)).filter(Boolean);
-      if (!photos.length) { body.textContent = '这里暂时没有实拍。'; return; }
+      const pi = ui.photoIndex;
+      const ids = s[6] ? s[6].split(/\s+/).filter(Boolean) : [];
+      const photos = ids.map(id => (pi ? pi.getById(id) : ui.visiblePhotos.find(p => p.id === id))).filter(Boolean);
+      const noteText = spotPhotoNotes[place] || '';
+      if (!photos.length) {
+        body.innerHTML = `<div class="rbRow"><b>${s[0]}</b><small>互动纪念场景</small></div>
+          <p>${noteText || '这里为互动纪念场景，暂不附历史实拍。'}</p>
+          <h3>${s[5]}</h3>
+          <div class="rbRow"><button data-page="garden" class="rbPrimary">去照看三畦地</button><button data-page="mail">${state.letters[place] ? '读信' : '写封信'}</button></div>`;
+        return;
+      }
       const p = photos[index % photos.length];
-      body.innerHTML = `<div class="rbRow"><b>${s[0]}</b><button data-action="next">换一张　${index % photos.length + 1} / ${photos.length}</button></div>
-        <img id="rbPhoto" alt="校园实拍"><small id="rbCredit"></small><h3>${s[5]}</h3>
+      const pTitle = pi ? pi.formatTitle(p) : p.t;
+      const pDate = pi ? pi.formatDateLabel(p) : (p.y || '');
+      body.innerHTML = `<div class="rbRow"><b>${s[0]}</b>${photos.length > 1 ? `<button data-action="next">换一张　${index % photos.length + 1} / ${photos.length}</button>` : `<small>1 / 1</small>`}</div>
+        <img id="rbPhoto" alt="校园实拍"><small id="rbCredit"></small>${noteText ? `<small class="rb-photo-note" style="display:block;color:#7a6c5a;margin-top:4px;line-height:1.45">${noteText}</small>` : ''}<h3>${s[5]}</h3>
         <input id="rbReply" aria-label="明信片寄语" placeholder="写一句话，和眼前的校园一起留念" maxlength="38">
         <div class="rbRow"><button data-action="card" class="rbPrimary">保存今昔明信片</button><button data-page="mail">${state.letters[place] ? '读信' : '写封信'}</button>
         ${place === 'garden' ? '<button data-page="garden">种菜</button>' : ''}</div>`;
-      const im = $('rbPhoto'); im.alt = p.t; im.src = p.fullUrl;
+      const im = $('rbPhoto'); im.alt = pTitle; im.src = p.fullUrl;
       im.onerror = () => { im.onerror = null; im.src = p.thumbUrl; };
-      $('rbCredit').textContent = p.t + '　·　' + (p.credit || '成理工程时光影集');
+      $('rbCredit').textContent = `${pDate} · ${pTitle}　·　${p.credit || '成理工程时光影集'}`;
       $('rbReply').value = drafts['reply' + place] || '';
       $('rbReply').oninput = e => drafts['reply' + place] = e.target.value;
     }

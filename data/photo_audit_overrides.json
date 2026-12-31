@@ -1,0 +1,3366 @@
+{
+  "schema": "cdut-photo-audit-overrides-v1",
+  "version": "v43",
+  "regions": {
+    "west_gate": {
+      "name": "西校门与广场",
+      "x": -56,
+      "z": -7,
+      "cam": [
+        -96,
+        12,
+        -3
+      ],
+      "target": [
+        -56,
+        8,
+        -7
+      ]
+    },
+    "south_slope": {
+      "name": "南坡与礼士路街区",
+      "x": 540,
+      "z": 240,
+      "cam": [
+        522,
+        18,
+        304
+      ],
+      "target": [
+        544,
+        14,
+        210
+      ]
+    },
+    "moruo_lake": {
+      "name": "沫若湖与文心岛",
+      "x": 380,
+      "z": -165,
+      "cam": [
+        298,
+        28,
+        -108
+      ],
+      "target": [
+        404,
+        16,
+        -182
+      ]
+    },
+    "library_core": {
+      "name": "图书馆与中轴广场",
+      "x": 703.5,
+      "z": -113,
+      "cam": [
+        703.5,
+        36,
+        -42
+      ],
+      "target": [
+        703.5,
+        32,
+        -110
+      ]
+    },
+    "old_lib_cinema": {
+      "name": "老图书馆原址 / 青年影院",
+      "x": 765,
+      "z": -103,
+      "cam": [
+        730,
+        32,
+        -62
+      ],
+      "target": [
+        765,
+        31,
+        -103
+      ]
+    },
+    "museum_585": {
+      "name": "中国核聚变博物馆（585 旧址）",
+      "x": 650,
+      "z": -371,
+      "cam": [
+        692,
+        34,
+        -315
+      ],
+      "target": [
+        650,
+        26,
+        -371
+      ]
+    },
+    "teach_core": {
+      "name": "教学楼核心区",
+      "x": 838,
+      "z": -230,
+      "cam": [
+        792,
+        42,
+        -186
+      ],
+      "target": [
+        838,
+        32,
+        -230
+      ]
+    },
+    "track_area": {
+      "name": "主运动场与看台",
+      "x": 885,
+      "z": 95,
+      "cam": [
+        882,
+        46,
+        155
+      ],
+      "target": [
+        888,
+        30,
+        75
+      ]
+    },
+    "sports_east": {
+      "name": "东区球场与轮滑场片区",
+      "x": 957,
+      "z": -80,
+      "cam": [
+        926,
+        56,
+        6
+      ],
+      "target": [
+        957,
+        22,
+        -80
+      ]
+    },
+    "sports_indoor": {
+      "name": "室内体育场馆（馆名待证）",
+      "x": 890,
+      "z": -20,
+      "cam": null,
+      "target": null
+    },
+    "canteen_area": {
+      "name": "校园食堂片区",
+      "x": 570,
+      "z": -262,
+      "cam": [
+        618,
+        38,
+        -220
+      ],
+      "target": [
+        570,
+        22,
+        -262
+      ]
+    },
+    "banmu_yuan": {
+      "name": "半亩园宿舍区",
+      "x": 484,
+      "z": -45,
+      "cam": [
+        518,
+        36,
+        -10
+      ],
+      "target": [
+        484,
+        18,
+        -45
+      ]
+    },
+    "fanglin_yuan": {
+      "name": "芳林园宿舍区",
+      "x": 385,
+      "z": -285,
+      "cam": [
+        425,
+        40,
+        -245
+      ],
+      "target": [
+        385,
+        22,
+        -285
+      ]
+    },
+    "wanjing_yuan": {
+      "name": "万景园生活区",
+      "x": 690,
+      "z": 180,
+      "cam": [
+        660,
+        44,
+        220
+      ],
+      "target": [
+        690,
+        24,
+        180
+      ]
+    },
+    "dorm_area": {
+      "name": "学生宿舍生活（园区待核）",
+      "x": null,
+      "z": null,
+      "cam": null,
+      "target": null
+    },
+    "station_area": {
+      "name": "肖坝旅游车站",
+      "x": 941,
+      "z": 468,
+      "cam": [
+        932,
+        16,
+        526
+      ],
+      "target": [
+        941,
+        7,
+        468
+      ]
+    },
+    "conference_area": {
+      "name": "学术会议中心",
+      "x": 347.5,
+      "z": 159.5,
+      "cam": [
+        388,
+        28,
+        204
+      ],
+      "target": [
+        347.5,
+        22,
+        159.5
+      ]
+    },
+    "surroundings_lesw": {
+      "name": "乐山外国语学校周边",
+      "x": 160,
+      "z": 310,
+      "cam": [
+        160,
+        48,
+        365
+      ],
+      "target": [
+        160,
+        12,
+        305
+      ]
+    },
+    "campus_road": {
+      "name": "校园道路与林荫道",
+      "x": null,
+      "z": null,
+      "cam": null,
+      "target": null
+    },
+    "campus_life": {
+      "name": "校园活动与生活记忆",
+      "x": null,
+      "z": null,
+      "cam": null,
+      "target": null
+    }
+  },
+  "verifiedCameras": {
+    "cam_west_gate_front": {
+      "label": "西校门正面机位",
+      "era": "2026",
+      "pos": [
+        -96,
+        11,
+        -3
+      ],
+      "target": [
+        -56,
+        8,
+        -7
+      ],
+      "fov": 46,
+      "confidence": "verified",
+      "note": "对照 P0246 / P0019 / GM030 正面校名卧石、旗杆与双翼门架校准"
+    },
+    "cam_lib_front": {
+      "label": "新图书馆正面题名石机位",
+      "era": "2026",
+      "pos": [
+        703.5,
+        34,
+        -44
+      ],
+      "target": [
+        703.5,
+        33,
+        -110
+      ],
+      "fov": 48,
+      "confidence": "verified",
+      "note": "对照 P0249 / GM036 / 全景 13726911 校准"
+    },
+    "cam_lib_roof": {
+      "label": "新图书馆屋面俯瞰机位",
+      "era": "2026",
+      "pos": [
+        656,
+        78,
+        -54
+      ],
+      "target": [
+        703.5,
+        36,
+        -113
+      ],
+      "fov": 44,
+      "confidence": "verified",
+      "note": "对照 P0250 与航拍全景 13726912 校准"
+    },
+    "cam_track_stand": {
+      "label": "主运动场看台正面机位",
+      "era": "2026",
+      "pos": [
+        882,
+        42,
+        138
+      ],
+      "target": [
+        890,
+        32,
+        65
+      ],
+      "fov": 46,
+      "confidence": "verified",
+      "note": "对照 P0105 彩色看台与雨棚校准"
+    },
+    "cam_rink_aerial": {
+      "label": "东区轮滑场俯瞰机位",
+      "era": "2026",
+      "pos": [
+        926,
+        56,
+        6
+      ],
+      "target": [
+        957,
+        22,
+        -80
+      ],
+      "fov": 46,
+      "confidence": "verified",
+      "note": "对照 P0094 蓝色轮滑场航拍校准（2026 年代）"
+    }
+  },
+  "searchAliases": {
+    "一教": [
+      "第一教学楼",
+      "bld_t1",
+      "旧一教"
+    ],
+    "第一教学楼": [
+      "一教",
+      "bld_t1"
+    ],
+    "二教": [
+      "第二教学楼",
+      "bld_t2"
+    ],
+    "三教": [
+      "第三教学楼",
+      "bld_t3"
+    ],
+    "四教": [
+      "第四教学楼",
+      "bld_t4"
+    ],
+    "六教": [
+      "第六教学楼",
+      "bld_t6"
+    ],
+    "七教": [
+      "第七教学楼",
+      "bld_t7"
+    ],
+    "老馆": [
+      "老图书馆",
+      "青年影院",
+      "bld_cinema",
+      "GM003"
+    ],
+    "老图书馆": [
+      "老馆",
+      "青年影院",
+      "bld_cinema"
+    ],
+    "青年影院": [
+      "礼堂",
+      "老图书馆",
+      "老馆",
+      "bld_cinema"
+    ],
+    "西门": [
+      "西校门",
+      "校名石",
+      "成功广场",
+      "bld_gate_west_main"
+    ],
+    "南坡": [
+      "礼士路",
+      "好汉坡",
+      "肖坝",
+      "早点",
+      "干锅"
+    ],
+    "博物馆": [
+      "核聚变",
+      "585",
+      "HL-1",
+      "bld_museum"
+    ],
+    "585": [
+      "核聚变",
+      "博物馆",
+      "HL-1",
+      "bld_museum"
+    ],
+    "操场": [
+      "主运动场",
+      "田径场",
+      "看台",
+      "bld_track_main",
+      "bld_track_stand"
+    ],
+    "车站": [
+      "肖坝旅游车站",
+      "肖坝车站",
+      "bld_station_main"
+    ],
+    "会议中心": [
+      "学术会议中心",
+      "bld_conference"
+    ],
+    "沫若湖": [
+      "文心岛",
+      "溢流坝",
+      "湖畔"
+    ],
+    "轮滑场": [
+      "轮滑",
+      "bld_rink"
+    ]
+  },
+  "photoOverrides": {
+    "P0246": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "cameraId": "cam_west_gate_front",
+      "evidence": "2019年西校门正面实拍（双翼门架、卧石与旗杆）"
+    },
+    "GM004": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "high",
+      "evidence": "2008-09-10 南坡街口实拍（已移出肖坝车站）"
+    },
+    "GM010": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "南坡美食摊位，属南坡街区记忆，不锁定单栋门牌"
+    },
+    "GM001": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "pending",
+      "confidence": "medium",
+      "evidence": "已有折翼式门架，核时间，避免写成全新门型。"
+    },
+    "GM003": {
+      "bid": "bld_cinema",
+      "subjectIds": [
+        "bld_cinema"
+      ],
+      "regionId": "old_lib_cinema",
+      "relation": "building_confirmed",
+      "historicalBuilding": "老图书馆",
+      "confidence": "high",
+      "evidence": "2000年代老图书馆原址（现青年影院位置），按年代区分老馆与新馆"
+    },
+    "P0019": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "cameraId": "cam_west_gate_front",
+      "evidence": "2023年西校门正面实拍"
+    },
+    "P0115": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "evidence": "沫若湖水面与岸线全景，归沫若湖区域"
+    },
+    "P0227": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0206": {
+      "bid": "bld_t1",
+      "subjectIds": [
+        "bld_t1"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0249": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "cameraId": "cam_lib_front",
+      "evidence": "新图书馆题名石与正面外景"
+    },
+    "P0048": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "检查下列引用处，保留原图。图书馆草坪移出东家属区。"
+    },
+    "P0050": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "museum_585",
+      "relation": "pending",
+      "evidence": "红砖多层长楼与13726899广场黄楼及现锯齿顶展馆差异大，属585旧址历史建筑待核，暂不据此重建展馆立面"
+    },
+    "P0051": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0077": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "track_area",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "主运动场全景与看台"
+    },
+    "P0267": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0273": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "检查下列引用处，保留原图。肖坝路远景移出车站。"
+    },
+    "P0021": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0027": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0028": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0029": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0030": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0031": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "museum_585",
+      "relation": "pending",
+      "confidence": "medium",
+      "evidence": "与 GM032、P0049 的框架近似，查标牌再判科研楼。"
+    },
+    "P0032": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0036": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "pending",
+      "evidence": "原误挂二教且题名写一教，结合全景13726903核对蓝牌前先按教学区广场展示"
+    },
+    "P0037": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0038": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "pending",
+      "evidence": "实拍为白色综合楼，与二教黄墙外廊模型不符，先解除二教精确楼号待核"
+    },
+    "P0039": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "pending",
+      "evidence": "门廊与P0036高度相似却分挂二教与一教，核实蓝牌楼号前降为教学区待核"
+    },
+    "P0040": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0041": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0042": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0049": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "library_core",
+      "relation": "pending",
+      "evidence": "保持解绑；其白框柱廊与GM036相近，待复核正面标识与侧窗证据后再决定是否恢复图书馆关联"
+    },
+    "P0052": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0053": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0054": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0055": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0056": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0057": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0058": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0059": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0060": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0062": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "banmu_yuan",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0063": {
+      "bid": "bld_canteen2",
+      "subjectIds": [
+        "bld_canteen2"
+      ],
+      "regionId": "canteen_area",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0064": {
+      "bid": "bld_track_stand",
+      "subjectIds": [
+        "bld_track_stand"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0065": {
+      "bid": "bld_track_stand",
+      "subjectIds": [
+        "bld_track_stand"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0066": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0067": {
+      "bid": "bld_track_stand",
+      "subjectIds": [
+        "bld_track_stand"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0069": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0071": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0072": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0073": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0074": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0078": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "sports_indoor",
+      "relation": "theme",
+      "confidence": "high",
+      "evidence": "室内乒乓球，与露天篮排球场冲突；馆名待核"
+    },
+    "P0079": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "sports_indoor",
+      "relation": "theme",
+      "confidence": "high",
+      "evidence": "室内乒乓球球台与蓝色挡板，与露天球场冲突；馆名待核"
+    },
+    "P0080": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "sports_indoor",
+      "relation": "theme",
+      "confidence": "high",
+      "evidence": "室内乒乓球侧向球台与国旗，与露天球场冲突；馆名待核"
+    },
+    "P0081": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "sports_indoor",
+      "relation": "theme",
+      "confidence": "high",
+      "evidence": "室内羽毛球场地与球网，不可挂露天球场亦不凭空挂气膜馆/蓝顶馆"
+    },
+    "P0082": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "sports_indoor",
+      "relation": "theme",
+      "confidence": "high",
+      "evidence": "室内羽毛球馆，与露天球场冲突；馆名待核"
+    },
+    "P0083": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "sports_indoor",
+      "relation": "theme",
+      "confidence": "high",
+      "evidence": "室内羽毛球馆场地，与露天球场冲突；馆名待核"
+    },
+    "P0084": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "sports_east",
+      "relation": "theme",
+      "confidence": "high",
+      "evidence": "实拍为网球场（可见球网与发球区），原对象仅建篮球场；是否同址改建待核"
+    },
+    "P0085": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "sports_east",
+      "relation": "theme",
+      "confidence": "high",
+      "evidence": "实拍为网球场俯拍，与东区篮球场模型不符；解除具体楼栋绑定"
+    },
+    "P0086": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "sports_east",
+      "relation": "theme",
+      "confidence": "high",
+      "evidence": "实拍为围网足球场全景（可见球门与中圈），解除篮球场绑定"
+    },
+    "P0087": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "sports_east",
+      "relation": "theme",
+      "confidence": "high",
+      "evidence": "实拍为绿茵足球场与球门，解除篮球场绑定"
+    },
+    "P0088": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0089": {
+      "bid": "bld_court_east_grid",
+      "subjectIds": [
+        "bld_court_east_grid"
+      ],
+      "regionId": "sports_east",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0090": {
+      "bid": "bld_court_east_grid",
+      "subjectIds": [
+        "bld_court_east_grid"
+      ],
+      "regionId": "sports_east",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0091": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0092": {
+      "bid": "bld_track_stand",
+      "subjectIds": [
+        "bld_track_stand"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0093": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0094": {
+      "bid": "bld_rink",
+      "subjectIds": [
+        "bld_rink"
+      ],
+      "regionId": "sports_east",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "cameraId": "cam_rink_aerial",
+      "evidence": "2020s新建蓝色轮滑场航拍（仅2026年代可见）"
+    },
+    "P0095": {
+      "bid": "bld_rink_s04",
+      "subjectIds": [
+        "bld_rink_s04"
+      ],
+      "regionId": "sports_east",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0096": {
+      "bid": "bld_rink_s04",
+      "subjectIds": [
+        "bld_rink_s04"
+      ],
+      "regionId": "sports_east",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0097": {
+      "bid": "bld_rink_s04",
+      "subjectIds": [
+        "bld_rink_s04"
+      ],
+      "regionId": "sports_east",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0098": {
+      "bid": "bld_rink_s04",
+      "subjectIds": [
+        "bld_rink_s04"
+      ],
+      "regionId": "sports_east",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0099": {
+      "bid": "bld_rink_s04",
+      "subjectIds": [
+        "bld_rink_s04"
+      ],
+      "regionId": "sports_east",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0100": {
+      "bid": "bld_rink_s04",
+      "subjectIds": [
+        "bld_rink_s04"
+      ],
+      "regionId": "sports_east",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0105": {
+      "bid": "bld_track_stand",
+      "subjectIds": [
+        "bld_track_stand"
+      ],
+      "regionId": "track_area",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "cameraId": "cam_track_stand",
+      "evidence": "主运动场彩色看台与雨棚正面实拍"
+    },
+    "P0106": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0108": {
+      "bid": "bld_track_stand",
+      "subjectIds": [
+        "bld_track_stand"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0109": {
+      "bid": "bld_track_stand",
+      "subjectIds": [
+        "bld_track_stand"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0110": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0111": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0112": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0113": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0114": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0116": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0117": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0118": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0119": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_road",
+      "relation": "theme",
+      "evidence": "主体为银杏道，撤除具体廊亭名"
+    },
+    "P0120": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0121": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0122": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0123": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0124": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0125": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0126": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_road",
+      "relation": "theme",
+      "evidence": "实拍主体为校园巴士与林荫道，撤除沫若湖廊亭绑定并移出食堂浮标"
+    },
+    "P0127": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_road",
+      "relation": "theme",
+      "evidence": "实拍为暮色校道骑行剪影，未见湖面，撤除湖亭绑定并移出沫若湖手记"
+    },
+    "P0128": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "P0130": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0131": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0132": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0133": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0134": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0135": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0136": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0137": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0138": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0139": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0140": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "evidence": "主体为花卉特写，撤除具体廊亭名"
+    },
+    "P0141": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0142": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0143": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0144": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0145": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0146": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0147": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "evidence": "校园航拍全景，归区域视角而非单一廊亭"
+    },
+    "P0149": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0150": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0151": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "evidence": "沫若湖文心岛与跌水溢流坝，归沫若湖区域"
+    },
+    "P0152": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0153": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "pending",
+      "confidence": "medium",
+      "evidence": "大石阶与南门关系待核，勿锁定闸口。"
+    },
+    "P0154": {
+      "bid": "bld_station_main",
+      "subjectIds": [
+        "bld_station_main"
+      ],
+      "regionId": "station_area",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "肖坝旅游车站正立面波浪挑檐与蓝玻璃幕墙清晰可辨"
+    },
+    "P0155": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0156": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0157": {
+      "bid": "bld_station_main",
+      "subjectIds": [
+        "bld_station_main"
+      ],
+      "regionId": "station_area",
+      "relation": "pending",
+      "confidence": "medium",
+      "evidence": "站房辅证（站名与拍摄年代待核）"
+    },
+    "P0159": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0160": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0161": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "library_core",
+      "relation": "theme",
+      "evidence": "广场/活动画面不足以单独证明图书馆建筑本体，降为片区主题"
+    },
+    "P0162": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0163": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "library_core",
+      "relation": "theme",
+      "evidence": "局部/人物画面，降为图书馆片区主题"
+    },
+    "P0164": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "library_core",
+      "relation": "theme",
+      "evidence": "局部/活动画面，降为图书馆片区主题"
+    },
+    "P0165": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "library_core",
+      "relation": "theme",
+      "evidence": "局部/活动画面，降为图书馆片区主题"
+    },
+    "P0166": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "dorm_area",
+      "relation": "theme",
+      "evidence": "黄色宿舍楼前学生活动，无法确认具体园区，已移出文体馆/芳林园/万景园浮标"
+    },
+    "P0176": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0177": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "library_core",
+      "relation": "theme",
+      "evidence": "广场活动照无法证明图书馆本体，降为主题"
+    },
+    "P0178": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "library_core",
+      "relation": "theme",
+      "evidence": "广场活动照无法证明图书馆本体，降为主题"
+    },
+    "P0181": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0182": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0183": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0185": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0192": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "evidence": "2011年广场集会与红色拱门，无法证明图书馆，降为校园活动主题"
+    },
+    "P0194": {
+      "bid": "bld_track_stand",
+      "subjectIds": [
+        "bld_track_stand"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0195": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0196": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0197": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0198": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0199": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0200": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0201": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0202": {
+      "bid": "bld_track_stand",
+      "subjectIds": [
+        "bld_track_stand"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0211": {
+      "bid": "bld_t1",
+      "subjectIds": [
+        "bld_t1"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0212": {
+      "bid": "bld_t1",
+      "subjectIds": [
+        "bld_t1"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0213": {
+      "bid": "bld_t1",
+      "subjectIds": [
+        "bld_t1"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0216": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "pending",
+      "confidence": "medium",
+      "evidence": "街景不足以确定到住宅 01 栋。"
+    },
+    "P0221": {
+      "bid": "bld_canteen2",
+      "subjectIds": [
+        "bld_canteen2"
+      ],
+      "regionId": "canteen_area",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0222": {
+      "bid": "bld_conference",
+      "subjectIds": [
+        "bld_conference"
+      ],
+      "regionId": "conference_area",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "学术会议中心楼顶金字、雨棚与正立面实拍"
+    },
+    "P0223": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "banmu_yuan",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0224": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0225": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "pending",
+      "confidence": "medium",
+      "evidence": "林间台阶与闸口需分别定位。"
+    },
+    "P0226": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "湖景用沫若湖区域。花木、校园道路、人物及远景按主题分，廊亭须可辨。"
+    },
+    "P0228": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0229": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0230": {
+      "bid": "bld_t1",
+      "subjectIds": [
+        "bld_t1"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0231": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0232": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0233": {
+      "bid": "bld_canteen2",
+      "subjectIds": [
+        "bld_canteen2"
+      ],
+      "regionId": "canteen_area",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0235": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0237": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0238": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "banmu_yuan",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0239": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "banmu_yuan",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0240": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "wanjing_yuan",
+      "relation": "region",
+      "evidence": "实拍为万景园入口，不精确绑定中东部南段单栋"
+    },
+    "P0241": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "fanglin_yuan",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0242": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0243": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "surroundings_lesw",
+      "relation": "region",
+      "confidence": "high",
+      "evidence": "实拍主体为乐山外国语学校校门，原误挂西侧看台；保留周边片区，来源待补"
+    },
+    "P0244": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0245": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0247": {
+      "bid": "bld_school_stone_west",
+      "subjectIds": [
+        "bld_school_stone_west"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0248": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0250": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "cameraId": "cam_lib_roof",
+      "evidence": "新图书馆屋面采光天窗与设备房俯拍"
+    },
+    "P0251": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "新图书馆外观实拍"
+    },
+    "P0252": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "evidence": "沫若湖水面与岛岸，归沫若湖区域"
+    },
+    "P0253": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "canteen_area",
+      "relation": "pending",
+      "evidence": "原题名称食堂却挂后勤服务楼，降为片区待核沿革"
+    },
+    "P0254": {
+      "title": "主运动场看台与后方礼堂/体育馆屋顶远景",
+      "evidence": "原题名写‘蓝顶’，实拍屋顶偏浅色，改为中性描述；拍摄年份待复核"
+    },
+    "P0255": {
+      "bid": "bld_canteen2",
+      "subjectIds": [
+        "bld_canteen2"
+      ],
+      "regionId": "canteen_area",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0256": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "teach_core",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0257": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "evidence": "沫若湖滨水景致，归沫若湖区域"
+    },
+    "P0258": {
+      "bid": "bld_t6",
+      "subjectIds": [
+        "bld_t6"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "画面蓝牌‘6’清晰可辨，确认为第六教学楼"
+    },
+    "P0259": {
+      "bid": "bld_t7",
+      "subjectIds": [
+        "bld_t7"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "画面蓝牌‘7’清晰可辨，确认为第七教学楼"
+    },
+    "P0260": {
+      "bid": "bld_t4",
+      "subjectIds": [
+        "bld_t4"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "画面蓝牌‘4’清晰可辨，确认为第四教学楼"
+    },
+    "P0261": {
+      "bid": "bld_t1",
+      "subjectIds": [
+        "bld_t1"
+      ],
+      "regionId": "teach_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0262": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0263": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0264": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "P0265": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "检查下列引用处，保留原图。商铺照移出学校。"
+    },
+    "P0268": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0269": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0270": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0271": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0272": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "复查楼牌、门牌、院系及相邻建筑，未证实前不显示精确楼号。"
+    },
+    "P0274": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "主体可作为复核起点，仍需核实楼号、年代和拍摄方向。"
+    },
+    "GM012": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "南坡街巷，属南坡街区记忆，不锁定单栋门牌"
+    },
+    "GM005": {
+      "title": "旧一教建筑外观（原注 2006，画面日期 2011-05-14，待核）",
+      "sourceYear": "2006",
+      "stampDate": "2011-05-14",
+      "displayYear": "原注 2006 · 画面 2011-05-14（待核）",
+      "era": "undated",
+      "dateConflict": true,
+      "regionId": "teach_core",
+      "relation": "pending",
+      "evidence": "原注写2006，但照片右下角印字日期为2011-05-14；已去掉原题名‘照片时间戳2006’误述并保留双证据待核"
+    },
+    "GM013": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM014": {
+      "title": "老校区俯瞰全景（原注约 2008，画面日期 2007-11-28，待核）",
+      "sourceYear": "约2008",
+      "stampDate": "2007-11-28",
+      "displayYear": "原注约 2008 · 画面 2007-11-28（待核）",
+      "era": "2000_2009",
+      "dateConflict": true,
+      "regionId": "campus_life",
+      "relation": "region",
+      "evidence": "原注约2008，画面日期2007-11-28；暂称俯瞰而非已证航拍，已从运动场与山顶菜园同址证据中移除"
+    },
+    "GM008": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM009": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "canteen_area",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM020": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM021": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM023": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM061": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "high",
+      "evidence": "2021年南坡干锅店与店主寄语（移出早点铺，归南坡餐饮记忆）"
+    },
+    "GM062": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "south_slope",
+      "relation": "region",
+      "confidence": "high",
+      "evidence": "南坡早点铺实拍"
+    },
+    "GM002": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM006": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM007": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM011": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_road",
+      "relation": "theme",
+      "confidence": "high",
+      "evidence": "校园老道路与二路车（已移出肖坝车站）"
+    },
+    "GM015": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM016": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM017": {
+      "title": "早期室外体育课（原注 2006，画面日期 2007-03-30，待核）",
+      "sourceYear": "2006",
+      "stampDate": "2007-03-30",
+      "displayYear": "原注 2006 · 画面 2007-03-30（待核）",
+      "era": "2000_2009",
+      "dateConflict": true,
+      "regionId": "track_area",
+      "relation": "theme",
+      "evidence": "原图注2006，画面印字日期2007-03-30，保留双证据待核"
+    },
+    "GM018": {
+      "title": "早期篮球比赛（原注 2006，画面日期 2008-10-22，待核）",
+      "sourceYear": "2006",
+      "stampDate": "2008-10-22",
+      "displayYear": "原注 2006 · 画面 2008-10-22（待核）",
+      "era": "2000_2009",
+      "dateConflict": true,
+      "regionId": "sports_east",
+      "relation": "theme",
+      "evidence": "原图注2006，画面印字日期2008-10-22，保留双证据待核"
+    },
+    "GM019": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM022": {
+      "sourceYear": null,
+      "stampDate": null,
+      "displayYear": "年代待核（2000 级校友老照）",
+      "era": "undated",
+      "dateConflict": false,
+      "isOldEra": true,
+      "evidence": "‘2000级’为入学届别而非拍摄年份，已从年份字段分离并归入年代待核"
+    },
+    "GM024": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "官微西校门外观实拍"
+    },
+    "GM025": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "2021年西校门全景实拍"
+    },
+    "GM026": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "西校门广场实拍"
+    },
+    "GM027": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "西校门实拍"
+    },
+    "GM028": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "西校门实拍"
+    },
+    "GM029": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM030": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "西校门高角度全景（门翼、卧石、旗杆清晰可辨）"
+    },
+    "GM031": {
+      "bid": "bld_gate_west_main",
+      "subjectIds": [
+        "bld_gate_west_main"
+      ],
+      "regionId": "west_gate",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "西校门广场周边实拍"
+    },
+    "GM032": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "2024年新图书馆外观实拍"
+    },
+    "GM033": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "2022年新图书馆外观实拍"
+    },
+    "GM034": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "2019年新图书馆仰拍"
+    },
+    "GM036": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "2022年新图书馆黄昏外景（通高方框与后退玻璃清晰可辨）"
+    },
+    "GM037": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "2022年新图书馆夜景"
+    },
+    "GM038": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "2023年新图书馆大厅内景"
+    },
+    "GM039": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "2023年新图书馆阅览区"
+    },
+    "GM040": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "2025年新图书馆自习区"
+    },
+    "GM041": {
+      "bid": "bld_lib",
+      "subjectIds": [
+        "bld_lib"
+      ],
+      "regionId": "library_core",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "2019年新图书馆书架"
+    },
+    "GM042": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "library_core",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "2019年窗边自习阅览主题，已从2014老图书馆手记移出"
+    },
+    "GM043": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM044": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM045": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM046": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM047": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM048": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM049": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM050": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM051": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM052": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM053": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "canteen_area",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM054": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "canteen_area",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM055": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM056": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "canteen_area",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM057": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "canteen_area",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM058": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "dorm_area",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "宿舍生活主题照，未注明具体楼栋"
+    },
+    "GM059": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "canteen_area",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM060": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "canteen_area",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM063": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "fanglin_yuan",
+      "relation": "region",
+      "confidence": "high",
+      "evidence": "原注芳林园女生宿舍内景（已移出半亩园手记，仅证室内）"
+    },
+    "GM064": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "fanglin_yuan",
+      "relation": "region",
+      "confidence": "high",
+      "evidence": "原注芳林园女生宿舍内景（已移出半亩园手记，仅证室内）"
+    },
+    "GM065": {
+      "bid": "bld_cinema",
+      "subjectIds": [
+        "bld_cinema"
+      ],
+      "regionId": "old_lib_cinema",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "2018年礼堂活动内景，归入青年影院/礼堂（原硬编码移入纠错表）"
+    },
+    "GM066": {
+      "bid": "bld_cinema",
+      "subjectIds": [
+        "bld_cinema"
+      ],
+      "regionId": "old_lib_cinema",
+      "relation": "building_confirmed",
+      "confidence": "medium",
+      "evidence": "2018年礼堂活动内景，归入青年影院/礼堂（原硬编码移入纠错表）"
+    },
+    "GM067": {
+      "bid": "bld_cinema",
+      "subjectIds": [
+        "bld_cinema"
+      ],
+      "regionId": "old_lib_cinema",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "青年影院礼堂内景实拍（移出UI硬编码）"
+    },
+    "GM068": {
+      "bid": "bld_cinema",
+      "subjectIds": [
+        "bld_cinema"
+      ],
+      "regionId": "old_lib_cinema",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "青年影院礼堂观众席与舞台实拍（移出UI硬编码）"
+    },
+    "GM069": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM070": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM071": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM072": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM074": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "track_area",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "2019年运动场夕阳"
+    },
+    "GM075": {
+      "bid": "bld_track_main",
+      "subjectIds": [
+        "bld_track_main"
+      ],
+      "regionId": "track_area",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "2019年运动场日落"
+    },
+    "GM076": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM077": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM078": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "2023年中国核聚变博物馆标牌"
+    },
+    "GM079": {
+      "bid": "bld_museum",
+      "subjectIds": [
+        "bld_museum"
+      ],
+      "regionId": "museum_585",
+      "relation": "building_confirmed",
+      "confidence": "high",
+      "evidence": "2023年核聚变博物馆展厅"
+    },
+    "GM081": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "track_area",
+      "relation": "region",
+      "confidence": "medium",
+      "evidence": "2019年球场片区俯瞰，暂称俯瞰，不宣称与GM014同机位航拍"
+    },
+    "GM082": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM083": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM084": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM085": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM086": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "moruo_lake",
+      "relation": "region",
+      "confidence": "high",
+      "evidence": "2019年沫若湖石刻（区域定位，不强绑具体廊亭）"
+    },
+    "GM087": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM088": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM089": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM090": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM091": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM092": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM093": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM094": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM095": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM096": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM097": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM098": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM099": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM100": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM101": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM102": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM103": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM104": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM105": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM106": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM107": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM108": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM109": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM110": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM111": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM112": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM113": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM114": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM115": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM116": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM117": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM118": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM119": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM120": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM121": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    },
+    "GM122": {
+      "bid": null,
+      "subjectIds": [],
+      "regionId": "campus_life",
+      "relation": "theme",
+      "confidence": "medium",
+      "evidence": "保留主题。通用人像、花木、活动不强行挂建筑。"
+    }
+  },
+  "eraMarkerOverrides": {
+    "ed_01": {
+      "photoId": "P0246",
+      "photoNote": "2019 年西校门正面实拍参考（非 2014 年实拍）"
+    },
+    "ed_02": {
+      "photoId": "P0249",
+      "photoNote": "新图书馆题名石与外观（区别于 2014 年老图书馆）"
+    },
+    "ed_03": {
+      "photoId": "GM078",
+      "photoNote": "核聚变博物馆标识实拍；P0050 为 585 早期红砖长楼，立面沿革另核"
+    },
+    "ed_04": {
+      "photoId": null,
+      "photoNote": "已移出原宿舍活动照 P0166；文体馆大跨度外景待校友补图，暂纯文字说明"
+    },
+    "ed_05": {
+      "photoId": "P0077",
+      "photoNote": "2021 年主运动场实拍参考"
+    },
+    "ed_06": {
+      "photoId": "P0094",
+      "photoNote": "已由主操场照替换为蓝色轮滑场实拍（2026 新貌）"
+    },
+    "ed_07": {
+      "photoId": "P0098",
+      "photoNote": "已由主操场照替换为轮滑场看台与边界实拍"
+    },
+    "ed_08": {
+      "photoId": "P0238",
+      "photoNote": "宿舍上床下桌内景示意（具体园区待核）"
+    },
+    "ed_09": {
+      "photoId": "P0063",
+      "photoNote": "已移出巴士照 P0126，改为 2022 年食堂明档窗口实拍（具体楼栋待核）"
+    },
+    "ed_10": {
+      "photoId": "P0115",
+      "title": "沫若湖岸：湖光与水边绿径",
+      "photoNote": "P0115 仅作沫若湖岸线实拍，湖岸花廊原址位置待核"
+    },
+    "ed_14": {
+      "photoId": "P0267",
+      "photoNote": "南坡街区风貌参考，不锁定具体单栋"
+    },
+    "ed_15": {
+      "photoId": "P0154",
+      "photoNote": "已移出肖坝路远景 P0273，改为肖坝旅游车站站房实拍"
+    },
+    "ed_16": {
+      "photoId": null,
+      "photoNote": "已移出冒菜铺 P0265；乐山外国语学校周边实拍待补证，暂纯文字展示"
+    },
+    "ed_17": {
+      "photoId": null,
+      "photoNote": "已移出图书馆草坪 P0048；东家属区实拍待补证，暂纯文字展示"
+    },
+    "ed_22": {
+      "photoId": "P0019",
+      "photoNote": "2023 年西校门广场全景（仅示意校门风貌，非门禁设备特写）"
+    },
+    "ed_24": {
+      "photoId": "P0077",
+      "photoNote": "主运动场实拍配图，不含展馆内部实景"
+    },
+    "ed_27": {
+      "photoId": "P0255",
+      "photoNote": "已移出巴士照 P0126，改为食堂与生活区片区俯瞰"
+    },
+    "ed_28": {
+      "photoId": "P0019",
+      "photoNote": "2023 年西校门广场实拍"
+    },
+    "ed_32": {
+      "photoId": "P0077",
+      "photoNote": "主田径场实拍"
+    },
+    "ed_33": {
+      "photoId": "GM063",
+      "photoNote": "2018 年芳林园宿舍室内实拍（仅证室内，外墙待补证）"
+    },
+    "ed_34": {
+      "photoId": "P0240",
+      "photoNote": "已由宿舍活动照替换为万景园入口实拍"
+    },
+    "ed_35": {
+      "photoId": "P0267",
+      "photoNote": "南坡沿街片区参考，单栋编号待核"
+    },
+    "ed_36": {
+      "photoId": "P0051",
+      "photoNote": "核聚变装置展品实拍，历史年份另验"
+    },
+    "ed_37": {
+      "photoId": null,
+      "photoNote": "已移出冒菜铺 P0265；周边学校片区实拍待补证，暂纯文字展示"
+    }
+  },
+  "compareOverrides": {
+    "cx_01": {
+      "mode": "slider",
+      "kindLabel": "同机位近景对照（已按卧石/旗杆/台阶复核）",
+      "calibration": {
+        "controlPoints": 4,
+        "verifyPoints": 2,
+        "maxDiagErrorPct": 2.4,
+        "refs": [
+          "校名卧石左端",
+          "校名卧石右端",
+          "中轴旗杆根部",
+          "门前台阶前沿"
+        ]
+      },
+      "note": "两图均为西校门正面实拍，按卧石两端、中轴旗杆根部与门前台阶复核透视吻合（偏差 < 3%），开放滑块并支持切换并排。"
+    },
+    "cp_01": {
+      "mode": "sidebyside",
+      "kindLabel": "同地异角对照",
+      "note": "旧照为看台侧向视角，新照为看台正面视角，默认并排展示以防透视错觉。"
+    },
+    "cp_02": {
+      "mode": "sidebyside",
+      "kindLabel": "同题并排（运动会）",
+      "note": "旧照为跳远场地，新照为运动场集会全景，属同场地不同活动主题。"
+    },
+    "cp_03": {
+      "mode": "sidebyside",
+      "kindLabel": "同地异角（地面 vs 俯拍）",
+      "note": "旧照为 2013 地面起跑，新照 P0088 为高空俯拍弯道局部，默认并排对照。"
+    },
+    "cx_02": {
+      "mode": "sidebyside",
+      "kindLabel": "建筑沿革（异楼并排）",
+      "note": "旧照为 2019 第六教学楼蓝牌 6 外廊，新照为 2020 教学楼群仰视，非同一栋同机位。"
+    },
+    "cx_03": {
+      "mode": "sidebyside",
+      "kindLabel": "空间并排（食堂大厅 vs 窗口）",
+      "note": "分别反映就餐大厅与明档窗口两面，是否同一食堂待补证。"
+    },
+    "cx_04": {
+      "mode": "sidebyside",
+      "kindLabel": "同馆分区并排",
+      "note": "旧照为主展厅环形装置陈列区，新照为科普互动体验区，属馆内不同分区。"
+    },
+    "gm_gate": {
+      "mode": "sidebyside",
+      "kindLabel": "同地沿革（老校门 → 西校门）",
+      "note": "旧照已有折翼门架特征，拍摄年份与门翼改造史待核，不宣称推倒重建，默认并排。"
+    },
+    "gm_lib": {
+      "mode": "sidebyside",
+      "kindLabel": "功能沿革（异址：老馆 → 新馆）",
+      "note": "2000 年代老图书馆与现新图书馆不在同一选址，另新增「老图书馆原址 → 青年影院」同址对照。"
+    },
+    "gm_lib_site": {
+      "mode": "sidebyside",
+      "isNewPair": true,
+      "chip": "老馆原址→影院",
+      "title": "老图书馆原址 → 青年影院（同址沿革）",
+      "bid": "bld_cinema",
+      "oldPhotoId": "GM003",
+      "newPhotoId": "GM068",
+      "oldYear": "2000s",
+      "newYear": "2020s",
+      "oldLabel": "2000年代 · 老图书馆外观（原址）",
+      "newLabel": "青年影院礼堂内景（原址改建后；外景待校友补图）",
+      "kindLabel": "同址沿革（外观 vs 室内）",
+      "note": "同一块校园选址：2014 年前为老图书馆，后来改造为青年影院；因现缺青年影院正面外景实拍，暂以内景配对并注明待补外景。"
+    },
+    "gm_nanpo": {
+      "mode": "sidebyside",
+      "kindLabel": "街区故事（2008 街口 → 2021 商铺）",
+      "note": "左为 2008-09-10 南坡街口实拍，右为 2021 南坡干锅店店主寄语，属街区人文故事而非同机位。"
+    },
+    "gm_aerial": {
+      "mode": "sidebyside",
+      "title": "老校区俯瞰 → 球场片区俯瞰（俯瞰组照）",
+      "oldYear": "原注约2008（画面2007-11-28）",
+      "newYear": "2019",
+      "oldLabel": "老校区俯瞰（原注约 2008，画面日期 2007-11-28，待核）",
+      "newLabel": "2019 年运动场与教学楼片区俯瞰",
+      "kindLabel": "俯瞰组照（异机位异范围）",
+      "note": "GM014 画面印字 2007-11-28，暂称俯瞰而非已证实航拍；GM081 主体为球场片区，两图不属同机位航拍。"
+    }
+  }
+}
