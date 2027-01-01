@@ -1,26 +1,26 @@
-import { installReturnBook } from './return.js?v=43';
-import {libraryWalk} from './library-walk.js?v=43';
-import {installBuildingLOD} from './building-lod.js?v=43';
+import { installReturnBook } from './return.js?v=45';
+import {libraryWalk} from './library-walk.js?v=45';
+import {installBuildingLOD} from './building-lod.js?v=45';
 // 成理工程 · 时光影集 v43 主入口（统一照片索引 + 无 WebGL 影集优先降级 + 地标与室内精修 + 双向联动与性能优化）
-import { finishLandscape, lakeReflection } from './landscape.js?v=43';
+import { finishLandscape, lakeReflection } from './landscape.js?v=45';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=43';
-import { CampusBuilder } from './campus.js?v=43';
-import { CameraController, isPortraitMobile } from './controls.js?v=43';
-import { InteriorManager } from './interiors.js?v=43';
-import { CampusLife } from './life.js?v=43';
-import { PanoViewer } from './pano.js?v=44';
-import { LandmarkManager } from './landmarks.js?v=43';
-import { UISystem, escapeHtml } from './ui.js?v=44';
-import { PhotoIndex } from './photo-index.js?v=43';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=43';
-import { CampusAtmosphere } from './atmosphere.js?v=43';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=43';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=43';
-import { CampusParkourSystem } from './parkour.js?v=43';
-import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=43';
-import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=43';
-import { MultiplayerUI } from './multiplayer-ui.js?v=43';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=45';
+import { CampusBuilder } from './campus.js?v=45';
+import { CameraController, isPortraitMobile } from './controls.js?v=45';
+import { InteriorManager } from './interiors.js?v=45';
+import { CampusLife } from './life.js?v=45';
+import { PanoViewer } from './pano.js?v=45';
+import { LandmarkManager } from './landmarks.js?v=45';
+import { UISystem, escapeHtml } from './ui.js?v=45';
+import { PhotoIndex } from './photo-index.js?v=45';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=45';
+import { CampusAtmosphere } from './atmosphere.js?v=45';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=45';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=45';
+import { CampusParkourSystem } from './parkour.js?v=45';
+import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=45';
+import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=45';
+import { MultiplayerUI } from './multiplayer-ui.js?v=45';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -2293,11 +2293,47 @@ async function boot() {
     };
   }
 
+  // ---------------- 热门动漫主角校园彩蛋（v44：23 位精雕角色 + 篮球/网球实战，严格按需懒加载、0 新增纹理、冷启 0 开销） ----------------
+  let animeCameos = null;
+  let animeCameosPromise = null;
+  function ensureAnimeCameos() {
+    if (animeCameos) return Promise.resolve(animeCameos);
+    if (!animeCameosPromise) {
+      animeCameosPromise = import('./anime-cameos.js?v=45').then(({ CdutetcAnimeCameos }) => {
+        animeCameos = new CdutetcAnimeCameos({
+          worldRoot,
+          bundle,
+          initialEnabled: returnBook ? !!returnBook.getChildhoodState().fantasy : true,
+          isBlocked: (x, z, pad = 0.32) => campus.blocksWalk(x, z, pad),
+          groundYAt: (x, z) => camCtrl.getWalkSurfaceY(x, z),
+          getWeather: () => currentWeather,
+          cullDist: mobile ? 115 : 155,
+          highAltCutoff: 170,
+        });
+        return animeCameos;
+      }).catch((err) => {
+        animeCameosPromise = null;
+        console.warn('ANIME_CAMEOS_LOAD_FAILED', err);
+        return null;
+      });
+    }
+    return animeCameosPromise;
+  }
+  function setAnimeEnabled(on) {
+    if (animeCameos) animeCameos.setEnabled(!!on);
+  }
+  function getAnimeCameosInstance() {
+    return animeCameos;
+  }
+
   // ---------------- 初始机位与首屏（默认进入 2011–2014 昔日母校记忆，顶栏可自助切换至 2026 今日母校） ----------------
   returnBook = installReturnBook({
     camCtrl, worldRoot, ui, campus, guideSystem, markerRoot, switchMode, applyEra, applyWeather,
     atmosphere, scene, sun, hemi, renderer, camera, parkourSystem, setPureView, groundAt, openPostcard,
     weather: () => currentWeather,
+    ensureAnimeCameos,
+    setAnimeEnabled,
+    getAnimeCameos: getAnimeCameosInstance,
   });
   applyWeather('summer');
   applyEra('2014');
@@ -2373,6 +2409,14 @@ async function boot() {
     life.modeIsWalk = (camCtrl.mode === 'walk');
     lifeRefXZ.x = camCtrl.walkPos.x; lifeRefXZ.z = camCtrl.walkPos.z;
     life.update(dt, elapsed, lifeRefXZ, camera.position);
+    const fantasyOn = returnBook ? !!returnBook.getChildhoodState().fantasy : true;
+    if (fantasyOn && window.__SCENE_READY && !animeCameos && !animeCameosPromise && (camCtrl.mode === 'walk' || camera.position.y < 165)) {
+      ensureAnimeCameos();
+    }
+    if (animeCameos) {
+      if (animeCameos.enabled !== fantasyOn) animeCameos.setEnabled(fantasyOn);
+      if (fantasyOn) animeCameos.update(dt, elapsed, camCtrl.mode === 'walk' ? lifeRefXZ : camera.position, camera.position);
+    }
     campus.updateWeatherParticles(dt, camera.position);
     const inWalkNow = camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active;
     if (inWalkNow) updateShadowFrustum(false);
@@ -3153,6 +3197,30 @@ async function boot() {
     refreshInteractiveMarkers, get currentWeather() { return currentWeather; },
     triggerWalkJump: () => camCtrl.triggerWalkJump(),
     getWalkControlsState: () => camCtrl.getWalkControlsState(),
+    ensureAnimeCameos,
+    getAnimeCameos: () => animeCameos ? animeCameos.getSnapshot() : { enabled: returnBook ? !!returnBook.getChildhoodState().fantasy : true, loaded: false, count: 23, builtCount: 0, actors: [] },
+    focusAnimeCameo: async (id, dist = 3.0, sideOffset = 0.45) => {
+      const ac = await ensureAnimeCameos();
+      if (!ac) return null;
+      if (interiors.current) exitInterior();
+      if (panoViewer.active) closePanoProper();
+      returnBook.setFantasy(true);
+      ac.setEnabled(true);
+      const a = ac.ensureBuiltById(id);
+      if (!a) return null;
+      const p = ac.getActorWorldPose(a);
+      ac.update(0.016, elapsed, { x: p.x, z: p.z }, { x: p.x, y: p.y + 1.5, z: p.z });
+      const p2 = ac.getActorWorldPose(a);
+      const fx = Math.sin(p2.yaw), fz = Math.cos(p2.yaw);
+      const rx = Math.cos(p2.yaw), rz = -Math.sin(p2.yaw);
+      const camPos = [p2.x + fx * dist + rx * sideOffset, p2.y + 1.32, p2.z + fz * dist + rz * sideOffset];
+      const camTgt = [p2.x, p2.y + 0.92, p2.z];
+      window.__setPresetView(camPos, camTgt, 46);
+      ac.update(0.016, elapsed, { x: p2.x, z: p2.z }, camera.position);
+      renderer.render(scene, camera);
+      return { id, name: a.def.name, series: a.def.series, place: a.def.place, pos: [p2.x, p2.y, p2.z] };
+    },
+    teleportToAnime: (id) => returnBook.teleportToAnime(id),
   };
   window.__openPostcard = (opts) => openPostcard(opts || {});
   window.__exportPostcardDataURL = () => {

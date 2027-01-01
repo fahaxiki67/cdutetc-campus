@@ -1,6 +1,6 @@
 // 返校手记与童年奇遇（v43）。坐标为已有校园世界坐标，信件、种植、奇遇记录与落款仅存本机。
-import { makeMemories } from './return-scene.js?v=43';
-import { campusSounds } from './return-sounds.js?v=43';
+import { makeMemories } from './return-scene.js?v=45';
+import { campusSounds } from './return-sounds.js?v=45';
 
 const spots = {
   home:    ['南坡街口', 521.5, 300, -.24, -.055, '头一回上南坡，谁帮你提的箱子？', 'GM004 GM012 GM010'],
@@ -39,6 +39,32 @@ const day = 86400000;
 const crops = ['土豆', '向日葵', '西瓜'];
 const GRAD_EGG_QUOTE = '那天以为只是放了一个很长的暑假。';
 
+const ANIME_CAMEO_LIST = [
+  { id: 'sakuragi', name: '樱木花道',         series: '灌篮高手',     place: '东区标准篮球场（实战打球）' },
+  { id: 'ryoma',    name: '越前龙马',         series: '网球王子',     place: '主运动场西半圆（实战网球）' },
+  { id: 'luffy',    name: '蒙奇·D·路飞',     series: '海贼王',       place: '西校门西物大道' },
+  { id: 'doraemon', name: '哆啦A梦',         series: '哆啦A梦',      place: '西物大道迎宾段' },
+  { id: 'nobita',   name: '野比大雄',         series: '哆啦A梦',      place: '西物大道迎宾段' },
+  { id: 'shinchan', name: '野原新之助',       series: '蜡笔小新',     place: '西校门林荫通道' },
+  { id: 'naruto',   name: '漩涡鸣人',         series: '火影忍者',     place: '第一教学楼中轴大道' },
+  { id: 'sasuke',   name: '宇智波佐助',       series: '火影忍者',     place: '第一教学楼中轴大道' },
+  { id: 'conan',    name: '江户川柯南',       series: '名侦探柯南',   place: '沫若湖西堤步道' },
+  { id: 'goku',     name: '孙悟空',           series: '龙珠',         place: '晨曦路球场西大道' },
+  { id: 'ultraman', name: '初代奥特曼',       series: '奥特曼',       place: '教学区中轴大道南段' },
+  { id: 'go_seiba', name: '星马豪',           series: '四驱兄弟',     place: '晨曦路运动场西线（四驱奔跑）' },
+  { id: 'retsu',    name: '星马烈',           series: '四驱兄弟',     place: '晨曦路运动场西线（四驱奔跑）' },
+  { id: 'saitama',  name: '埼玉',             series: '一拳超人',     place: '南坡礼士路林荫道' },
+  { id: 'tanjiro',  name: '灶门炭治郎',       series: '鬼灭之刃',     place: '半亩园西物大道' },
+  { id: 'nezuko',   name: '灶门祢豆子',       series: '鬼灭之刃',     place: '半亩园西物大道' },
+  { id: 'yugi',     name: '武藤游戏',         series: '游戏王',       place: '图书馆与影院前坪' },
+  { id: 'ash',      name: '小智',             series: '精灵宝可梦',   place: '图书馆西侧大道' },
+  { id: 'edward',   name: '爱德华·艾尔利克',   series: '钢之炼金术师', place: '教学区南侧广场路' },
+  { id: 'alphonse', name: '阿尔冯斯·艾尔利克', series: '钢之炼金术师', place: '教学区南侧广场路' },
+  { id: 'maoxing',  name: '刘昴星（小当家）',  series: '中华小当家',   place: '二食堂门口问学路' },
+  { id: 'inuyasha', name: '犬夜叉',           series: '犬夜叉',       place: '沫若湖南岸步道' },
+  { id: 'kagome',   name: '日暮戈薇',         series: '犬夜叉',       place: '沫若湖南岸步道' },
+];
+
 function entryDisplayName(u) {
   return u.kind === 'digimon' ? `${u.meta.kidName} & ${u.meta.monName}` : u.meta.name;
 }
@@ -48,13 +74,14 @@ function entryBadge(u) {
 
 export function installReturnBook(ctx) {
   const { camCtrl: c, ui, campus, guideSystem, markerRoot, applyEra, applyWeather, switchMode, renderer, scene, camera, openPostcard } = ctx;
-  let state = { letters: {}, beds: [null, null, null], tree: null, fantasy: true, seen: [] };
+  let state = { letters: {}, beds: [null, null, null], tree: null, fantasy: true, seen: [], seenAnime: [] };
   try {
     const data = JSON.parse(localStorage.getItem(key));
     if (data?.letters && Array.isArray(data.beds) && data.beds.length === 3) Object.assign(state, data);
   } catch {}
   state.fantasy = state.fantasyChoice !== false;
   if (!Array.isArray(state.seen)) state.seen = [];
+  if (!Array.isArray(state.seenAnime)) state.seenAnime = [];
 
   const sound = campusSounds();
   const dialog = document.createElement('dialog');
@@ -106,6 +133,14 @@ export function installReturnBook(ctx) {
     if (!id) return;
     if (!state.seen.includes(id)) {
       state.seen.push(id);
+      save();
+    }
+  }
+
+  function markAnimeSeen(id) {
+    if (!id) return;
+    if (!state.seenAnime.includes(id)) {
+      state.seenAnime.push(id);
       save();
     }
   }
@@ -292,6 +327,62 @@ export function installReturnBook(ctx) {
     return true;
   }
 
+  async function teleportToAnime(animeId) {
+    dialog.close();
+    ctx.setPureView(false);
+    closeChildhoodCard();
+    if (!state.fantasy) {
+      state.fantasyChoice = state.fantasy = true;
+      ctx.setAnimeEnabled?.(true);
+      save();
+    }
+    if (c.mode !== 'walk') switchMode('walk');
+    if (!art) art = makeMemories(ctx, state);
+    art.root.visible = true;
+    if (art.getStats().eggModal) exitWestGateEgg(false);
+    if (art.getStats().photoEntryId) art.exitPairPhoto();
+
+    const ac = ctx.ensureAnimeCameos ? await ctx.ensureAnimeCameos() : null;
+    if (!ac) return false;
+    ac.setEnabled(true);
+    const a = ac.ensureBuiltById(animeId);
+    if (!a) return false;
+    const p = ac.getActorWorldPose(a);
+    const isCourt = a.def.role === 'bball' || a.def.role === 'tennis';
+    let tx, tz;
+    if (a.def.role === 'bball') {
+      // 站在东区标准篮球场南侧边线观赛位，直面樱木花道与篮筐
+      const w = ac._localToWorld(ac.bballCourt, (ac.bballCourt.leftRimX + ac.bballCourt.rightRimX) * 0.5 - 3.5, 7.6);
+      tx = w.x; tz = w.z;
+    } else if (a.def.role === 'tennis') {
+      // 站在主运动场西半圆网球场南侧边线观赛位，直面越前龙马、球网与发球机
+      const w = ac._localToWorld(ac.tennisCourt, ac.tennisCourt.cx + 0.6, 5.8);
+      tx = w.x; tz = w.z;
+    } else {
+      const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+      const standDist = 3.2;
+      tx = p.x + fx * standDist; tz = p.z + fz * standDist;
+      if (campus.blocksWalk(tx, tz)) { tx = p.x - fx * standDist; tz = p.z - fz * standDist; }
+      if (campus.blocksWalk(tx, tz)) { tx = p.x + fz * standDist; tz = p.z - fx * standDist; }
+      if (campus.blocksWalk(tx, tz)) { tx = p.x - fz * standDist; tz = p.z + fx * standDist; }
+    }
+    const faceToUnit = Math.atan2(tx - p.x, tz - p.z);
+    if (isCourt) {
+      c._resetWalkSprint();
+      const gy = Math.max(c.getWalkSurfaceY(tx, tz), p.y);
+      c.walkPos.set(tx, gy + 1.68, tz);
+      c.walkYaw = c.walkYawTarget = c.avatarYaw = faceToUnit;
+      c.resetWalkOrbit();
+    } else {
+      c.teleportTo(tx, tz, faceToUnit);
+    }
+    c.pitch = c.pitchTarget = -0.05;
+    c._applyWalkCamera();
+    markAnimeSeen(animeId);
+    nextCheck = 0;
+    return true;
+  }
+
   chPill.addEventListener('click', () => {
     if (!art) return;
     if (nearbyState.nearEgg) {
@@ -302,6 +393,8 @@ export function installReturnBook(ctx) {
       renderChildhoodCard(nearbyState.entry);
     } else if (nearbyState.following) {
       renderChildhoodCard(nearbyState.following);
+    } else {
+      open('childhood');
     }
   });
 
@@ -397,6 +490,7 @@ export function installReturnBook(ctx) {
     } else if (page === 'childhood') {
       if (!art) art = makeMemories(ctx, state);
       const seenSet = new Set(state.seen);
+      const seenAnimeSet = new Set(state.seenAnime);
       const digiHtml = art.digimonUnits.map(u => {
         const met = seenSet.has(u.id);
         return `<button class="rbDexItem ${met ? 'met' : ''}" data-meet="${u.id}">
@@ -411,7 +505,15 @@ export function installReturnBook(ctx) {
           <span class="dex-go">${met ? '✓ 已遇' : '前往'} ↗</span>
         </button>`;
       }).join('');
-      body.innerHTML = `${toggle('fantasy', '童年奇遇 · 开关', `已遇见 ${state.seen.length} / 12 组伙伴，关闭立即恢复纯粹写实校园。`, state.fantasy)}
+      const animeHtml = ANIME_CAMEO_LIST.map(a => {
+        const met = seenAnimeSet.has(a.id);
+        return `<button class="rbDexItem ${met ? 'met' : ''}" data-meet-anime="${a.id}">
+          <span class="dex-main"><b>${a.name}</b><small>${a.series} · ${a.place}</small></span>
+          <span class="dex-go">${met ? '✓ 已遇' : '前往'} ↗</span>
+        </button>`;
+      }).join('');
+      body.innerHTML = `${toggle('fantasy', '童年奇遇 · 开关', `经典伙伴 ${state.seen.length} / 12 · 动漫彩蛋 ${state.seenAnime.length} / ${ANIME_CAMEO_LIST.length}，关闭立即恢复纯粹写实校园。`, state.fantasy)}
+        <div class="rbDexSec"><b>热门动漫主角彩蛋（${ANIME_CAMEO_LIST.length} 位 · 全校漫步与球场实战）</b><div class="rbDexGrid">${animeHtml}</div></div>
         <div class="rbDexSec"><b>数码宝贝搭档（8 组 · 校园分区漫步）</b><div class="rbDexGrid">${digiHtml}</div></div>
         <div class="rbDexSec"><b>神奇宝贝伙伴（4 位 · 标志地标守候）</b><div class="rbDexGrid">${pokeHtml}</div></div>
         <button class="rbEggCard" data-action="westgate-egg">
@@ -419,7 +521,7 @@ export function installReturnBook(ctx) {
           <strong>去合影 →</strong>
         </button>`;
     } else if (page === 'prefs') {
-      body.innerHTML = toggle('fantasy', '童年幻想', '八位被选召的孩子与数码宝贝在校园八大片区散步，皮卡丘与初代御三家在标志地标守候，走近可聊天、同行与拍 3:4 合影。', state.fantasy) +
+      body.innerHTML = toggle('fantasy', '童年幻想', '23 位热门动漫主角（含东区篮球场樱木花道与主运动场越前龙马）、8 组初代数码宝贝与 4 位神奇宝贝活跃在校园各处，关闭可恢复纯粹写实校园。', state.fantasy) +
         toggle('sound', '校园原声', '合成的湖水、夏蝉、球场和雨声，随地点与天气变化。', sound.enabled) +
         toggle('coins', '跑酷和收集', '显示金币、跳跃键、图鉴与向导标记，保留以往进度。', coins) +
         `<p>自动步速从散步开始，1.5 秒后正常行走，4 秒后达到 3 倍速。点击摇杆上方的按钮可以锁定步速。</p>
@@ -508,10 +610,11 @@ export function installReturnBook(ctx) {
 
   dialog.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    const { page: tab, action, go, meet, plant, clear } = b.dataset;
+    const { page: tab, action, go, meet, meetAnime, plant, clear } = b.dataset;
     if (tab) { page = tab; draw(); return; }
     if (go) { visit(go); return; }
     if (meet) { teleportToEntry(meet); return; }
+    if (meetAnime) { await teleportToAnime(meetAnime); return; }
     if (plant) {
       const [i, type] = plant.split(',').map(Number); state.beds[i] = { type, at: Date.now() };
       art?.refresh(); draw(); save('种好了。到山顶看看新芽吧。'); return;
@@ -539,6 +642,7 @@ export function installReturnBook(ctx) {
       case 'next': index++; draw(); break;
       case 'fantasy':
         state.fantasyChoice = state.fantasy = !state.fantasy;
+        ctx.setAnimeEnabled?.(state.fantasy);
         if (!state.fantasy) {
           closeChildhoodCard();
           chPill.hidden = true;
@@ -601,8 +705,12 @@ export function installReturnBook(ctx) {
     const uiBlocked = pure || dialog.open || !!ui.activePanel || !!c.orbit;
     nearbyState = art.getNearbyChildhood();
 
-    // 自动记录自然遇见的伙伴
+    // 自动记录自然遇见的伙伴与动漫彩蛋
     if (nearbyState.entry && nearbyState.dist < 5.6) markSeen(nearbyState.entry.id);
+    const acInst = state.fantasy ? ctx.getAnimeCameos?.() : null;
+    const nearbyAnime = (!nearbyState.entry && !nearbyState.nearEgg && !nearbyState.following && acInst)
+      ? acInst.getNearbyActor(x, z, 5.2) : null;
+    if (nearbyAnime) markAnimeSeen(nearbyAnime.def.id);
 
     story.hidden = !dusk || uiBlocked || locked;
     here.hidden = !near || uiBlocked || coins || locked;
@@ -627,6 +735,10 @@ export function installReturnBook(ctx) {
       chPill.hidden = false;
     } else if (nearbyState.following) {
       chPill.textContent = `🚶 ${entryDisplayName(nearbyState.following)} 正在同行 · 点此道别`;
+      chPill.classList.toggle('raised', !here.hidden);
+      chPill.hidden = false;
+    } else if (nearbyAnime) {
+      chPill.textContent = `✨ 偶遇 ${nearbyAnime.def.name}（${nearbyAnime.def.series}）`;
       chPill.classList.toggle('raised', !here.hidden);
       chPill.hidden = false;
     } else {
@@ -654,6 +766,7 @@ export function installReturnBook(ctx) {
     isCameraLocked: () => !!(art && art.isCameraLocked()),
     setFantasy: (on) => {
       state.fantasyChoice = state.fantasy = !!on;
+      ctx.setAnimeEnabled?.(state.fantasy);
       if (!state.fantasy) {
         closeChildhoodCard(); chPill.hidden = true; chPhotoBar.hidden = true;
         if (art?.getStats().eggModal) exitWestGateEgg(false);
@@ -663,6 +776,7 @@ export function installReturnBook(ctx) {
       return state.fantasy;
     },
     teleportToEntry,
+    teleportToAnime,
     enterWestGateEgg,
     exitWestGateEgg,
     openCardFor: (id) => {
@@ -685,6 +799,8 @@ export function installReturnBook(ctx) {
       fantasy: state.fantasy,
       seenCount: state.seen.length,
       seen: state.seen.slice(),
+      seenAnimeCount: state.seenAnime.length,
+      seenAnime: state.seenAnime.slice(),
       stats: art ? art.getStats() : { builtDigimon: 0, builtPokemon: 0, totalEntries: 12, followingId: null, photoEntryId: null, eggActive: false, eggModal: false },
     }),
   };
