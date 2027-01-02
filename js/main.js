@@ -1,31 +1,31 @@
-import { installReturnBook } from './return.js?v=46';
-import {libraryWalk} from './library-walk.js?v=46';
-import {installBuildingLOD} from './building-lod.js?v=46';
+import { installReturnBook } from './return.js?v=47';
+import {libraryWalk} from './library-walk.js?v=47';
+import {installBuildingLOD} from './building-lod.js?v=47';
 // 成理工程 · 时光影集 v43 主入口（统一照片索引 + 无 WebGL 影集优先降级 + 地标与室内精修 + 双向联动与性能优化）
-import { finishLandscape, lakeReflection } from './landscape.js?v=46';
+import { finishLandscape, lakeReflection } from './landscape.js?v=47';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=46';
-import { CampusBuilder } from './campus.js?v=46';
-import { CameraController, isPortraitMobile } from './controls.js?v=46';
-import { InteriorManager } from './interiors.js?v=46';
-import { CampusLife } from './life.js?v=46';
-import { PanoViewer } from './pano.js?v=46';
-import { LandmarkManager } from './landmarks.js?v=46';
-import { UISystem, escapeHtml } from './ui.js?v=46';
-import { PhotoIndex } from './photo-index.js?v=46';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=46';
-import { CampusAtmosphere } from './atmosphere.js?v=46';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=46';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=46';
-import { CampusParkourSystem } from './parkour.js?v=46';
-import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=46';
-import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=46';
-import { MultiplayerUI } from './multiplayer-ui.js?v=46';
-import { buildCampusRealismDetails } from './realism-details.js?v=46';
-import { createTimeCycleController } from './time-cycle.js?v=46';
-import { createImmersiveRouteGuide } from './route-guide-v2.js?v=46';
-import { createArchiveAndNanpoModule } from './archive-nanpo.js?v=46';
-import { createAlumniFeaturesModule } from './alumni-features.js?v=46';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=47';
+import { CampusBuilder } from './campus.js?v=47';
+import { CameraController, isPortraitMobile } from './controls.js?v=47';
+import { InteriorManager } from './interiors.js?v=47';
+import { CampusLife } from './life.js?v=47';
+import { PanoViewer } from './pano.js?v=47';
+import { LandmarkManager } from './landmarks.js?v=47';
+import { UISystem, escapeHtml } from './ui.js?v=47';
+import { PhotoIndex } from './photo-index.js?v=47';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=47';
+import { CampusAtmosphere } from './atmosphere.js?v=47';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=47';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=47';
+import { CampusParkourSystem } from './parkour.js?v=47';
+import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=47';
+import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=47';
+import { MultiplayerUI } from './multiplayer-ui.js?v=47';
+import { buildCampusRealismDetails } from './realism-details.js?v=47';
+import { createTimeCycleController } from './time-cycle.js?v=47';
+import { createImmersiveRouteGuide } from './route-guide-v2.js?v=47';
+import { createArchiveAndNanpoModule } from './archive-nanpo.js?v=47';
+import { createAlumniFeaturesModule } from './alumni-features.js?v=47';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -2344,8 +2344,9 @@ async function boot() {
   function setWide(on) {
     document.body.classList.toggle('campus-wide', on);
     wideBtn.setAttribute('aria-pressed', String(on));
-    wideBtn.title = on ? '退出宽景' : '宽景';
+    wideBtn.title = on ? '退出宽屏沉浸' : '切换宽屏沉浸视口';
     window.scrollTo(0, 0);
+    resizeStage();
   }
   wideBtn.addEventListener('click', () => setWide(!document.body.classList.contains('campus-wide')));
   document.addEventListener('keydown', e => {
@@ -2449,7 +2450,7 @@ async function boot() {
   function ensureAnimeCameos() {
     if (animeCameos) return Promise.resolve(animeCameos);
     if (!animeCameosPromise) {
-      animeCameosPromise = import('./anime-cameos.js?v=46').then(({ CdutetcAnimeCameos }) => {
+      animeCameosPromise = import('./anime-cameos.js?v=47').then(({ CdutetcAnimeCameos }) => {
         animeCameos = new CdutetcAnimeCameos({
           worldRoot,
           bundle,

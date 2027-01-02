@@ -105,7 +105,7 @@ export function installBuildingLOD({ campus, camera, bundle, worldRoot, isMobile
   let gltfLoaderPromise = null;
   function getLoader() {
     if (!gltfLoaderPromise) {
-      gltfLoaderPromise = import('../vendor/loaders/GLTFLoader.js?v=46')
+      gltfLoaderPromise = import('../vendor/loaders/GLTFLoader.js?v=47')
         .then(m => new m.GLTFLoader());
     }
     return gltfLoaderPromise;

@@ -1,8 +1,8 @@
 // UI 与交互系统（v43）：统一照片索引驱动 313 张影集、12 组今昔对照（已校准滑块 + 默认并排）、四轨弹幕、双曲真实音乐、小地图、红章/校史长廊/路线与无 WebGL 降级可用
 import * as THREE from 'three';
-import { cleanText, cleanIntKey } from './text_utils.js?v=46';
-import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=46';
-import { PhotoIndex } from './photo-index.js?v=46';
+import { cleanText, cleanIntKey } from './text_utils.js?v=47';
+import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=47';
+import { PhotoIndex } from './photo-index.js?v=47';
 
 const SENSITIVE_WORDS = ['傻逼', '傻叉', '白痴', '弱智', '废物', '垃圾人', '滚蛋', '骗子', '赌博', '博彩', '代考', '代写论文', '色情', '裸体', '辱骂', '艹', '草泥马', 'tmd', 'sb', 'cnm'];
 
@@ -509,21 +509,13 @@ export class UISystem {
   placeMusicBarResponsive() {
     const mb = document.getElementById('musicBar');
     const mobileMusicSlot = document.getElementById('mobileMusicSlot');
-    const campusHead = document.querySelector('#view-campus .campus-head');
     const searchForm = document.getElementById('searchForm');
     const gallerySearchSlot = document.getElementById('gallerySearchSlot');
     const headerTools = document.getElementById('headerTools');
     const isSmall = window.matchMedia('(max-width: 860px), (max-width: 980px) and (max-height: 500px)').matches;
-    if (mb && mobileMusicSlot && campusHead) {
-      if (isSmall) {
-        if (mb.parentElement !== mobileMusicSlot) {
-          mb.classList.add('in-mobile-header');
-          mobileMusicSlot.appendChild(mb);
-        }
-      } else if (mb.parentElement !== campusHead) {
-        mb.classList.remove('in-mobile-header');
-        campusHead.appendChild(mb);
-      }
+    if (mb && mobileMusicSlot) {
+      mb.classList.toggle('in-mobile-header', isSmall);
+      if (mb.parentElement !== mobileMusicSlot) mobileMusicSlot.appendChild(mb);
     }
     if (searchForm && gallerySearchSlot && headerTools) {
       if (isSmall) {
@@ -651,15 +643,31 @@ export class UISystem {
         this.switchView('gallery');
       });
     }
-    // 暖纸 / 暗房风格切换
+    // 江山白 / 山城夜航风格切换
     const themeBtn = document.getElementById('themeBtn');
     if (themeBtn) {
       themeBtn.addEventListener('click', () => {
         const cur = document.body.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
         const next = cur === 'dark' ? 'light' : 'dark';
         document.body.setAttribute('data-theme', next);
-        themeBtn.textContent = next === 'dark' ? '暖纸' : '暗房';
+        themeBtn.textContent = next === 'dark' ? '☀ 江山白' : '🌙 夜航';
       });
+    }
+    // 漫游时 5 秒无操作自动轻度隐退顶部 HUD，触碰即恢复
+    const walkHudEl = document.getElementById('walkHud');
+    const stageEl = document.getElementById('stage');
+    if (walkHudEl && stageEl) {
+      let hudIdleTimer = null;
+      const wakeHud = () => {
+        walkHudEl.classList.remove('hud-idle');
+        if (hudIdleTimer) clearTimeout(hudIdleTimer);
+        hudIdleTimer = setTimeout(() => {
+          if (!walkHudEl.classList.contains('hidden')) walkHudEl.classList.add('hud-idle');
+        }, 5500);
+      };
+      for (const ev of ['pointerdown', 'pointermove', 'keydown', 'touchstart']) {
+        stageEl.addEventListener(ev, wakeHud, { passive: true });
+      }
     }
     // 手机端页眉「⋯ 更多」收折低频工具菜单
     const moreWrap = document.getElementById('headerMoreWrap');

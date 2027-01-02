@@ -1,11 +1,11 @@
 // 成理工程 · 返校手记与童年奇遇 3D 场景引擎（v42）
 // 保留原南坡橘猫/沫若湖大黄狗/早点铺/山顶菜园/毕业傍晚光影；
 // 全面升级为 8 组精雕初代数码宝贝搭档 + 4 位精雕初代神奇宝贝与精灵球 + 短同行/并肩合影/西校门全员大合影彩蛋（严格 0 新增 WebGL 纹理、按需惰性构建单例复用）
-import { wanderers } from './companions.js?v=46';
+import { wanderers } from './companions.js?v=47';
 import * as T from 'three';
-import { makePerson } from './people.js?v=46';
-import { DIGIMON_PAIRS, buildDigimonPair } from './digimon-cast.js?v=46';
-import { POKEMON_LANDMARKS, buildPokemonSculpt, buildPokeballSculpt } from './pokemon-cast.js?v=46';
+import { makePerson } from './people.js?v=47';
+import { DIGIMON_PAIRS, buildDigimonPair } from './digimon-cast.js?v=47';
+import { POKEMON_LANDMARKS, buildPokemonSculpt, buildPokeballSculpt } from './pokemon-cast.js?v=47';
 
 // 西校门前开阔广场全员 20 位 + 精灵球列队参数（已实测 0 建筑/0 步行/0 水体碰撞）
 // 西校门门楼中心 (12, -31), rot = -0.55；列队面向西南 (normal = (-0.5227, 0.8525))，背后正对红褐西校门
