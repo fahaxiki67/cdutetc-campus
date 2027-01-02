@@ -1,10 +1,10 @@
 // 成理工程 3D 校园 · 零费用轻量多人在线同屏引擎（支持 Supabase Realtime 原生 WebSocket 与通用 WS 中转）
 // 默认单机零连接、0 新增三角面、0 新增纹理；仅在漫步态主动开启在线后建连并按需复用 people.js 角色网格。
 import * as THREE from 'three';
-import { makePerson, poseWalk, guideProxy } from './people.js?v=49';
-import { WALK_ROLES } from './avatar.js?v=49';
-import { cleanText, countForbiddenTerms } from './text_utils.js?v=49';
-import { filterSensitive } from './ui.js?v=49';
+import { makePerson, poseWalk, guideProxy } from './people.js?v=50';
+import { WALK_ROLES } from './avatar.js?v=50';
+import { cleanText, countForbiddenTerms } from './text_utils.js?v=50';
+import { filterSensitive } from './ui.js?v=50';
 
 export const MULTIPLAYER_CONFIG = {
   provider: 'supabase', // 'supabase' | 'ws'

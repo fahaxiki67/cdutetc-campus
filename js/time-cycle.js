@@ -152,9 +152,11 @@ export function createTimeCycleController(ctx) {
 
   // 缓存场景中需要随昼夜调光的窗户与路灯材质
   const trackedWindowMats = [];
+  const trackedTeachingWinMats = [];
   const trackedLampMats = [];
   const trackedStallLampMats = [];
   let matsScanned = false;
+  let lightsOutPhase = 0;
 
   function scanSceneLightMaterials() {
     if (matsScanned) return;
@@ -165,10 +167,11 @@ export function createTimeCycleController(ctx) {
       root.traverse((obj) => {
         if (!obj.isMesh || !obj.material) return;
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        const nm = (obj.name || '').toLowerCase();
+        const isTeaching = /bld_t[1-8]|teaching|classroom|lab/.test(nm);
         for (const m of mats) {
           if (!m || seen.has(m) || !m.emissive) continue;
           seen.add(m);
-          const nm = (obj.name || '').toLowerCase();
           const hasEm = m.emissiveMap || (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b > 0.05));
           if (!hasEm) continue;
           const baseI = typeof m.emissiveIntensity === 'number' ? m.emissiveIntensity : 0.2;
@@ -177,7 +180,9 @@ export function createTimeCycleController(ctx) {
           } else if (baseI >= 1.0 && !m.emissiveMap) {
             trackedStallLampMats.push({ mat: m, baseI });
           } else if (m.emissiveMap || (baseI > 0.03 && baseI < 0.3)) {
-            trackedWindowMats.push({ mat: m, baseI });
+            const rec = { mat: m, baseI, isTeaching };
+            trackedWindowMats.push(rec);
+            if (isTeaching) trackedTeachingWinMats.push(rec);
           }
         }
       });
@@ -188,8 +193,15 @@ export function createTimeCycleController(ctx) {
 
   function applyEmissiveBoost(nightFactor, warmLamp) {
     scanSceneLightMaterials();
-    for (const item of trackedWindowMats) {
-      item.mat.emissiveIntensity = item.baseI + nightFactor * 1.15;
+    for (let i = 0; i < trackedWindowMats.length; i++) {
+      const item = trackedWindowMats[i];
+      let mult = 1.0;
+      if (lightsOutPhase > 0.01) {
+        // 22:00 晚归逐栋熄灯：教学楼及约半数公共楼宇窗灯柔和渐暗，宿舍与夜灯保持温暖明亮
+        const batchTurnOff = item.isTeaching || (i % 3 === 0);
+        if (batchTurnOff) mult = Math.max(0.08, 1.0 - lightsOutPhase * 0.92);
+      }
+      item.mat.emissiveIntensity = (item.baseI + nightFactor * 1.15) * mult;
     }
     for (const item of trackedLampMats) {
       item.mat.emissiveIntensity = item.baseI + warmLamp * 1.85;
@@ -197,6 +209,12 @@ export function createTimeCycleController(ctx) {
     for (const item of trackedStallLampMats) {
       item.mat.emissiveIntensity = item.baseI + warmLamp * 1.35;
     }
+  }
+
+  function setLightsOutPhase(k = 0) {
+    lightsOutPhase = Math.max(0, Math.min(1, Number(k) || 0));
+    applyEmissiveBoost(state.nightFactor, state.warmLamp);
+    return lightsOutPhase;
   }
 
   const _c1 = new THREE.Color();
@@ -417,6 +435,7 @@ export function createTimeCycleController(ctx) {
       isWeekend: state.isWeekend,
       nightFactor: state.nightFactor,
       mistFactor: state.mistFactor,
+      lightsOutPhase,
     };
   }
 
@@ -425,6 +444,7 @@ export function createTimeCycleController(ctx) {
     setSlot,
     setWeekend,
     setAutoCycle,
+    setLightsOutPhase,
     reapplyAfterWeather,
     update,
     getState,

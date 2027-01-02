@@ -1,8 +1,8 @@
 // UI 与交互系统（v43）：统一照片索引驱动 313 张影集、12 组今昔对照（已校准滑块 + 默认并排）、四轨弹幕、双曲真实音乐、小地图、红章/校史长廊/路线与无 WebGL 降级可用
 import * as THREE from 'three';
-import { cleanText, cleanIntKey } from './text_utils.js?v=49';
-import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=49';
-import { PhotoIndex } from './photo-index.js?v=49';
+import { cleanText, cleanIntKey } from './text_utils.js?v=50';
+import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=50';
+import { PhotoIndex } from './photo-index.js?v=50';
 
 const SENSITIVE_WORDS = ['傻逼', '傻叉', '白痴', '弱智', '废物', '垃圾人', '滚蛋', '骗子', '赌博', '博彩', '代考', '代写论文', '色情', '裸体', '辱骂', '艹', '草泥马', 'tmd', 'sb', 'cnm'];
 

@@ -13,17 +13,17 @@
 <meta property="og:url" content="https://fahaxiki67.github.io/cdutetc-campus/">
 <meta name="twitter:card" content="summary_large_image">
 <title>成理工程 · 3D 山地数字校园</title>
-<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=49">
-<link rel="apple-touch-icon" href="./og-cover.jpg?v=49">
-<link rel="stylesheet" href="./css/main.css?v=49">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg?v=50">
+<link rel="apple-touch-icon" href="./og-cover.jpg?v=50">
+<link rel="stylesheet" href="./css/main.css?v=50">
 <script type="importmap">
 {
   "imports": {
-    "three": "./vendor/three.module.js?v=49"
+    "three": "./vendor/three.module.js?v=50"
   }
 }
 </script>
-<link rel="stylesheet" href="./css/return.css?v=49">
+<link rel="stylesheet" href="./css/return.css?v=50">
 </head>
 <body data-theme="light">
 <div id="app">
@@ -66,13 +66,22 @@
               </form>
               <div class="ht-group-title">校友专题与实测档案</div>
               <div class="ht-grid">
-                <button id="btnArchiveModal" type="button" class="btn-soft ht-accent" title="查看地形高程、卫星叠加与全校核实台账">📐 还原档案</button>
+                <button id="btnOneDayRoute" type="button" class="btn-soft ht-accent" title="从 06:40 沫若湖晨雾到 22:00 教学楼逐栋熄灯，7 站重温成理一天">🌅 重返成理一天</button>
+                <button id="btnPersonalYearbook" type="button" class="btn-soft ht-accent" title="按入学年份生成我的成理专属回忆册与高清纪念卡">📖 我的回忆册</button>
+                <button id="btnArchiveModal" type="button" class="btn-soft" title="查看地形高程、卫星叠加与全校核实台账">📐 还原档案</button>
                 <button id="btnNanpoFood" type="button" class="btn-soft" title="那些年，我们在南坡吃过的东西">🍜 南坡记忆</button>
                 <button id="btnSnackShopHeader" type="button" class="btn-soft" title="用跑酷金币逛南坡夜市与东门巷买乐山小吃">🍢 南坡小吃铺</button>
                 <button id="btnCohortShare" type="button" class="btn-soft" title="生成你的同届校友专属返校页">🎓 我的届别</button>
                 <button id="btnMemoryMap" type="button" class="btn-soft" title="校友校园记忆地图，留下一句话">📍 记忆地图</button>
                 <button id="btnGradFilm" type="button" class="btn-soft" title="一键生成你的毕业纪念短片">🎬 毕业短片</button>
                 <button id="btnModelContribute" type="button" class="btn-soft btn-contribute" title="传校园实拍照片，帮我们完善 3D 模型">📷 补图建校</button>
+              </div>
+              <div class="ht-group-title">画面质量（自动按帧率调节 / 手动锁定）</div>
+              <div id="cdutQualityGrid" class="ht-grid ht-grid-4" role="group" aria-label="画面质量档位">
+                <button type="button" class="btn-soft active" data-quality="auto">自动</button>
+                <button type="button" class="btn-soft" data-quality="low">省电</button>
+                <button type="button" class="btn-soft" data-quality="medium">均衡</button>
+                <button type="button" class="btn-soft" data-quality="high">高清</button>
               </div>
               <div class="ht-group-title">站内工具</div>
               <div class="ht-grid ht-grid-3">
@@ -422,6 +431,6 @@
   <!-- 10 位校园向导非侵入暖纸对话卡片 -->
   <div id="npcBubble" class="npc-bubble hidden"></div>
 </div>
-<script type="module" src="./js/main.js?v=49"></script>
+<script type="module" src="./js/main.js?v=50"></script>
 </body>
 </html>

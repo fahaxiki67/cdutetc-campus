@@ -1,33 +1,36 @@
-import { installReturnBook } from './return.js?v=49';
-import {libraryWalk} from './library-walk.js?v=49';
-import {installBuildingLOD} from './building-lod.js?v=49';
+import { installReturnBook } from './return.js?v=50';
+import {libraryWalk} from './library-walk.js?v=50';
+import {installBuildingLOD} from './building-lod.js?v=50';
 // 成理工程 · 时光影集 v43 主入口（统一照片索引 + 无 WebGL 影集优先降级 + 地标与室内精修 + 双向联动与性能优化）
-import { finishLandscape, lakeReflection } from './landscape.js?v=49';
+import { finishLandscape, lakeReflection } from './landscape.js?v=50';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=49';
-import { CampusBuilder } from './campus.js?v=49';
-import { CameraController, isPortraitMobile } from './controls.js?v=49';
-import { InteriorManager } from './interiors.js?v=49';
-import { CampusLife } from './life.js?v=49';
-import { PanoViewer } from './pano.js?v=49';
-import { LandmarkManager } from './landmarks.js?v=49';
-import { UISystem, escapeHtml } from './ui.js?v=49';
-import { PhotoIndex } from './photo-index.js?v=49';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=49';
-import { CampusAtmosphere } from './atmosphere.js?v=49';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=49';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=49';
-import { CampusParkourSystem } from './parkour.js?v=49';
-import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=49';
-import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=49';
-import { MultiplayerUI } from './multiplayer-ui.js?v=49';
-import { buildCampusRealismDetails } from './realism-details.js?v=49';
-import { createTimeCycleController } from './time-cycle.js?v=49';
-import { createImmersiveRouteGuide } from './route-guide-v2.js?v=49';
-import { createArchiveAndNanpoModule } from './archive-nanpo.js?v=49';
-import { createAlumniFeaturesModule } from './alumni-features.js?v=49';
-import { createCampusSoundscape } from './soundscape.js?v=49';
-import { createSnackShopSystem } from './snack-shop.js?v=49';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=50';
+import { CampusBuilder } from './campus.js?v=50';
+import { CameraController, isPortraitMobile } from './controls.js?v=50';
+import { InteriorManager } from './interiors.js?v=50';
+import { CampusLife } from './life.js?v=50';
+import { PanoViewer } from './pano.js?v=50';
+import { LandmarkManager } from './landmarks.js?v=50';
+import { UISystem, escapeHtml } from './ui.js?v=50';
+import { PhotoIndex } from './photo-index.js?v=50';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=50';
+import { CampusAtmosphere } from './atmosphere.js?v=50';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=50';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=50';
+import { CampusParkourSystem } from './parkour.js?v=50';
+import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=50';
+import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=50';
+import { MultiplayerUI } from './multiplayer-ui.js?v=50';
+import { buildCampusRealismDetails } from './realism-details.js?v=50';
+import { createTimeCycleController } from './time-cycle.js?v=50';
+import { createImmersiveRouteGuide } from './route-guide-v2.js?v=50';
+import { createArchiveAndNanpoModule } from './archive-nanpo.js?v=50';
+import { createAlumniFeaturesModule } from './alumni-features.js?v=50';
+import { createCampusSoundscape } from './soundscape.js?v=50';
+import { createSnackShopSystem } from './snack-shop.js?v=50';
+import { safeGet, safeSet, isStorageAvailable } from './safe-storage.js?v=50';
+import { installCdutetcWelcomeCard } from './welcome-card.js?v=50';
+import { buildDormLaundryV50 } from './campus-smoke-v50.js?v=50';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -233,15 +236,97 @@ async function boot() {
   const mobile = isPortraitMobile();
   const quality = mobile ? 'low' : 'high';
   let renderer;
+  let rendererCreateCount = 0;
   try {
     renderer = new THREE.WebGLRenderer({
       canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance',
     });
+    rendererCreateCount += 1;
   } catch (err) {
     show3DFallback('当前浏览器未开启 WebGL 或显卡受限（' + String((err && err.message) || err) + '）。您仍可完整浏览时光影集、搜索照片、收藏与查看今昔对照。');
     return;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+
+  // v50 四档动态画质自适应控制器（auto / low / medium / high，严格守住 <=1.5 手机显存红线，低帧降档/高帧回升/手动锁定）
+  const QUALITY_KEY = 'cdutetc_quality_mode_v50';
+  const qualityCtrl = {
+    mode: ['auto', 'low', 'medium', 'high'].includes(safeGet(QUALITY_KEY, 'auto')) ? safeGet(QUALITY_KEY, 'auto') : 'auto',
+    tier: 0,
+    emaFps: 55,
+    lowStreak: 0,
+    highStreak: 0,
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+    allowLakeRefl: true,
+    lakeSkip: 1,
+    applyTier(t) {
+      this.tier = Math.max(0, Math.min(2, Number(t) || 0));
+      const maxDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      if (this.tier === 0) {
+        this.pixelRatio = maxDpr;
+        this.allowLakeRefl = true;
+        this.lakeSkip = 1;
+      } else if (this.tier === 1) {
+        this.pixelRatio = Math.min(maxDpr, 1.25);
+        this.allowLakeRefl = true;
+        this.lakeSkip = 2;
+      } else {
+        this.pixelRatio = 1.0;
+        this.allowLakeRefl = false;
+        this.lakeSkip = 4;
+      }
+      renderer.setPixelRatio(this.pixelRatio);
+    },
+    setMode(m) {
+      const valid = ['auto', 'low', 'medium', 'high'].includes(m) ? m : 'auto';
+      this.mode = valid;
+      safeSet(QUALITY_KEY, valid);
+      this.lowStreak = 0;
+      this.highStreak = 0;
+      if (valid === 'high') this.applyTier(0);
+      else if (valid === 'medium') this.applyTier(1);
+      else if (valid === 'low') this.applyTier(2);
+      else this.applyTier(this.tier);
+      document.querySelectorAll('#cdutQualityGrid button[data-quality]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.quality === valid);
+      });
+      return this.getState();
+    },
+    sampleFps(fps) {
+      const f = Math.max(1, Math.min(120, Number(fps) || 60));
+      this.emaFps = this.emaFps * 0.85 + f * 0.15;
+      if (this.mode !== 'auto') return this.getState();
+      if (f < 24) {
+        this.lowStreak += 1;
+        this.highStreak = 0;
+        if (this.lowStreak >= 6 && this.tier < 2) {
+          this.applyTier(this.tier + 1);
+          this.lowStreak = 0;
+        }
+      } else if (f >= 48) {
+        this.highStreak += 1;
+        this.lowStreak = 0;
+        if (this.highStreak >= 12 && this.tier > 0) {
+          this.applyTier(this.tier - 1);
+          this.highStreak = 0;
+        }
+      } else {
+        this.lowStreak = Math.max(0, this.lowStreak - 1);
+        this.highStreak = Math.max(0, this.highStreak - 1);
+      }
+      return this.getState();
+    },
+    getState() {
+      return {
+        mode: this.mode,
+        tier: this.tier,
+        pr: Number(this.pixelRatio.toFixed(2)),
+        refl: this.allowLakeRefl ? 1 : 0,
+        skip: this.lakeSkip,
+        emaFps: Math.round(this.emaFps),
+      };
+    },
+  };
+  qualityCtrl.setMode(qualityCtrl.mode);
   renderer.setSize(initSz.w, initSz.h, false);
   // 仅静态建筑与树冠投影。初次加载、季节、年代和可见性切换后重绘。
   renderer.shadowMap.enabled = true;
@@ -2156,6 +2241,123 @@ async function boot() {
   ui.onRenderMemoryMap = (body) => alumniFeatures.renderMemoryMapDrawer(body);
   window.__ALUMNI_FEATURES = alumniFeatures;
 
+  // ---------------- v50 宿舍阳台晴晾雨收、按需「重返成理一天」、按需「我的成理回忆册」、首访欢迎卡与画质绑定 ----------------
+  const dormLaundry = buildDormLaundryV50({ worldRoot, bundle, campus, quality });
+  dormLaundry.updateWeather(currentWeather, camera.position.y);
+
+  const v50LazyFlags = { oneDay: false, yearbook: false };
+  let oneDayRoute = null;
+  let oneDayPromise = null;
+  let yearbookCtrl = null;
+  let yearbookPromise = null;
+
+  async function ensureOneDayRoute() {
+    if (oneDayRoute) return oneDayRoute;
+    if (!oneDayPromise) {
+      oneDayPromise = import('./oneday-route-v50.js?v=50').then((mod) => {
+        v50LazyFlags.oneDay = true;
+        oneDayRoute = mod.createCdutetcOneDayRoute({
+          camCtrl,
+          terrain,
+          timeCycle,
+          applyEra,
+          switchMode,
+          setStatusHint,
+        });
+        return oneDayRoute;
+      });
+    }
+    return oneDayPromise;
+  }
+
+  async function ensureYearbookCtrl() {
+    if (yearbookCtrl) return yearbookCtrl;
+    if (!yearbookPromise) {
+      yearbookPromise = import('./personal-yearbook.js?v=50').then((mod) => {
+        v50LazyFlags.yearbook = true;
+        yearbookCtrl = mod.createCdutetcYearbookController({
+          photoIndex,
+          onJumpTo3D: jumpTo3D,
+          onOpenOneDay: async () => {
+            const od = await ensureOneDayRoute();
+            od.start(0);
+          },
+          onStatusHint: setStatusHint,
+        });
+        return yearbookCtrl;
+      });
+    }
+    return yearbookPromise;
+  }
+
+  const welcomeCard = installCdutetcWelcomeCard({
+    onStartWalk: (eraObj) => {
+      if (eraObj?.era) applyEra(eraObj.era);
+      ui.switchView('campus');
+      switchMode('walk');
+      setStatusHint('欢迎回到乐山肖坝路 222 号，从南坡好汉坡出发吧！');
+    },
+    onStartOneDay: async (eraObj) => {
+      if (eraObj?.era) applyEra(eraObj.era);
+      ui.switchView('campus');
+      const od = await ensureOneDayRoute();
+      od.start(0);
+    },
+    onOpenYearbook: async (eraObj) => {
+      const yb = await ensureYearbookCtrl();
+      yb.open({ fromYear: eraObj?.from || 2011, toYear: eraObj?.to || 2014 });
+    },
+    onSkip: () => {},
+  });
+
+  const closeHeaderTools = () => {
+    const wrap = document.getElementById('headerMoreWrap');
+    const btn = document.getElementById('headerMoreBtn');
+    if (wrap) wrap.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  };
+  document.getElementById('btnOneDayRoute')?.addEventListener('click', async () => {
+    closeHeaderTools();
+    ui.switchView('campus');
+    const od = await ensureOneDayRoute();
+    od.start(0);
+  });
+  document.getElementById('btnPersonalYearbook')?.addEventListener('click', async () => {
+    closeHeaderTools();
+    const yb = await ensureYearbookCtrl();
+    yb.open();
+  });
+  document.querySelectorAll('#cdutQualityGrid button[data-quality]').forEach((b) => {
+    b.addEventListener('click', () => {
+      qualityCtrl.setMode(b.dataset.quality || 'auto');
+      setStatusHint(`画质已切换为「${b.textContent}」`);
+    });
+  });
+
+  window.__V50 = Object.freeze({
+    quality: Object.freeze({
+      getState: () => qualityCtrl.getState(),
+      setMode: (m) => qualityCtrl.setMode(m),
+      sampleFps: (fps) => qualityCtrl.sampleFps(fps),
+    }),
+    getRendererCount: () => rendererCreateCount,
+    getLazyLoaded: () => ({ ...v50LazyFlags }),
+    storageAvailable: () => isStorageAvailable(),
+    welcome: welcomeCard,
+    dormLaundry: Object.freeze({
+      getAudit: () => dormLaundry.getAudit(),
+      sync: () => dormLaundry.updateWeather(currentWeather, camera.position.y),
+    }),
+    startOneDay: async (idx = 0) => { const od = await ensureOneDayRoute(); od.start(idx); return od.getState(); },
+    goOneDayStop: async (idx = 0) => { const od = await ensureOneDayRoute(); od.goStop(idx); return od.getState(); },
+    exitOneDay: (restore = true) => (oneDayRoute ? oneDayRoute.exit(restore) : false),
+    auditOneDay: async () => { const od = await ensureOneDayRoute(); return od.auditStops(); },
+    getOneDayState: () => (oneDayRoute ? oneDayRoute.getState() : null),
+    openYearbook: async (opts = {}) => { const yb = await ensureYearbookCtrl(); yb.open(opts); return yb.getState(); },
+    closeYearbook: () => (yearbookCtrl ? yearbookCtrl.close() : false),
+    getYearbookState: () => (yearbookCtrl ? yearbookCtrl.getState() : null),
+  });
+
   // 绑定 v46 新增按钮与昼夜时刻控制
   document.querySelectorAll('#weatherBar .time-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -2499,7 +2701,7 @@ async function boot() {
   function ensureAnimeCameos() {
     if (animeCameos) return Promise.resolve(animeCameos);
     if (!animeCameosPromise) {
-      animeCameosPromise = import('./anime-cameos.js?v=49').then(({ CdutetcAnimeCameos }) => {
+      animeCameosPromise = import('./anime-cameos.js?v=50').then(({ CdutetcAnimeCameos }) => {
         animeCameos = new CdutetcAnimeCameos({
           worldRoot,
           bundle,
@@ -2554,7 +2756,7 @@ async function boot() {
 
   // ---------------- 主循环 ----------------
   let lastT = performance.now(), elapsed = 0, frameCounter = 0;
-  let uiSyncAccum = 0, mmAccum = 0, nearAccum = 0;
+  let uiSyncAccum = 0, mmAccum = 0, nearAccum = 0, fpsAccumT = 0, fpsAccumN = 0;
   const lifeRefXZ = { x: 0, z: 0 };
 
   function isEffectiveVisible(obj) {
@@ -2569,10 +2771,16 @@ async function boot() {
   function animate(now) {
     requestAnimationFrame(animate);
     if (document.hidden) { lastT = now; return; }
-    const dt = Math.min(0.1, Math.max(0.001, (now - lastT) / 1000));
+    const rawDt = Math.max(0.001, (now - lastT) / 1000);
+    const dt = Math.min(0.1, rawDt);
     lastT = now;
     elapsed += dt;
     frameCounter++;
+    fpsAccumT += rawDt; fpsAccumN++;
+    if (fpsAccumT >= 0.5) {
+      qualityCtrl.sampleFps(fpsAccumN / fpsAccumT);
+      fpsAccumT = 0; fpsAccumN = 0;
+    }
 
     const takingStep=readWalk.update(dt);
     const returning = camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active && ui.activeView === 'campus';
@@ -2593,11 +2801,13 @@ async function boot() {
       return;
     }
 
-    if (!returnBook.dialog.open && !returnBook.isCameraLocked() && !takingStep && !(immersiveRouteGuide && immersiveRouteGuide.isActive()) && !(alumniFeatures && alumniFeatures.isFilmPlaying()) && !(camCtrl.mode === 'tour' && (ui.activePanel || !window.__SCENE_READY))) camCtrl.update(dt);
+    if (!returnBook.dialog.open && !returnBook.isCameraLocked() && !takingStep && !(oneDayRoute && oneDayRoute.isActive()) && !(immersiveRouteGuide && immersiveRouteGuide.isActive()) && !(alumniFeatures && alumniFeatures.isFilmPlaying()) && !(camCtrl.mode === 'tour' && (ui.activePanel || !window.__SCENE_READY))) camCtrl.update(dt);
+    if (oneDayRoute && oneDayRoute.isActive()) oneDayRoute.update(dt);
     if (immersiveRouteGuide && immersiveRouteGuide.isActive()) immersiveRouteGuide.update(dt);
     if (alumniFeatures && alumniFeatures.isFilmPlaying()) alumniFeatures.updateFilm(dt);
     if (timeCycle) timeCycle.update(dt);
     if (realismDetails) realismDetails.update(dt, elapsed, camera.position.y);
+    if (dormLaundry) dormLaundry.updateWeather(currentWeather, camera.position.y);
     if (camCtrl.mode === 'tour') {
       const completed = camCtrl.tourIndex;
       const t = camCtrl.tourTimer + (camCtrl.tourPhase === 'dwell' ? camCtrl.tourTransDur : 0);
@@ -2647,7 +2857,9 @@ async function boot() {
       sun.intensity = WEATHER_STYLE.storm.sunI + flash;
     }
 
-    updateLake(renderer,scene,camera,currentWeather+campus.era);
+    if (qualityCtrl.allowLakeRefl && (frameCounter % qualityCtrl.lakeSkip === 0)) {
+      updateLake(renderer,scene,camera,currentWeather+campus.era);
+    }
     renderer.render(scene, camera);
 
     uiSyncAccum += dt;
@@ -2902,8 +3114,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=49'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=49'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=50'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=50'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -3489,6 +3701,16 @@ async function boot() {
       window.__coldStartMetrics.trianglesBudgetOK && window.__coldStartMetrics.drawCallsBudgetOK &&
       window.__coldStartMetrics.texturesLT80 && window.__coldStartMetrics.imgLE10;
     window.__SCENE_READY = true;
+    const qsV50 = new URLSearchParams(location.search || '');
+    if (qsV50.get('route') === 'oneday') {
+      ensureOneDayRoute().then((od) => od.start(0)).catch(() => {});
+    } else if (qsV50.get('view') === 'yearbook') {
+      ensureYearbookCtrl().then((yb) => yb.open({
+        stage: qsV50.get('stage') || undefined,
+        fromYear: qsV50.get('from') ? Number(qsV50.get('from')) : undefined,
+        toYear: qsV50.get('to') ? Number(qsV50.get('to')) : undefined,
+      })).catch(() => {});
+    }
     returnBook.fromHash();
     if(location.hash==='#nanpo'){
       switchMode('walk');
