@@ -1,8 +1,8 @@
 // UI 与交互系统（v43）：统一照片索引驱动 313 张影集、12 组今昔对照（已校准滑块 + 默认并排）、四轨弹幕、双曲真实音乐、小地图、红章/校史长廊/路线与无 WebGL 降级可用
 import * as THREE from 'three';
-import { cleanText, cleanIntKey } from './text_utils.js?v=48';
-import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=48';
-import { PhotoIndex } from './photo-index.js?v=48';
+import { cleanText, cleanIntKey } from './text_utils.js?v=49';
+import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=49';
+import { PhotoIndex } from './photo-index.js?v=49';
 
 const SENSITIVE_WORDS = ['傻逼', '傻叉', '白痴', '弱智', '废物', '垃圾人', '滚蛋', '骗子', '赌博', '博彩', '代考', '代写论文', '色情', '裸体', '辱骂', '艹', '草泥马', 'tmd', 'sb', 'cnm'];
 
@@ -268,7 +268,7 @@ export class UISystem {
     return this.music.playing;
   }
 
-  // 独立一键静音：不改变播放/暂停状态，且锁定静音不因后续交互自动恢复
+  // 独立一键静音：不改变播放/暂停状态，且锁定静音不因后续交互自动恢复（同时广播给空间声景与交互音）
   toggleMusicMute() {
     this.music.muted = !this.music.muted;
     if (this.music.audio) this.music.audio.muted = this.music.muted;
@@ -276,8 +276,16 @@ export class UISystem {
       this.music.masterGain.gain.setTargetAtTime(this.music.muted ? 0 : 0.2, this.music.ctx.currentTime, 0.03);
     }
     const btn = document.getElementById('musicMuteBtn');
-    btn.textContent = this.music.muted ? '🔇 已静音' : '🔊 原声';
-    btn.classList.toggle('active', this.music.muted);
+    if (btn) {
+      const txt = btn.querySelector('.bgm-mute-txt');
+      if (txt) txt.textContent = this.music.muted ? '已静音' : '原声';
+      btn.classList.toggle('active', this.music.muted);
+      btn.setAttribute('aria-pressed', String(this.music.muted));
+      btn.setAttribute('aria-label', this.music.muted ? '已静音，点击取消静音' : '独立一键静音');
+    }
+    if (typeof this.onMuteChange === 'function') {
+      try { this.onMuteChange(this.music.muted); } catch (_) {}
+    }
     return this.music.muted;
   }
 
@@ -1776,8 +1784,13 @@ export class UISystem {
   }
   // 自检对照滑块：切换 30% / 70% 时外容器 style.width 改变、内图宽度始终等于舞台全宽、两图 src 不同
   verifyCompareSlider() {
-    const openedHere = this.activePanel !== 'compare';
-    if (openedHere) this.openDrawer('compare');
+    const prevView = this.activeView;
+    const prevIdx = this.cmpPairIndex;
+    const prevForce = this.cmpForceSideBySide;
+    const sliderIdx = (this.compareItems || []).findIndex(p => p && p.mode === 'slider');
+    if (sliderIdx >= 0) this.cmpPairIndex = sliderIdx;
+    this.cmpForceSideBySide = false;
+    this.switchView('compare');
     const res = { exists: false };
     if (window.__cmpTest) {
       window.__cmpTest.applyPct(30);
@@ -1785,8 +1798,6 @@ export class UISystem {
       window.__cmpTest.applyPct(70);
       const w70 = window.__cmpTest.getWidths();
       const cssHit = window.__cmpTest.cssHasForbiddenRule();
-      // 检查内联样式与元素风格中也不存在禁用项
-      const inlineCheck = document.getElementById('cmpOldWrap').getAttribute('style') || '';
       res.exists = true;
       res.stageW30 = w30.stageW; res.wrapPx30 = Number(w30.wrapPx.toFixed(1)); res.innerPx30 = Number(w30.innerImgPx.toFixed(1));
       res.wrapPx70 = Number(w70.wrapPx.toFixed(1)); res.innerPx70 = Number(w70.innerImgPx.toFixed(1));
@@ -1797,7 +1808,13 @@ export class UISystem {
       res.resizeObserverActive = !!(this.roInstance);
       res.passed = res.exists && res.widthStyleChanged && res.innerSyncedToStageWidth && res.distinctImages && !res.forbiddenCssPresent && res.resizeObserverActive;
     }
-    if (openedHere) this.closeDrawer();
+    this.cmpPairIndex = prevIdx;
+    this.cmpForceSideBySide = prevForce;
+    if (prevView && prevView !== 'compare') {
+      const cvb = document.getElementById('compareViewBody');
+      if (cvb) cvb.replaceChildren();
+      this.switchView(prevView);
+    }
     return res;
   }
 

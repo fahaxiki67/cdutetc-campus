@@ -1,7 +1,7 @@
 // 成理工程 · 3D 校园跑酷金币收集与趣味奇趣块引擎（仅漫步态显示，非漫步态 0 三角面增量，0 新增纹理，≤ 5 DrawCalls）
 import * as THREE from 'three';
-import { PARKOUR_ITEMS, PARKOUR_ITEM_MAP, PARKOUR_ROADS } from './parkour-data.js?v=48';
-import { cleanText, countForbiddenTerms } from './text_utils.js?v=48';
+import { PARKOUR_ITEMS, PARKOUR_ITEM_MAP, PARKOUR_ROADS } from './parkour-data.js?v=49';
+import { cleanText, countForbiddenTerms } from './text_utils.js?v=49';
 
 const STORAGE_KEY = 'cdutetc_parkour_v1';
 const _m4 = new THREE.Matrix4();
@@ -79,7 +79,7 @@ export class CampusParkourSystem {
   }
 
   _loadState() {
-    const fallback = { coins: 0, bestCombo: 0, collected: {} };
+    const fallback = { coins: 0, bestCombo: 0, collected: {}, welcomeVoucherClaimed: false };
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return fallback;
@@ -101,6 +101,7 @@ export class CampusParkourSystem {
         coins: Math.max(0, Number(parsed.coins) || 0),
         bestCombo: Math.max(0, Number(parsed.bestCombo) || 0),
         collected,
+        welcomeVoucherClaimed: !!parsed.welcomeVoucherClaimed,
       };
     } catch (_) {
       return fallback;
@@ -114,12 +115,43 @@ export class CampusParkourSystem {
   }
 
   resetProgress() {
-    this.state = { coins: 0, bestCombo: 0, collected: {} };
+    this.state = { coins: 0, bestCombo: 0, collected: {}, welcomeVoucherClaimed: false };
     this.combo = 0;
     this.comboTimer = 0;
     this._saveState();
     this.onComboChange(0);
     this.onHudUpdate(this.getHudStats(), false);
+  }
+
+  spendCoins(amount) {
+    const cost = Math.max(0, Math.floor(Number(amount) || 0));
+    if (cost <= 0 || this.state.coins < cost) return false;
+    this.state.coins -= cost;
+    this._saveState();
+    this.onHudUpdate(this.getHudStats(), false);
+    return true;
+  }
+
+  addCoins(amount) {
+    const delta = Math.max(0, Math.floor(Number(amount) || 0));
+    if (delta <= 0) return false;
+    this.state.coins += delta;
+    this._saveState();
+    this.onHudUpdate(this.getHudStats(), true);
+    return true;
+  }
+
+  hasClaimedWelcomeVoucher() {
+    return !!this.state.welcomeVoucherClaimed;
+  }
+
+  claimWelcomeVoucher(bonus = 10) {
+    if (this.state.welcomeVoucherClaimed) return false;
+    this.state.welcomeVoucherClaimed = true;
+    this.state.coins += Math.max(1, Math.floor(Number(bonus) || 10));
+    this._saveState();
+    this.onHudUpdate(this.getHudStats(), true);
+    return true;
   }
 
   getHudStats() {

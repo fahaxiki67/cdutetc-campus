@@ -1,6 +1,6 @@
 // 返校手记与童年奇遇（v43）。坐标为已有校园世界坐标，信件、种植、奇遇记录与落款仅存本机。
-import { makeMemories } from './return-scene.js?v=48';
-import { campusSounds } from './return-sounds.js?v=48';
+import { makeMemories } from './return-scene.js?v=49';
+import { campusSounds } from './return-sounds.js?v=49';
 
 const spots = {
   home:    ['南坡街口', 521.5, 300, -.24, -.055, '头一回上南坡，谁帮你提的箱子？', 'GM004 GM012 GM010'],
@@ -40,29 +40,29 @@ const crops = ['土豆', '向日葵', '西瓜'];
 const GRAD_EGG_QUOTE = '那天以为只是放了一个很长的暑假。';
 
 const ANIME_CAMEO_LIST = [
-  { id: 'sakuragi', name: '樱木花道',         series: '灌篮高手',     place: '东区标准篮球场（实战打球）' },
-  { id: 'ryoma',    name: '越前龙马',         series: '网球王子',     place: '主运动场西半圆（实战网球）' },
-  { id: 'luffy',    name: '蒙奇·D·路飞',     series: '海贼王',       place: '西校门西物大道' },
-  { id: 'doraemon', name: '哆啦A梦',         series: '哆啦A梦',      place: '西物大道迎宾段' },
-  { id: 'nobita',   name: '野比大雄',         series: '哆啦A梦',      place: '西物大道迎宾段' },
-  { id: 'shinchan', name: '野原新之助',       series: '蜡笔小新',     place: '西校门林荫通道' },
-  { id: 'naruto',   name: '漩涡鸣人',         series: '火影忍者',     place: '第一教学楼中轴大道' },
-  { id: 'sasuke',   name: '宇智波佐助',       series: '火影忍者',     place: '第一教学楼中轴大道' },
-  { id: 'conan',    name: '江户川柯南',       series: '名侦探柯南',   place: '沫若湖西堤步道' },
-  { id: 'goku',     name: '孙悟空',           series: '龙珠',         place: '晨曦路球场西大道' },
-  { id: 'ultraman', name: '初代奥特曼',       series: '奥特曼',       place: '教学区中轴大道南段' },
-  { id: 'go_seiba', name: '星马豪',           series: '四驱兄弟',     place: '晨曦路运动场西线（四驱奔跑）' },
-  { id: 'retsu',    name: '星马烈',           series: '四驱兄弟',     place: '晨曦路运动场西线（四驱奔跑）' },
-  { id: 'saitama',  name: '埼玉',             series: '一拳超人',     place: '南坡礼士路林荫道' },
-  { id: 'tanjiro',  name: '灶门炭治郎',       series: '鬼灭之刃',     place: '半亩园西物大道' },
-  { id: 'nezuko',   name: '灶门祢豆子',       series: '鬼灭之刃',     place: '半亩园西物大道' },
-  { id: 'yugi',     name: '武藤游戏',         series: '游戏王',       place: '图书馆与影院前坪' },
-  { id: 'ash',      name: '小智',             series: '精灵宝可梦',   place: '图书馆西侧大道' },
-  { id: 'edward',   name: '爱德华·艾尔利克',   series: '钢之炼金术师', place: '教学区南侧广场路' },
-  { id: 'alphonse', name: '阿尔冯斯·艾尔利克', series: '钢之炼金术师', place: '教学区南侧广场路' },
-  { id: 'maoxing',  name: '刘昴星（小当家）',  series: '中华小当家',   place: '二食堂门口问学路' },
-  { id: 'inuyasha', name: '犬夜叉',           series: '犬夜叉',       place: '沫若湖南岸步道' },
-  { id: 'kagome',   name: '日暮戈薇',         series: '犬夜叉',       place: '沫若湖南岸步道' },
+  { id: 'sakuragi', name: '红发扣篮少年',   series: '校园球场彩蛋', place: '东区标准篮球场（实战打球）' },
+  { id: 'ryoma',    name: '鸭舌帽网球少年', series: '校园球场彩蛋', place: '主运动场西半圆（实战网球）' },
+  { id: 'luffy',    name: '草帽冒险少年',   series: '校园巡游彩蛋', place: '西校门西物大道' },
+  { id: 'doraemon', name: '圆润蓝白伙伴',   series: '校园巡游彩蛋', place: '西物大道迎宾段' },
+  { id: 'nobita',   name: '圆眼镜黄衫少年', series: '校园巡游彩蛋', place: '西物大道迎宾段' },
+  { id: 'shinchan', name: '红衣顽皮小孩',   series: '校园巡游彩蛋', place: '西校门林荫通道' },
+  { id: 'naruto',   name: '橘衣活力少年',   series: '校园巡游彩蛋', place: '第一教学楼中轴大道' },
+  { id: 'sasuke',   name: '深蓝高冷少年',   series: '校园巡游彩蛋', place: '第一教学楼中轴大道' },
+  { id: 'conan',    name: '蓝西装小侦探',   series: '校园巡游彩蛋', place: '沫若湖西堤步道' },
+  { id: 'goku',     name: '橘道服武道少年', series: '校园巡游彩蛋', place: '晨曦路球场西大道' },
+  { id: 'ultraman', name: '银红光之巨人',   series: '校园巡游彩蛋', place: '教学区中轴大道南段' },
+  { id: 'go_seiba', name: '迷你四驱冲刺少年', series: '校园巡游彩蛋', place: '晨曦路运动场西线（奔跑）' },
+  { id: 'retsu',    name: '迷你四驱领跑少年', series: '校园巡游彩蛋', place: '晨曦路运动场西线（奔跑）' },
+  { id: 'saitama',  name: '披风超能路人',   series: '校园巡游彩蛋', place: '南坡礼士路林荫道' },
+  { id: 'tanjiro',  name: '格纹羽织少年',   series: '校园巡游彩蛋', place: '半亩园西物大道' },
+  { id: 'nezuko',   name: '粉衣竹笛少女',   series: '校园巡游彩蛋', place: '半亩园西物大道' },
+  { id: 'yugi',     name: '冲天发卡牌少年', series: '校园巡游彩蛋', place: '图书馆与影院前坪' },
+  { id: 'ash',      name: '红帽旅行少年',   series: '校园巡游彩蛋', place: '图书馆西侧大道' },
+  { id: 'edward',   name: '红披风炼金少年', series: '校园巡游彩蛋', place: '教学区南侧广场路' },
+  { id: 'alphonse', name: '银甲高大守护者', series: '校园巡游彩蛋', place: '教学区南侧广场路' },
+  { id: 'maoxing',  name: '食堂小厨师少年', series: '校园巡游彩蛋', place: '二食堂门口问学路' },
+  { id: 'inuyasha', name: '红衣银发剑客',   series: '校园巡游彩蛋', place: '沫若湖南岸步道' },
+  { id: 'kagome',   name: '绿裙弓箭少女',   series: '校园巡游彩蛋', place: '沫若湖南岸步道' },
 ];
 
 function entryDisplayName(u) {
@@ -486,7 +486,7 @@ export function installReturnBook(ctx) {
       body.innerHTML = `<button class="rbEvening" data-action="dusk"><span><b>毕业前的最后一个傍晚</b><small>${dusk ? '回到白天，留在原地' : '从半亩园出发，去西校门道别'}</small></span><strong>${dusk ? '结束' : '出发'} →</strong></button>
       <p>选个地方走走。到达后点画面下方的地名，就能翻看实拍。</p>
       <div class="rbPlaces">${Object.entries(spots).map(([k, s]) => `<button data-go="${k}">${s[0]}<small>${s[7] || ''} ↗</small></button>`).join('')}</div>
-      <p>同一个位置，2014 年是老图书馆，2026 年是青年影院。门口有皮卡丘与小火龙守候，试试切换年代。</p>`;
+      <p>同一个位置，2014 年是老图书馆，2026 年是青年影院。门口有可爱的校园小伙伴守候，试试切换年代。</p>`;
     } else if (page === 'childhood') {
       if (!art) art = makeMemories(ctx, state);
       const seenSet = new Set(state.seen);
@@ -501,27 +501,27 @@ export function installReturnBook(ctx) {
       const pokeHtml = art.pokemonUnits.map(u => {
         const met = seenSet.has(u.id);
         return `<button class="rbDexItem ${met ? 'met' : ''}" data-meet="${u.id}">
-          <span class="dex-main"><b>${u.meta.name}${u.meta.hasBall ? ' · 精灵球' : ''}</b><small>${u.zone}</small></span>
+          <span class="dex-main"><b>${u.meta.name}</b><small>${u.zone}</small></span>
           <span class="dex-go">${met ? '✓ 已遇' : '前往'} ↗</span>
         </button>`;
       }).join('');
       const animeHtml = ANIME_CAMEO_LIST.map(a => {
         const met = seenAnimeSet.has(a.id);
         return `<button class="rbDexItem ${met ? 'met' : ''}" data-meet-anime="${a.id}">
-          <span class="dex-main"><b>${a.name}</b><small>${a.series} · ${a.place}</small></span>
+          <span class="dex-main"><b>${a.name}</b><small>${a.place}</small></span>
           <span class="dex-go">${met ? '✓ 已遇' : '前往'} ↗</span>
         </button>`;
       }).join('');
-      body.innerHTML = `${toggle('fantasy', '童年奇遇 · 开关', `经典伙伴 ${state.seen.length} / 12 · 动漫彩蛋 ${state.seenAnime.length} / ${ANIME_CAMEO_LIST.length}，关闭立即恢复纯粹写实校园。`, state.fantasy)}
-        <div class="rbDexSec"><b>热门动漫主角彩蛋（${ANIME_CAMEO_LIST.length} 位 · 全校漫步与球场实战）</b><div class="rbDexGrid">${animeHtml}</div></div>
-        <div class="rbDexSec"><b>数码宝贝搭档（8 组 · 校园分区漫步）</b><div class="rbDexGrid">${digiHtml}</div></div>
-        <div class="rbDexSec"><b>神奇宝贝伙伴（4 位 · 标志地标守候）</b><div class="rbDexGrid">${pokeHtml}</div></div>
+      body.innerHTML = `${toggle('fantasy', '童年奇遇 · 开关', `结伴与地标伙伴 ${state.seen.length} / 12 · 校园巡游彩蛋 ${state.seenAnime.length} / ${ANIME_CAMEO_LIST.length}，关闭立即恢复纯粹写实校园。`, state.fantasy)}
+        <div class="rbDexSec"><b>校园巡游与球场彩蛋（${ANIME_CAMEO_LIST.length} 位 · 全校漫步与球场实战）</b><div class="rbDexGrid">${animeHtml}</div></div>
+        <div class="rbDexSec"><b>结伴巡游小伙伴（8 组 · 校园分区漫步）</b><div class="rbDexGrid">${digiHtml}</div></div>
+        <div class="rbDexSec"><b>校园地标小伙伴（4 位 · 标志地标守候）</b><div class="rbDexGrid">${pokeHtml}</div></div>
         <button class="rbEggCard" data-action="westgate-egg">
           <span><b>🌇 隐藏彩蛋 · 西校门毕业全员大合影</b><small>开启童年奇遇并在「毕业前的最后一个傍晚」回到西校门，20 位童年伙伴将列队为你送别。</small></span>
           <strong>去合影 →</strong>
         </button>`;
     } else if (page === 'prefs') {
-      body.innerHTML = toggle('fantasy', '童年幻想', '23 位热门动漫主角（含东区篮球场樱木花道与主运动场越前龙马）、8 组初代数码宝贝与 4 位神奇宝贝活跃在校园各处，关闭可恢复纯粹写实校园。', state.fantasy) +
+      body.innerHTML = toggle('fantasy', '童年幻想', '35 组童年回忆风校园彩蛋伙伴（含球场实战与分区巡游）活跃在校园各处，关闭可恢复纯粹写实校园。', state.fantasy) +
         toggle('sound', '校园原声', '合成的湖水、夏蝉、球场和雨声，随地点与天气变化。', sound.enabled) +
         toggle('coins', '跑酷和收集', '显示金币、跳跃键、图鉴与向导标记，保留以往进度。', coins) +
         `<p>自动步速从散步开始，1.5 秒后正常行走，4 秒后达到 3 倍速。点击摇杆上方的按钮可以锁定步速。</p>
@@ -719,7 +719,7 @@ export function installReturnBook(ctx) {
       if (here.textContent !== text) here.textContent = text;
     }
 
-    // 童年奇遇胶囊与卡片防遮挡联动
+    // 童年奇遇胶囊与卡片防遮挡联动（取消版权人物姓名弹出，避免版权争议）
     if (uiBlocked || locked) {
       chPill.hidden = true;
       if (uiBlocked) closeChildhoodCard();
@@ -728,20 +728,16 @@ export function installReturnBook(ctx) {
       chPill.classList.toggle('raised', !here.hidden);
       chPill.hidden = false;
     } else if (nearbyState.entry) {
-      const nm = entryDisplayName(nearbyState.entry);
       const isFol = nearbyState.following === nearbyState.entry;
-      chPill.textContent = isFol ? `✨ ${nm} 正陪你逛校园 · 互动` : `✨ 遇见了 ${nm} · 打个招呼`;
+      chPill.textContent = isFol ? '✨ 校园伙伴正陪你逛校园 · 互动' : '✨ 遇见了校园小伙伴 · 打个招呼';
       chPill.classList.toggle('raised', !here.hidden);
       chPill.hidden = false;
     } else if (nearbyState.following) {
-      chPill.textContent = `🚶 ${entryDisplayName(nearbyState.following)} 正在同行 · 点此道别`;
-      chPill.classList.toggle('raised', !here.hidden);
-      chPill.hidden = false;
-    } else if (nearbyAnime) {
-      chPill.textContent = `✨ 偶遇 ${nearbyAnime.def.name}（${nearbyAnime.def.series}）`;
+      chPill.textContent = '🚶 校园伙伴正在同行 · 点此道别';
       chPill.classList.toggle('raised', !here.hidden);
       chPill.hidden = false;
     } else {
+      // 走近 23 位巡游/球场彩蛋人物不再弹出人物名与作品名气泡，仅静默记录奇遇足迹
       chPill.hidden = true;
       if (activeCardEntry) closeChildhoodCard();
     }

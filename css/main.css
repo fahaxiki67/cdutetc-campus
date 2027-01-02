@@ -2404,3 +2404,319 @@ body[data-theme="dark"] .npc-bubble { background: rgba(19, 30, 45, 0.92); border
   .btn-soft.header-more-btn { width: 30px; padding: 0; font-size: 13.5px; justify-content: center; }
   .header-more-btn::before { content: none; }
 }
+
+/* =====================================================================
+ * v49 · 锐利 SVG 静音图标、空间声景切换、手机紧凑导览条与南坡小吃铺样式
+ * ===================================================================== */
+.bgm-mute {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.bgm-mute .ico-vol { display: block; flex: none; }
+.bgm-mute .ico-vol-off { display: none; }
+.bgm-mute.active .ico-vol-on { display: none; }
+.bgm-mute.active .ico-vol-off { display: block; }
+
+.bgm-sfx {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bgm-sfx:hover { background: var(--surface-2); color: var(--text); }
+.bgm-sfx .ico-sfx {
+  display: block;
+  flex: none;
+  opacity: 0.82;
+}
+.bgm-sfx.active .ico-sfx { opacity: 1; }
+.bgm-sfx.active {
+  background: rgba(29, 116, 116, 0.14);
+  color: #166060;
+}
+body.dark-theme .bgm-sfx.active {
+  background: rgba(78, 147, 219, 0.22);
+  color: #8cc4ff;
+}
+.bgm-sfx.active .ico-sfx {
+  color: #16866a;
+}
+.bgm-sfx.muted-lock { opacity: 0.55; }
+
+/* 手机端自动导览条：彻底消除折行后左下角大片黑空，保持站名 100% 完整 */
+@media (max-width: 640px) {
+  .tour-deck:not([hidden]) {
+    display: grid !important;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 5px 8px !important;
+    padding: 7px 10px 9px !important;
+    width: min(370px, calc(100% - 14px)) !important;
+  }
+  .tour-deck .tour-heading {
+    display: contents !important;
+  }
+  .tour-deck .tour-counter {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .tour-deck #tourPlace {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 13px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    min-width: 0;
+  }
+  .tour-deck .tour-season-tag {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    margin: 0 !important;
+  }
+  .tour-deck .tour-actions {
+    grid-column: 2;
+    grid-row: 2;
+    width: auto !important;
+    justify-self: end;
+    gap: 5px !important;
+  }
+  .tour-deck .tour-actions button {
+    min-height: 28px !important;
+    min-width: 28px !important;
+    padding: 3px 8px !important;
+    font-size: 11.5px !important;
+  }
+  .mobile-music-slot .bgm-sfx {
+    min-width: 24px;
+    min-height: 26px;
+    height: 26px;
+    padding: 0 4px;
+    justify-content: center;
+  }
+  .mobile-music-slot .bgm-sfx .sfx-lbl { display: none; }
+}
+
+/* 南坡·东门巷小吃铺（金币消费闭环）弹窗与胶囊 */
+.wa-btn.snack-shop-btn {
+  background: rgba(196, 83, 41, 0.24);
+  border-color: rgba(255, 198, 152, 0.45);
+}
+.walk-alert-pill.snack-near-pill {
+  background: rgba(196, 83, 41, 0.88);
+  color: #fffaf3;
+  border-color: rgba(255, 224, 186, 0.6);
+}
+.snack-modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 980;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(11, 18, 28, 0.54);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.snack-modal-mask.hidden { display: none !important; }
+.snack-dialog {
+  width: min(700px, 94vw);
+  max-height: calc(100dvh - 34px);
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 18px 18px;
+}
+.snack-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.snack-head h3 { margin: 0; font-size: 17px; color: var(--accent); }
+.snack-sub { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+.snack-close {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.snack-wallet {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+.snack-wallet-stats, .snack-wallet-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.snack-coin-pill, .snack-progress-pill, .snack-hand-pill {
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.snack-coin-pill strong { color: var(--warm); font-variant-numeric: tabular-nums; }
+.snack-hand-pill.muted { color: var(--muted); }
+.snack-unequip-btn {
+  margin-left: 4px;
+  border: none;
+  background: var(--surface-2);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 1px 6px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.snack-voucher-btn {
+  border: none;
+  background: var(--warm);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.snack-tp-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.snack-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.snack-tab {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.snack-tab.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  font-weight: 700;
+}
+.snack-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 600px) {
+  .snack-grid { grid-template-columns: 1fr; }
+}
+.snack-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.snack-card.equipped {
+  border-color: var(--warm);
+  box-shadow: 0 0 0 1px rgba(196, 83, 41, 0.25);
+}
+.snack-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.snack-ico { font-size: 22px; line-height: 1; }
+.snack-card-title { flex: 1; min-width: 0; }
+.snack-card-title strong { display: block; font-size: 13.5px; color: var(--text); }
+.snack-card-title small { font-size: 11px; color: var(--muted); }
+.snack-price {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--warm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.snack-mem {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.snack-card-acts {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.snack-buy-btn {
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.snack-buy-btn.lacking {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.snack-equip-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11.5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.snack-eq-tag {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--warm);
+}

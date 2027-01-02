@@ -1,11 +1,11 @@
-import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=48';
-import {buildDormWalls} from './dorm-walls.js?v=48';
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=48';
+import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=49';
+import {buildDormWalls} from './dorm-walls.js?v=49';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=49';
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
-import { crownGeometry, leafTexture, branchedTrunkGeometry } from './landscape.js?v=48';
+import { crownGeometry, leafTexture, branchedTrunkGeometry } from './landscape.js?v=49';
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=48';
+import { EXEMPT_CATS } from './terrain.js?v=49';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }

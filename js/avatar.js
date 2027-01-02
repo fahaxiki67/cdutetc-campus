@@ -1,5 +1,5 @@
 // 漫步角色沿用原有配色、身高和速度。
-import { makePerson, poseWalk } from './people.js?v=48';
+import { makePerson, poseWalk } from './people.js?v=49';
 import * as THREE from 'three';
 
 export const WALK_ROLES = [
@@ -50,6 +50,9 @@ export class WalkAvatar {
     }));
     this.models=new Map();
     this.phase=this.clock=this.move=this.run=this.air=0;
+    this.heldPropId=null;
+    this.heldPropBuilder=null;
+    this.heldPropMesh=null;
     this.setRole(WALK_ROLES[0].id);
   }
 
@@ -61,7 +64,42 @@ export class WalkAvatar {
     this.parts=this.models.get(role.id);
     this.group.clear().add(this.parts.model,this.shadow);
     this.parts.model.rotation.y=Math.PI;
+    this._mountHeldProp();
     return role;
+  }
+
+  _mountHeldProp(){
+    if(this.heldPropMesh && this.heldPropMesh.parent){
+      this.heldPropMesh.parent.remove(this.heldPropMesh);
+    }
+    if(!this.heldPropBuilder || !this.parts || !Array.isArray(this.parts.sides)) return;
+    // 挂于右手末端（s > 0），避开左手公文包/书本，自动随摆臂与三连跳摆动
+    const rightSide=this.parts.sides.find(s=>s.s>0) || this.parts.sides[0];
+    if(!rightSide || !rightSide.elbow) return;
+    if(!this.heldPropMesh) this.heldPropMesh=this.heldPropBuilder();
+    if(this.heldPropMesh){
+      this.heldPropMesh.position.set(0.055, -0.295, 0.03);
+      rightSide.elbow.add(this.heldPropMesh);
+    }
+  }
+
+  setHeldProp(id, builderFn){
+    this.clearHeldProp();
+    this.heldPropId=id||null;
+    this.heldPropBuilder=typeof builderFn==='function'?builderFn:null;
+    this._mountHeldProp();
+  }
+
+  clearHeldProp(){
+    if(this.heldPropMesh){
+      if(this.heldPropMesh.parent) this.heldPropMesh.parent.remove(this.heldPropMesh);
+      this.heldPropMesh.traverse(o=>{
+        if(o.isMesh && o.material && typeof o.material.dispose==='function') o.material.dispose();
+      });
+      this.heldPropMesh=null;
+    }
+    this.heldPropId=null;
+    this.heldPropBuilder=null;
   }
 
   getSpeedMult(){return this.role.speedMult;}

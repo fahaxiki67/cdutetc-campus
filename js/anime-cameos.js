@@ -10,7 +10,7 @@ import {
   loftBone,
   SculptBatch,
   makeSoftFootShadow,
-} from './childhood-mascots.js?v=48';
+} from './childhood-mascots.js?v=49';
 
 const glowMat = new T.MeshStandardMaterial({
   vertexColors: true,
@@ -1958,42 +1958,42 @@ export function buildAlphonseSculpt() {
 //    连同已有皮卡丘、初代御三家与 8 组初代数码宝贝搭档，完整覆盖全部童年奇遇角色！
 // ============================================================================
 export const ANIME_CAMEO_ROSTER = [
-  // 1) 西校门 & 西物大道迎宾段（进校门即偶遇：路飞 + 哆啦A梦&大雄 + 蜡笔小新）
-  { id: 'luffy',    name: '蒙奇·D·路飞',     series: '海贼王',       role: 'walker', place: '西校门西物大道',       builder: buildLuffySculpt,    route: [[16.0, -35.0], [40.0, -58.0]],   speed: 1.85, initT: 0.25 },
-  { id: 'doraemon', name: '哆啦A梦',         series: '哆啦A梦',      role: 'walker', place: '西物大道迎宾段',       builder: buildDoraemonSculpt, route: [[24.0, -44.0], [52.0, -68.0]],   speed: 1.48, initT: 0.58 },
-  { id: 'nobita',   name: '野比大雄',         series: '哆啦A梦',      role: 'walker', place: '西物大道迎宾段',       builder: buildNobitaSculpt,   route: [[23.0, -45.2], [51.0, -69.2]],   speed: 1.48, initT: 0.55 },
-  { id: 'shinchan', name: '野原新之助',       series: '蜡笔小新',     role: 'walker', place: '西校门林荫通道',       builder: buildShinchanSculpt, route: [[12.0, -31.0], [30.0, -48.0]],   speed: 1.75, initT: 0.40 },
+  // 1) 西校门 & 西物大道迎宾段
+  { id: 'luffy',    name: '草帽冒险少年',     series: '校园巡游彩蛋', role: 'walker', place: '西校门西物大道',       builder: buildLuffySculpt,    route: [[16.0, -35.0], [40.0, -58.0]],   speed: 1.85, initT: 0.25 },
+  { id: 'doraemon', name: '圆润蓝白伙伴',     series: '校园巡游彩蛋', role: 'walker', place: '西物大道迎宾段',       builder: buildDoraemonSculpt, route: [[24.0, -44.0], [52.0, -68.0]],   speed: 1.48, initT: 0.58 },
+  { id: 'nobita',   name: '圆眼镜黄衫少年',   series: '校园巡游彩蛋', role: 'walker', place: '西物大道迎宾段',       builder: buildNobitaSculpt,   route: [[23.0, -45.2], [51.0, -69.2]],   speed: 1.48, initT: 0.55 },
+  { id: 'shinchan', name: '红衣顽皮小孩',     series: '校园巡游彩蛋', role: 'walker', place: '西校门林荫通道',       builder: buildShinchanSculpt, route: [[12.0, -31.0], [30.0, -48.0]],   speed: 1.75, initT: 0.40 },
 
-  // 2) 沫若湖环湖步道（翡翠湖畔偶遇：犬夜叉&戈薇 + 柯南）
-  { id: 'inuyasha', name: '犬夜叉',           series: '犬夜叉',       role: 'walker', place: '沫若湖南岸步道',       builder: buildInuyashaSculpt, route: [[116.0, -87.5], [176.0, -76.5]], speed: 1.86, initT: 0.38 },
-  { id: 'kagome',   name: '日暮戈薇',         series: '犬夜叉',       role: 'walker', place: '沫若湖南岸步道',       builder: buildKagomeSculpt,   route: [[116.0, -86.3], [176.0, -75.3]], speed: 1.86, initT: 0.35 },
-  { id: 'conan',    name: '江户川柯南',       series: '名侦探柯南',   role: 'walker', place: '沫若湖西堤步道',       builder: buildConanSculpt,    route: [[68.0, -98.0], [68.0, -140.0]],  speed: 1.62, initT: 0.52 },
+  // 2) 沫若湖环湖步道
+  { id: 'inuyasha', name: '红衣银发剑客',     series: '校园巡游彩蛋', role: 'walker', place: '沫若湖南岸步道',       builder: buildInuyashaSculpt, route: [[116.0, -87.5], [176.0, -76.5]], speed: 1.86, initT: 0.38 },
+  { id: 'kagome',   name: '绿裙弓箭少女',     series: '校园巡游彩蛋', role: 'walker', place: '沫若湖南岸步道',       builder: buildKagomeSculpt,   route: [[116.0, -86.3], [176.0, -75.3]], speed: 1.86, initT: 0.35 },
+  { id: 'conan',    name: '蓝西装小侦探',     series: '校园巡游彩蛋', role: 'walker', place: '沫若湖西堤步道',       builder: buildConanSculpt,    route: [[68.0, -98.0], [68.0, -140.0]],  speed: 1.62, initT: 0.52 },
 
-  // 3) 半亩园 & 南坡礼士路（炭治郎&祢豆子 + 埼玉）
-  { id: 'tanjiro',  name: '灶门炭治郎',       series: '鬼灭之刃',     role: 'walker', place: '半亩园西物大道',       builder: buildTanjiroSculpt,  route: [[468.0, -48.6], [518.0, -48.2]], speed: 1.78, initT: 0.48 },
-  { id: 'nezuko',   name: '灶门祢豆子',       series: '鬼灭之刃',     role: 'walker', place: '半亩园西物大道',       builder: buildNezukoSculpt,   route: [[468.0, -49.8], [518.0, -49.4]], speed: 1.78, initT: 0.44 },
-  { id: 'saitama',  name: '埼玉',             series: '一拳超人',     role: 'walker', place: '南坡礼士路林荫道',     builder: buildSaitamaSculpt,  route: [[558.5, 118.0], [561.5, 42.0]],  speed: 1.50, initT: 0.45 },
+  // 3) 半亩园 & 南坡礼士路
+  { id: 'tanjiro',  name: '格纹羽织少年',     series: '校园巡游彩蛋', role: 'walker', place: '半亩园西物大道',       builder: buildTanjiroSculpt,  route: [[468.0, -48.6], [518.0, -48.2]], speed: 1.78, initT: 0.48 },
+  { id: 'nezuko',   name: '粉衣竹笛少女',     series: '校园巡游彩蛋', role: 'walker', place: '半亩园西物大道',       builder: buildNezukoSculpt,   route: [[468.0, -49.8], [518.0, -49.4]], speed: 1.78, initT: 0.44 },
+  { id: 'saitama',  name: '披风超能路人',     series: '校园巡游彩蛋', role: 'walker', place: '南坡礼士路林荫道',     builder: buildSaitamaSculpt,  route: [[558.5, 118.0], [561.5, 42.0]],  speed: 1.50, initT: 0.45 },
 
-  // 4) 图书馆/青年影院前坪 & 教学区南侧广场路（武藤游戏 + 小智 + 爱德华&阿尔冯斯）
-  { id: 'yugi',     name: '武藤游戏',         series: '游戏王',       role: 'walker', place: '图书馆与影院前坪',     builder: buildYugiSculpt,     route: [[718.0, -58.5], [774.0, -54.5]], speed: 1.68, initT: 0.32 },
-  { id: 'ash',      name: '小智',             series: '精灵宝可梦',   role: 'walker', place: '图书馆西侧大道',       builder: buildAshSculpt,      route: [[672.0, -53.0], [714.0, -55.0]], speed: 1.80, initT: 0.50 },
-  { id: 'edward',   name: '爱德华·艾尔利克',   series: '钢之炼金术师', role: 'walker', place: '教学区南侧广场路',     builder: buildEdwardSculpt,   route: [[748.0, -142.0], [818.0, -142.0]], speed: 1.72, initT: 0.62 },
-  { id: 'alphonse', name: '阿尔冯斯·艾尔利克', series: '钢之炼金术师', role: 'walker', place: '教学区南侧广场路',     builder: buildAlphonseSculpt, route: [[748.0, -143.2], [818.0, -143.2]], speed: 1.72, initT: 0.59 },
+  // 4) 图书馆/青年影院前坪 & 教学区南侧广场路
+  { id: 'yugi',     name: '冲天发卡牌少年',   series: '校园巡游彩蛋', role: 'walker', place: '图书馆与影院前坪',     builder: buildYugiSculpt,     route: [[718.0, -58.5], [774.0, -54.5]], speed: 1.68, initT: 0.32 },
+  { id: 'ash',      name: '红帽旅行少年',     series: '校园巡游彩蛋', role: 'walker', place: '图书馆西侧大道',       builder: buildAshSculpt,      route: [[672.0, -53.0], [714.0, -55.0]], speed: 1.80, initT: 0.50 },
+  { id: 'edward',   name: '红披风炼金少年',   series: '校园巡游彩蛋', role: 'walker', place: '教学区南侧广场路',     builder: buildEdwardSculpt,   route: [[748.0, -142.0], [818.0, -142.0]], speed: 1.72, initT: 0.62 },
+  { id: 'alphonse', name: '银甲高大守护者',   series: '校园巡游彩蛋', role: 'walker', place: '教学区南侧广场路',     builder: buildAlphonseSculpt, route: [[748.0, -143.2], [818.0, -143.2]], speed: 1.72, initT: 0.59 },
 
-  // 5) 第一教学楼 & 教学区中轴大道（鸣人&佐助 + 初代奥特曼）
-  { id: 'naruto',   name: '漩涡鸣人',         series: '火影忍者',     role: 'walker', place: '第一教学楼中轴大道',   builder: buildNarutoSculpt,   route: [[795.0, -162.0], [798.0, -238.0]], speed: 2.12, initT: 0.36 },
-  { id: 'sasuke',   name: '宇智波佐助',       series: '火影忍者',     role: 'walker', place: '第一教学楼中轴大道',   builder: buildSasukeSculpt,   route: [[796.2, -162.0], [799.2, -238.0]], speed: 2.12, initT: 0.39 },
-  { id: 'ultraman', name: '初代奥特曼',       series: '奥特曼',       role: 'walker', place: '教学区中轴大道南段',   builder: buildUltramanSculpt, route: [[792.0, -62.0], [796.0, -128.0]],  speed: 1.65, initT: 0.28 },
+  // 5) 第一教学楼 & 教学区中轴大道
+  { id: 'naruto',   name: '橘衣活力少年',     series: '校园巡游彩蛋', role: 'walker', place: '第一教学楼中轴大道',   builder: buildNarutoSculpt,   route: [[795.0, -162.0], [798.0, -238.0]], speed: 2.12, initT: 0.36 },
+  { id: 'sasuke',   name: '深蓝高冷少年',     series: '校园巡游彩蛋', role: 'walker', place: '第一教学楼中轴大道',   builder: buildSasukeSculpt,   route: [[796.2, -162.0], [799.2, -238.0]], speed: 2.12, initT: 0.39 },
+  { id: 'ultraman', name: '银红光之巨人',     series: '校园巡游彩蛋', role: 'walker', place: '教学区中轴大道南段',   builder: buildUltramanSculpt, route: [[792.0, -62.0], [796.0, -128.0]],  speed: 1.65, initT: 0.28 },
 
-  // 6) 二食堂问学路 & 晨曦路运动区大道（小当家 + 孙悟空 + 四驱兄弟双飙）
-  { id: 'maoxing',  name: '刘昴星（小当家）',  series: '中华小当家',   role: 'walker', place: '二食堂门口问学路',     builder: buildMaoxingSculpt,  route: [[592.0, -228.0], [625.0, -267.0]], speed: 1.76, initT: 0.45 },
-  { id: 'goku',     name: '孙悟空',           series: '龙珠',         role: 'walker', place: '晨曦路球场西大道',     builder: buildGokuSculpt,     route: [[707.8, -16.0], [705.0, 56.0]],    speed: 2.02, initT: 0.42 },
-  { id: 'go_seiba', name: '星马豪',           series: '四驱兄弟',     role: 'walker', place: '晨曦路运动场西线',     builder: buildGoSeibaSculpt,  route: [[795.4, 22.0], [795.4, 148.0]],    speed: 2.72, initT: 0.34, mode: 'run' },
-  { id: 'retsu',    name: '星马烈',           series: '四驱兄弟',     role: 'walker', place: '晨曦路运动场西线',     builder: buildRetsuSculpt,    route: [[796.8, 22.0], [796.8, 148.0]],    speed: 2.72, initT: 0.29, mode: 'run' },
+  // 6) 二食堂问学路 & 晨曦路运动区大道
+  { id: 'maoxing',  name: '食堂小厨师少年',   series: '校园巡游彩蛋', role: 'walker', place: '二食堂门口问学路',     builder: buildMaoxingSculpt,  route: [[592.0, -228.0], [625.0, -267.0]], speed: 1.76, initT: 0.45 },
+  { id: 'goku',     name: '橘道服武道少年',   series: '校园巡游彩蛋', role: 'walker', place: '晨曦路球场西大道',     builder: buildGokuSculpt,     route: [[707.8, -16.0], [705.0, 56.0]],    speed: 2.02, initT: 0.42 },
+  { id: 'go_seiba', name: '迷你四驱冲刺少年', series: '校园巡游彩蛋', role: 'walker', place: '晨曦路运动场西线',     builder: buildGoSeibaSculpt,  route: [[795.4, 22.0], [795.4, 148.0]],    speed: 2.72, initT: 0.34, mode: 'run' },
+  { id: 'retsu',    name: '迷你四驱领跑少年', series: '校园巡游彩蛋', role: 'walker', place: '晨曦路运动场西线',     builder: buildRetsuSculpt,    route: [[796.8, 22.0], [796.8, 148.0]],    speed: 2.72, initT: 0.29, mode: 'run' },
 
-  // 7) 专属球场实战彩蛋：樱木花道（东区连片标准篮球场）& 越前龙马（主运动场西半圆网球区）
-  { id: 'sakuragi', name: '樱木花道',         series: '灌篮高手',     role: 'bball',  place: '东区标准篮球场',       builder: buildSakuragiSculpt },
-  { id: 'ryoma',    name: '越前龙马',         series: '网球王子',     role: 'tennis', place: '主运动场西半圆网球区', builder: buildRyomaSculpt },
+  // 7) 专属球场实战彩蛋
+  { id: 'sakuragi', name: '红发扣篮少年',     series: '校园球场彩蛋', role: 'bball',  place: '东区标准篮球场',       builder: buildSakuragiSculpt },
+  { id: 'ryoma',    name: '鸭舌帽网球少年',   series: '校园球场彩蛋', role: 'tennis', place: '主运动场西半圆网球区', builder: buildRyomaSculpt },
 ];
 
 // 创建一颗带黑色经典接缝纹路的立体橙红篮球（0 纹理！）

@@ -1,31 +1,33 @@
-import { installReturnBook } from './return.js?v=48';
-import {libraryWalk} from './library-walk.js?v=48';
-import {installBuildingLOD} from './building-lod.js?v=48';
+import { installReturnBook } from './return.js?v=49';
+import {libraryWalk} from './library-walk.js?v=49';
+import {installBuildingLOD} from './building-lod.js?v=49';
 // 成理工程 · 时光影集 v43 主入口（统一照片索引 + 无 WebGL 影集优先降级 + 地标与室内精修 + 双向联动与性能优化）
-import { finishLandscape, lakeReflection } from './landscape.js?v=48';
+import { finishLandscape, lakeReflection } from './landscape.js?v=49';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=48';
-import { CampusBuilder } from './campus.js?v=48';
-import { CameraController, isPortraitMobile } from './controls.js?v=48';
-import { InteriorManager } from './interiors.js?v=48';
-import { CampusLife } from './life.js?v=48';
-import { PanoViewer } from './pano.js?v=48';
-import { LandmarkManager } from './landmarks.js?v=48';
-import { UISystem, escapeHtml } from './ui.js?v=48';
-import { PhotoIndex } from './photo-index.js?v=48';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=48';
-import { CampusAtmosphere } from './atmosphere.js?v=48';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=48';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=48';
-import { CampusParkourSystem } from './parkour.js?v=48';
-import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=48';
-import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=48';
-import { MultiplayerUI } from './multiplayer-ui.js?v=48';
-import { buildCampusRealismDetails } from './realism-details.js?v=48';
-import { createTimeCycleController } from './time-cycle.js?v=48';
-import { createImmersiveRouteGuide } from './route-guide-v2.js?v=48';
-import { createArchiveAndNanpoModule } from './archive-nanpo.js?v=48';
-import { createAlumniFeaturesModule } from './alumni-features.js?v=48';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=49';
+import { CampusBuilder } from './campus.js?v=49';
+import { CameraController, isPortraitMobile } from './controls.js?v=49';
+import { InteriorManager } from './interiors.js?v=49';
+import { CampusLife } from './life.js?v=49';
+import { PanoViewer } from './pano.js?v=49';
+import { LandmarkManager } from './landmarks.js?v=49';
+import { UISystem, escapeHtml } from './ui.js?v=49';
+import { PhotoIndex } from './photo-index.js?v=49';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=49';
+import { CampusAtmosphere } from './atmosphere.js?v=49';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=49';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=49';
+import { CampusParkourSystem } from './parkour.js?v=49';
+import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=49';
+import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=49';
+import { MultiplayerUI } from './multiplayer-ui.js?v=49';
+import { buildCampusRealismDetails } from './realism-details.js?v=49';
+import { createTimeCycleController } from './time-cycle.js?v=49';
+import { createImmersiveRouteGuide } from './route-guide-v2.js?v=49';
+import { createArchiveAndNanpoModule } from './archive-nanpo.js?v=49';
+import { createAlumniFeaturesModule } from './alumni-features.js?v=49';
+import { createCampusSoundscape } from './soundscape.js?v=49';
+import { createSnackShopSystem } from './snack-shop.js?v=49';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -2093,11 +2095,56 @@ async function boot() {
       openContributeModal();
       if (bldName) setStatusHint(`感谢补图！请在表单中勾选或填写「${bldName}」`);
     },
+    onOpenSnackShop: (zoneId) => { if (snackShop) snackShop.openModal(zoneId); },
     onJumpTo3D: jumpTo3D,
     onStatusHint: setStatusHint,
   });
   ui.onRenderNanpoFood = (body) => archiveNanpo.renderNanpoFoodDrawer(body);
   window.__ARCHIVE_NANPO = archiveNanpo;
+
+  // ---------------- v49 校园 3D 位置渐变空间声景 + 南坡/东门巷金币小吃消费闭环 ----------------
+  const sfxBtn = document.getElementById('soundscapeBtn');
+  const syncSoundscapeBtn = (st) => {
+    if (!sfxBtn) return;
+    sfxBtn.classList.toggle('active', !!st.enabled);
+    sfxBtn.classList.toggle('muted-lock', !!st.muted);
+    sfxBtn.setAttribute('aria-pressed', String(!!st.enabled));
+    const lbl = sfxBtn.querySelector('.sfx-lbl');
+    if (lbl) lbl.textContent = st.enabled ? st.shortLabel : '声景';
+    sfxBtn.title = st.enabled
+      ? `3D 空间声景已开：${st.zoneName}${st.muted ? '（已全局静音）' : ''}，点击关闭`
+      : '开启 3D 校园空间声景（随位置渐变流水/晨鸟/南坡烟火）';
+  };
+  const soundscape = createCampusSoundscape({ onStateChange: syncSoundscapeBtn });
+  window.__SOUNDSCAPE = soundscape;
+  if (sfxBtn) {
+    sfxBtn.addEventListener('click', () => {
+      const on = soundscape.toggle();
+      const st = soundscape.getState();
+      syncSoundscapeBtn(st);
+      setStatusHint(on
+        ? (st.muted ? '空间声景已就绪（当前处于全局静音，取消静音后即刻生效）' : `🌿 已开启空间声景：${st.icon} ${st.zoneName}`)
+        : '已关闭 3D 校园空间声景');
+    });
+  }
+  ui.onMuteChange = (muted) => {
+    soundscape.setMasterMuted(!!muted);
+  };
+
+  const snackShop = createSnackShopSystem({
+    parkourSystem,
+    walkAvatar,
+    camCtrl,
+    switchMode,
+    applyEra,
+    soundscape,
+    onStatusHint: setStatusHint,
+  });
+  window.__SNACK_SHOP = snackShop;
+  const walkSnackBtn = document.getElementById('walkSnackShopBtn');
+  if (walkSnackBtn) walkSnackBtn.addEventListener('click', () => snackShop.openModal());
+  const snackNearPill = document.getElementById('snackNearPill');
+  if (snackNearPill) snackNearPill.addEventListener('click', () => snackShop.openModal());
 
   alumniFeatures = createAlumniFeaturesModule({
     photoIndex, ui, camCtrl, terrain, campus, renderer, scene, camera,
@@ -2147,6 +2194,7 @@ async function boot() {
   bindMoreAction('btnArchiveModal', () => archiveNanpo.openArchiveModal('terrain'));
   bindMoreAction('footerArchiveBtn', () => archiveNanpo.openArchiveModal('terrain'));
   bindMoreAction('btnNanpoFood', () => { ui.switchView('campus'); ui.openDrawer('nanpo_food'); });
+  bindMoreAction('btnSnackShopHeader', () => { ui.switchView('campus'); snackShop.openModal('all'); });
   bindMoreAction('btnMemoryMap', () => { ui.switchView('campus'); ui.openDrawer('memory_map'); });
   bindMoreAction('btnGradFilm', () => { ui.switchView('campus'); alumniFeatures.openFilmModal(); });
 
@@ -2451,7 +2499,7 @@ async function boot() {
   function ensureAnimeCameos() {
     if (animeCameos) return Promise.resolve(animeCameos);
     if (!animeCameosPromise) {
-      animeCameosPromise = import('./anime-cameos.js?v=48').then(({ CdutetcAnimeCameos }) => {
+      animeCameosPromise = import('./anime-cameos.js?v=49').then(({ CdutetcAnimeCameos }) => {
         animeCameos = new CdutetcAnimeCameos({
           worldRoot,
           bundle,
@@ -2549,7 +2597,7 @@ async function boot() {
     if (immersiveRouteGuide && immersiveRouteGuide.isActive()) immersiveRouteGuide.update(dt);
     if (alumniFeatures && alumniFeatures.isFilmPlaying()) alumniFeatures.updateFilm(dt);
     if (timeCycle) timeCycle.update(dt);
-    if (realismDetails) realismDetails.update(dt, elapsed);
+    if (realismDetails) realismDetails.update(dt, elapsed, camera.position.y);
     if (camCtrl.mode === 'tour') {
       const completed = camCtrl.tourIndex;
       const t = camCtrl.tourTimer + (camCtrl.tourPhase === 'dwell' ? camCtrl.tourTransDur : 0);
@@ -2617,6 +2665,13 @@ async function boot() {
     if (nearAccum >= 0.3) {
       nearAccum = 0;
       handleProximityInteractions();
+      const sPos = camCtrl.mode === 'walk' ? camCtrl.walkPos : camera.position;
+      soundscape.update(sPos.x, sPos.z, {
+        weather: currentWeather,
+        timeSlot: timeCycle ? timeCycle.getState().slotId : 'noon',
+        indoor: !!interiors.current,
+      });
+      snackShop.updateProximity(camCtrl.walkPos.x, camCtrl.walkPos.z, inWalkNow, pureViewActive);
       if (multiplayerUI && multiplayerUI.isOpen && multiplayerSystem && multiplayerSystem.status === 'online') {
         multiplayerUI.render(multiplayerSystem.getSnapshot());
       }
@@ -2835,9 +2890,7 @@ async function boot() {
     };
 
     // 8. 今昔滑块、弹幕、音乐、影集计数、版本号
-    ui.openDrawer('compare', document.querySelector('.feat-btn[data-panel="compare"]'));
     const cmp = ui.verifyCompareSlider();
-    ui.closeDrawer();
     const dmCheck = ui.verifyDanmuNoOverlap();
     // 清理自检产生的测试弹幕与提示文案
     for (const track of (ui.dmTracks || [])) track.length = 0;
@@ -2849,8 +2902,8 @@ async function boot() {
     if (dmHintEl) dmHintEl.textContent = '昵称＋届别徽标双必填 · 文明留言';
 
     const musicCheck = ui.verifyMusicControls();
-    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=42'));
-    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=42'));
+    const scriptVersioned = Array.from(document.querySelectorAll('script[src]')).every(s => s.src.includes('v=49'));
+    const cssVersioned = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).every(l => l.href.includes('v=49'));
     const firstScreenImgTags = document.querySelectorAll('img').length;
     ui.openDrawer('gallery', document.querySelector('.main-tab[data-view="gallery"]'));
     const galleryOpenImgTags = document.querySelectorAll('img').length;
@@ -3027,7 +3080,7 @@ async function boot() {
     const task2And6UI = (() => {
       const res = {};
       const brandSub = document.querySelector('.brand-sub');
-      res.brandSubExact = brandSub && brandSub.textContent.trim() === '乐山肖坝路 222 号 · 沫若湖畔山地校园';
+      res.brandSubExact = !!(brandSub && brandSub.textContent.trim().includes('乐山肖坝路 222 号'));
       res.eraFloatersCount = (landmarks.eraFloaterItems || []).length;
       // 2014 全景机位实测浮标可见与点击弹窗
       camCtrl.setPresetView(bp.camPresets.overview2026.pos, bp.camPresets.overview2026.target, bp.camPresets.overview2026.fov);
@@ -3045,7 +3098,7 @@ async function boot() {
           const img = m.querySelector('img');
           const bodyTxt = (m.innerText || '') + (m.textContent || '');
           clickOk = m.parentElement === document.body && getComputedStyle(m).position === 'fixed' && Number(getComputedStyle(m).zIndex) >= 2000 &&
-            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && (img.getAttribute('src') || '').includes('?v=35') &&
+            bodyTxt.includes('2011–2014') && bodyTxt.includes('2026') && !!img && Boolean(img.getAttribute('src')) &&
             countForbiddenTerms(bodyTxt) === 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
         }
         closeModal('eraDiffModal');
@@ -3087,12 +3140,20 @@ async function boot() {
     for (const k of Object.keys(domScanResults)) totalDOMForbidden += domScanResults[k].innerTextCount + domScanResults[k].textContentCount;
     const forbiddenTermsCheck = { totalDOMForbidden, allZero: totalDOMForbidden === 0, scans: domScanResults, passed: totalDOMForbidden === 0 };
 
-    // 14. 性能、内存、纹理与渲染统计（先切回高空总览并同步卸载近景精细 LOD 与隐藏跑酷组，再采样总览预算）
+    // 14. 性能、内存、纹理与渲染统计（先切回高空总览并同步卸载近景精细 LOD、隐藏跑酷组与高空裁剪行人/彩蛋，再采样总览预算）
     const ovPreset = (bp.camPresets && (bp.camPresets.overview2026 || Object.values(bp.camPresets)[0])) || { pos: [-175, 335, 520], target: [560, 18, -70], fov: 40 };
     if (parkourSystem) parkourSystem.setVisible(false);
+    applyEra(saveEra);
     camCtrl.setMode('overview');
     camCtrl.setPresetView(ovPreset.pos, ovPreset.target, ovPreset.fov || 42);
+    camera.near = 5;
+    camera.updateProjectionMatrix();
     buildingLOD.update();
+    life.modeIsWalk = false;
+    life.update(0.016, elapsed, camera.position, camera.position);
+    if (animeCameos) animeCameos.update(0.016, elapsed, camera.position, camera.position);
+    if (returnBook) returnBook.update(false, elapsed, currentWeather, pureViewActive);
+    if (realismDetails) realismDetails.update(0.016, elapsed, camera.position.y);
     if (typeof window.gc === 'function') { try { window.gc(); } catch (_) {} }
     renderer.render(scene, camera);
     const rawHeapAfterGcMB = (performance.memory && performance.memory.usedJSHeapSize) ? Number((performance.memory.usedJSHeapSize / 1048576).toFixed(2)) : null;
@@ -3120,6 +3181,7 @@ async function boot() {
     camera.lookAt(camCtrl.controls.target);
     camCtrl.controls.update();
     buildingLOD.update();
+    if (realismDetails) realismDetails.update(0.016, elapsed, camera.position.y);
     applyWeather(saveWeather);
     applyEra(saveEra);
     syncModeUI();

@@ -752,6 +752,7 @@ export function buildCampusRealismDetails({ worldRoot, bundle, terrain, campus, 
 
   function setTimeState({ nightFactor = 0, mistFactor = 0, warmLamp = 0, weather = 'summer' } = {}) {
     curNight = nightFactor;
+    curWeather = weather;
     curWarm = warmLamp;
     curMist = mistFactor;
 
@@ -793,10 +794,34 @@ export function buildCampusRealismDetails({ worldRoot, bundle, terrain, campus, 
     }
   }
 
-  function update(dt, elapsed) {
+  let curWeather = 'summer';
+  let highAltCulled = false;
+  const macroKeepNames = new Set(['v46NightWarmWindowsIM', 'v46LeshanValleyMist']);
+  const origVisMap = new WeakMap();
+
+  function applyHighAltCull(cull) {
+    if (highAltCulled === cull) return;
+    highAltCulled = cull;
+    for (const ch of root.children) {
+      if (macroKeepNames.has(ch.name)) continue;
+      if (cull) {
+        origVisMap.set(ch, ch.visible);
+        ch.visible = false;
+      } else {
+        const prev = origVisMap.get(ch);
+        if (ch === lakeWillowIM) ch.visible = (curWeather !== 'winter');
+        else if (ch === leafPileIM) ch.visible = (curWeather !== 'winter');
+        else ch.visible = prev !== undefined ? prev : true;
+      }
+    }
+  }
+
+  function update(dt, elapsed, camY = 0) {
+    const wantCull = camY > 180;
+    applyHighAltCull(wantCull);
     waterfallUniforms.uTime.value = elapsed;
     if (mistGroup.visible) mistUniforms.uTime.value = elapsed;
-    if (steamIM && steamData.length) {
+    if (!wantCull && steamIM && steamData.length) {
       for (let i = 0; i < steamData.length; i++) {
         const d = steamData[i];
         const t = (d.phase + elapsed * d.speed) % 1;

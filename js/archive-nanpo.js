@@ -1,6 +1,6 @@
 // 成理工程 · 「校园还原档案」与「那些年，我们在南坡吃过的东西」双专题模块（v46）
-import { escapeHtml } from './ui.js?v=48';
-import { computeRouteMetrics } from './route-guide-v2.js?v=48';
+import { escapeHtml } from './ui.js?v=49';
+import { computeRouteMetrics } from './route-guide-v2.js?v=49';
 
 // 全校核心区域核实分级台账（区分实拍+全景双重已核实 / 单向实拍已核实 / 公益艺术复原待补图）
 const VERIFICATION_LEDGER = [
@@ -51,7 +51,7 @@ function saveUserNanpoNotes(list) {
 }
 
 export function createArchiveAndNanpoModule({
-  bundle, campus, photoIndex, ui, onApplyEra, onOpenContribute, onJumpTo3D, onStatusHint,
+  bundle, campus, photoIndex, ui, onApplyEra, onOpenContribute, onOpenSnackShop, onJumpTo3D, onStatusHint,
 }) {
   let archiveMask = null;
   let activeTab = 'terrain';
@@ -159,8 +159,8 @@ export function createArchiveAndNanpoModule({
           <h4>🛰 卫星底图 × 3D 校园模型叠加对照</h4>
           <p class="arc-note">拖动下方透明度滑块，直接核对 3D 校园地形、路网、建筑轮廓与卫星航拍图的位置吻合度。</p>
           <div class="arc-overlay-box">
-            <img src="./assets/web_ready_assets/minimap/minimap_sat.webp?v=48" alt="成理工程卫星图" class="arc-ov-base">
-            <img id="arcModelOverlayImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=48" alt="3D 校园模型平面图" class="arc-ov-top" style="opacity:0.55">
+            <img src="./assets/web_ready_assets/minimap/minimap_sat.webp?v=49" alt="成理工程卫星图" class="arc-ov-base">
+            <img id="arcModelOverlayImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=49" alt="3D 校园模型平面图" class="arc-ov-top" style="opacity:0.55">
           </div>
           <label class="arc-slider-row">
             <span>卫星图</span>
@@ -342,11 +342,16 @@ export function createArchiveAndNanpoModule({
       <h3>那些年，我们在南坡吃过的东西</h3>
       <p>从 2008 年坡脚的迎新拱门，到早八来不及吃的豆浆油条、深夜灯火里的干锅烧烤与五角打印店——南坡装着一代代成理工程人最热乎的大学烟火。</p>
       <div class="nb-acts">
-        <button type="button" class="card-btn primary" id="nbFlyNanpo">🚶 飞往 2014 南坡夜市</button>
+        <button type="button" class="card-btn primary" id="nbOpenShop">🍢 逛南坡小吃铺（金币直买）</button>
+        <button type="button" class="card-btn" id="nbFlyNanpo">🚶 飞往 2014 南坡夜市</button>
         <button type="button" class="card-btn" id="nbNightNanpo">🌙 切夜景看南坡灯火</button>
       </div>
     `;
     body.appendChild(intro);
+    intro.querySelector('#nbOpenShop').onclick = () => {
+      if (ui) ui.closeDrawer();
+      if (onOpenSnackShop) onOpenSnackShop('nanpo');
+    };
     intro.querySelector('#nbFlyNanpo').onclick = () => {
       if (ui) ui.closeDrawer();
       if (onApplyEra) onApplyEra('2014');

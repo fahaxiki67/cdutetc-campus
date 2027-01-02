@@ -1,8 +1,8 @@
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=48';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=49';
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=48';
-import { EXEMPT_CATS } from './terrain.js?v=48';
+import { cleanText } from './text_utils.js?v=49';
+import { EXEMPT_CATS } from './terrain.js?v=49';
 
 class SignAtlas {
   constructor() {
@@ -393,8 +393,9 @@ export class LandmarkManager {
     this._pushGeo(mat, this.unitCone6, m, false);
   }
 
-  _pushShrubBall(mat, x, y, z, sx, sy, sz) {
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz));
+  _pushShrubBall(mat, x, y, z, sx, sy, sz, ry = 0) {
+    const q = ry ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry) : new THREE.Quaternion();
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz));
     this._pushGeo(mat, this.shrubGeo, m, false);
   }
 
@@ -3130,13 +3131,25 @@ export class LandmarkManager {
       this.campus.decks.push({ cx: mx, cz: mz, rot: yaw, w: 2.15, depth: segL + 0.22, topY: walkY });
       this.campus.walkableExtraSteps.push({ cx: mx, cz: mz, rot: yaw, w: 2.15, depth: segL + 0.22, topY: walkY, botY });
 
-      // 3) 临水青石矮护岸 + 丰茂绿篱灌木红杜鹃花带（图3右侧临水花带）
+      // 3) 临水青石矮护岸 + 沿堤坝切线分簇自然绿篱灌木与柔和红杜鹃（消除未旋转拉长绿梭子穿帮）
       const bankX = mx - nx * 1.85, bankZ = mz - nz * 1.85;
       if (!this.terrain.isWater(bankX, bankZ)) {
         this._pushBox(darkStone, bankX, (10.8 + walkY - 0.08) * 0.5, bankZ, 1.35, walkY - 10.88, segL + 0.2, 0, yaw, 0);
-        this._pushShrubBall(hedgeGreen, bankX, walkY + 0.28, bankZ, 1.55, 0.85, segL * 0.85);
-        if (i % 2 === 1) {
-          this._pushShrubBall(azaleaRed, bankX + nx * 0.2, walkY + 0.55, bankZ + nz * 0.2, 1.05, 0.55, 1.45);
+        const ux = (x1 - x0) / segL, uz = (z1 - z0) / segL;
+        const clusterCnt = Math.max(2, Math.min(3, Math.round(segL / 3.8)));
+        for (let k = 0; k < clusterCnt; k++) {
+          const frac = (k + 0.5) / clusterCnt - 0.5;
+          const cx = bankX + ux * (frac * segL * 0.84);
+          const cz = bankZ + uz * (frac * segL * 0.84);
+          if (this.terrain.isWater(cx, cz)) continue;
+          const seed = Math.sin(cx * 3.17 + cz * 2.41) * 0.5 + 0.5;
+          const rw = 1.12 + seed * 0.36;
+          const rh = 0.62 + (1 - seed) * 0.24;
+          const rd = 1.24 + seed * 0.38;
+          this._pushShrubBall(hedgeGreen, cx, walkY + rh * 0.34, cz, rw, rh, rd, yaw);
+          if ((i + k) % 3 === 1) {
+            this._pushShrubBall(azaleaRed, cx + nx * 0.16, walkY + rh * 0.62, cz + nz * 0.16, 0.72, 0.38, 0.78, yaw);
+          }
         }
       }
       // 4) 步道旁黑色矮庭院路灯（每段交替1盏）
@@ -4413,7 +4426,7 @@ export class LandmarkManager {
           if (i < bays && i % 2 === 0) {
             const [hx, hz] = toW(s * (halfW + 1.5), vz + step * 0.5);
             const gh = this.terrain.sampleTerrainMeshY(hx, hz);
-            this._pushShrubBall(mRedHedge, hx, gh + 0.38, hz, 1.45, 0.72, 2.2);
+            this._pushShrubBall(mRedHedge, hx, gh + 0.38, hz, 1.45, 0.72, 2.2, yaw);
           }
         }
       }
@@ -5039,14 +5052,17 @@ export class LandmarkManager {
     if (!amberPlaced) this.eraAmberTag.style.display = 'none';
 
     const isNarrow = W < 540;
+    const isLowView = cam.position.y < 140;
     const edgePadX = isNarrow ? 18 : 72;
     const topLimY = isNarrow ? 83 : 86;
     const estFW = isNarrow ? 84 : 112;
-    const maxFloaters = isNarrow ? 6 : 8; // 保持 2014 默认全景疏朗清透，同时精选 8 处核心变迁浮标
+    const maxFloaters = isLowView ? (isNarrow ? 3 : 4) : (isNarrow ? 6 : 8); // 低机位收紧远距防穿山堆叠，高空全景保持 8 处核心浮标
+    const maxFloaterDist = isLowView ? 225 : 2200;
     let visF = 0;
     for (const it of this.eraFloaterItems) {
       if (!isEraBadgeMode || !this.labelsVisible || visF >= maxFloaters) { it.el.style.display = 'none'; continue; }
       this._tmpV.set(it.f.x, it.f.y, it.f.z);
+      if (cam.position.distanceTo(this._tmpV) > maxFloaterDist) { it.el.style.display = 'none'; continue; }
       this._tmpV.project(cam);
       if (this._tmpV.z < -1 || this._tmpV.z > 1) { it.el.style.display = 'none'; continue; }
       const sx = (this._tmpV.x * 0.5 + 0.5) * W, sy = (-this._tmpV.y * 0.5 + 0.5) * H;
@@ -5074,13 +5090,14 @@ export class LandmarkManager {
     if (!showMain) {
       for (const it of this.labelItems) it.el.style.display = 'none';
     } else {
+      const maxLabelDist = isLowView ? 320 : 1940;
       for (const it of this._labelOrder) {
         const l = it.raw;
         this._tmpV.set(l.x, it.y, l.z);
         const dist = cam.position.distanceTo(this._tmpV);
         const far = cam.position.y>370;
-        const limit = isNarrow ? (far?5:7) : (far?10:14);
-        if (dist > 1940 || shown>=limit || (isNarrow && isEraBadgeMode) ||
+        const limit = isNarrow ? (far?5:7) : (far?10:(isLowView?8:14));
+        if (dist > maxLabelDist || shown>=limit || (isNarrow && isEraBadgeMode) ||
             (far && !['west_gate','south_gate','gate_east','mohuo_lake','library','museum','track','fanglin','t1','canteen2'].includes(l.id))) { it.el.style.display = 'none'; continue; }
         this._tmpV.project(cam);
         if (this._tmpV.z < -1 || this._tmpV.z > 1) { it.el.style.display = 'none'; continue; }
