@@ -1,11 +1,11 @@
-import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=47';
-import {buildDormWalls} from './dorm-walls.js?v=47';
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=47';
+import {finishRoadBed,smoothRows,solveRoadNetwork} from './grade.js?v=48';
+import {buildDormWalls} from './dorm-walls.js?v=48';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=48';
 // 157 栋建筑与全校室外构件精修版：共享几何池、材质分桶 InstancedMesh 合批、133 处深嵌实心玻璃门斗
 // 石梯（每级下扎 ≥0.22m + 顶底平整过渡板 + 落地竖直实心侧护墙，零斜杆栏板）、挡墙、闭环顺坡围墙、贴地道路与标线（高于路面 0.03m）
-import { crownGeometry, leafTexture, branchedTrunkGeometry } from './landscape.js?v=47';
+import { crownGeometry, leafTexture, branchedTrunkGeometry } from './landscape.js?v=48';
 import * as THREE from 'three';
-import { EXEMPT_CATS } from './terrain.js?v=47';
+import { EXEMPT_CATS } from './terrain.js?v=48';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function smoothstep01(t) { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); }
@@ -3263,16 +3263,16 @@ export class CampusBuilder {
     const canopyMid=new THREE.Color('#678c61');
     this.crownGeo=crownGeo;
     const palette = {
-      spring: ['#6db859', '#4fa347', '#89ca65', '#f6afc7', '#f7c8d8', '#3c8e42'],
-      summer: ['#508665','#719558','#85a95c','#93ab60','#d28f9b','#497e69'], // 盛夏浓荫＋亮粉紫薇花树点缀！
-      autumn: ['#d98c2b', '#c65028', '#e7ad3a', '#4b8c42', '#d76f2a', '#b53f24'],
-      winter: ['#6e675c', '#7c7468', '#635c52', '#3f6443', '#756d61', '#36583b'], // 冬日常青香樟穿插落叶枯枝
+      spring: ['#5da24c', '#43893d', '#7ab559', '#f2a4be', '#f5c0d2', '#35773b'],
+      summer: ['#3e6e50', '#547b45', '#688d4b', '#76924f', '#c9808f', '#356450'], // 盛夏深翠浓荫＋川南黄葛深绿＋亮粉紫薇点缀
+      autumn: ['#cf8125', '#bc4824', '#dea032', '#407839', '#cc6624', '#a83820'],
+      winter: ['#665f54', '#746c60', '#5b544a', '#35583a', '#6d6559', '#2e4e33'], // 冬日常青香樟穿插落叶枯枝
     };
     const seasonKeys = Object.keys(palette);
     for (const season of seasonKeys) {
       const grp = new THREE.Group();
       grp.name = 'canopySet_' + season;
-      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, vertexColors:true, map:leaves, alphaTest:.38, side:THREE.DoubleSide });
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, vertexColors:true, map:leaves, alphaTest:.32, side:THREE.DoubleSide });
       const col = new THREE.Color();
       const arr = palette[season];
 
@@ -3280,12 +3280,14 @@ export class CampusBuilder {
         const imB = new THREE.InstancedMesh(crownGeo, mat, broadPts.length);
         broadPts.forEach((tp, i) => {
           const hm = tp.hMult || 1.0;
-          const rad = (2.92+.24*Math.sin(i*3.2))*tp.scale;
-          const yLift = (season === 'winter' ? 4.08 : 4.47) * hm;
+          // 打破树木高度与冠幅雷同感：按位置稳定哈希给出更自然的冠幅宽窄、高矮与微倾变化
+          const hRnd = Math.abs(Math.sin(tp.x * 12.9898 + tp.z * 78.233)) % 1;
+          const rad = (2.88 + 0.56 * hRnd + 0.24 * Math.sin(i * 3.2)) * tp.scale;
+          const yLift = (season === 'winter' ? 4.02 : 4.38) * hm;
           const gy = Number.isFinite(tp.y) ? tp.y : this.renderGroundY(tp.x, tp.z);
           p3.set(tp.x, gy + yLift * tp.scale, tp.z);
-          s3.set(rad, rad*(.83+(i%5)*.08),rad*(.82+(i%7)*.046));
-          q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (i * 1.618) % (Math.PI * 2));
+          s3.set(rad, rad * (0.76 + (i % 5) * 0.08 + hRnd * 0.14), rad * (0.80 + (i % 7) * 0.048));
+          q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (i * 1.618 + hRnd * 2.4) % (Math.PI * 2));
           m4.compose(p3, q, s3);
           imB.setMatrixAt(i, m4);
           if (tp.ginkgo) {

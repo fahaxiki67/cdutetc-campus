@@ -1,8 +1,8 @@
-import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=47';
+import { isLodBuilding, rememberBuildingSlot } from './building-lod.js?v=48';
 // 校园 11 组核心地标与 20 个特色子系统精修（共享 1 张文字图集纹理 + 全实例化合批，严控纹理与 draw calls）
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=47';
-import { EXEMPT_CATS } from './terrain.js?v=47';
+import { cleanText } from './text_utils.js?v=48';
+import { EXEMPT_CATS } from './terrain.js?v=48';
 
 class SignAtlas {
   constructor() {

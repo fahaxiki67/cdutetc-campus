@@ -1,31 +1,31 @@
-import { installReturnBook } from './return.js?v=47';
-import {libraryWalk} from './library-walk.js?v=47';
-import {installBuildingLOD} from './building-lod.js?v=47';
+import { installReturnBook } from './return.js?v=48';
+import {libraryWalk} from './library-walk.js?v=48';
+import {installBuildingLOD} from './building-lod.js?v=48';
 // 成理工程 · 时光影集 v43 主入口（统一照片索引 + 无 WebGL 影集优先降级 + 地标与室内精修 + 双向联动与性能优化）
-import { finishLandscape, lakeReflection } from './landscape.js?v=47';
+import { finishLandscape, lakeReflection } from './landscape.js?v=48';
 import * as THREE from 'three';
-import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=47';
-import { CampusBuilder } from './campus.js?v=47';
-import { CameraController, isPortraitMobile } from './controls.js?v=47';
-import { InteriorManager } from './interiors.js?v=47';
-import { CampusLife } from './life.js?v=47';
-import { PanoViewer } from './pano.js?v=47';
-import { LandmarkManager } from './landmarks.js?v=47';
-import { UISystem, escapeHtml } from './ui.js?v=47';
-import { PhotoIndex } from './photo-index.js?v=47';
-import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=47';
-import { CampusAtmosphere } from './atmosphere.js?v=47';
-import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=47';
-import { WalkAvatar, WALK_ROLES } from './avatar.js?v=47';
-import { CampusParkourSystem } from './parkour.js?v=47';
-import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=47';
-import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=47';
-import { MultiplayerUI } from './multiplayer-ui.js?v=47';
-import { buildCampusRealismDetails } from './realism-details.js?v=47';
-import { createTimeCycleController } from './time-cycle.js?v=47';
-import { createImmersiveRouteGuide } from './route-guide-v2.js?v=47';
-import { createArchiveAndNanpoModule } from './archive-nanpo.js?v=47';
-import { createAlumniFeaturesModule } from './alumni-features.js?v=47';
+import { GradedTerrain, EXEMPT_CATS } from './terrain.js?v=48';
+import { CampusBuilder } from './campus.js?v=48';
+import { CameraController, isPortraitMobile } from './controls.js?v=48';
+import { InteriorManager } from './interiors.js?v=48';
+import { CampusLife } from './life.js?v=48';
+import { PanoViewer } from './pano.js?v=48';
+import { LandmarkManager } from './landmarks.js?v=48';
+import { UISystem, escapeHtml } from './ui.js?v=48';
+import { PhotoIndex } from './photo-index.js?v=48';
+import { cleanText, cleanIntKey, countForbiddenTerms, FORBIDDEN_TERMS } from './text_utils.js?v=48';
+import { CampusAtmosphere } from './atmosphere.js?v=48';
+import { GuideNPCSystem, EXTRA_GUIDE_SPOTS, MASTER_SEAL_ID, MASTER_SEAL_TITLE } from './guides.js?v=48';
+import { WalkAvatar, WALK_ROLES } from './avatar.js?v=48';
+import { CampusParkourSystem } from './parkour.js?v=48';
+import { createContributeModal, openContributeModal, MODEL_CONTRIBUTE_FORM_URL } from './contribute.js?v=48';
+import { CampusMultiplayerSystem, MULTIPLAYER_CONFIG } from './multiplayer.js?v=48';
+import { MultiplayerUI } from './multiplayer-ui.js?v=48';
+import { buildCampusRealismDetails } from './realism-details.js?v=48';
+import { createTimeCycleController } from './time-cycle.js?v=48';
+import { createImmersiveRouteGuide } from './route-guide-v2.js?v=48';
+import { createArchiveAndNanpoModule } from './archive-nanpo.js?v=48';
+import { createAlumniFeaturesModule } from './alumni-features.js?v=48';
 
 const SITE_BASE = new URL('./', location.href).href;
 window.__ASSET_BASE = SITE_BASE + 'assets/web_ready_assets/';
@@ -248,7 +248,7 @@ async function boot() {
   renderer.shadowMap.needsUpdate = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#67b5ec');
@@ -283,11 +283,11 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(42, initSz.w / initSz.h, 0.4, 6000);
   window.__activeCamera = camera;
 
-  // 暖阳冷影三点电影级光照 + 柔和定向投影（提亮地表漫反射，让教学楼背光面也呈明快鹅黄）
-  const hemi = new THREE.HemisphereLight(0xeaf4ff, 0xbfb19e, 1.48);
+  // 电影级冷暖三点阳光：压实平光环境亮度、拉开明暗立体反差，让树影与建筑投影清晰立体
+  const hemi = new THREE.HemisphereLight(0xdcecff, 0x6e7b63, 0.86);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff5e0, 2.14);
-  sun.position.set(-62, 690, 355);
+  const sun = new THREE.DirectionalLight(0xfff1d6, 2.74);
+  sun.position.set(-220, 460, 395);
   sun.target.position.set(440, 12, -20);
   sun.castShadow = true;
   sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
@@ -303,7 +303,7 @@ async function boot() {
   sun.shadow.normalBias = 0.08;
   scene.add(sun);
   scene.add(sun.target);
-  const fill = new THREE.DirectionalLight(0xcbe2ff, 0.36);
+  const fill = new THREE.DirectionalLight(0xb9d6f8, 0.24);
   fill.position.set(-420, 280, -400);
   scene.add(fill);
 
@@ -652,18 +652,18 @@ async function boot() {
     if (seasonTag) seasonTag.textContent = WEATHER_LABELS[currentWeather] || '☀ 盛夏';
   }
   const WEATHER_STYLE = {
-    spring: { bg: '#6db9ec', fog: '#cde4f5', sun: '#fff2d8', sunI: 2.32, hemiI: 1.06, envI: 0.48, exp: 1.13 },
-    summer: { bg: '#57a8e6', fog: '#c8e1f4', sun: '#fff4dc', sunI: 2.52, hemiI: 1.04, envI: 0.50, exp: 1.12 },
-    autumn: { bg: '#6ca0cc', fog: '#f1d4b5', sun: '#ffc37a', sunI: 3.25, hemiI: 0.96, envI: 0.56, exp: 1.10 },
-    winter: { bg: '#8da7be', fog: '#dce7f2', sun: '#edf5ff', sunI: 1.72, hemiI: 1.12, envI: 0.42, exp: 1.08 },
-    storm:  { bg: '#3c4d60', fog: '#8a9dae', sun: '#bfd4ec', sunI: 0.72, hemiI: 0.88, envI: 0.24, exp: 0.98 },
+    spring: { bg: '#67b3e8', fog: '#c6dff2', sun: '#fff0d2', sunI: 2.58, hemiI: 0.84, envI: 0.44, exp: 1.05 },
+    summer: { bg: '#4e9fe0', fog: '#bfd9ee', sun: '#fff1d4', sunI: 2.78, hemiI: 0.80, envI: 0.44, exp: 1.04 },
+    autumn: { bg: '#6598c4', fog: '#ebd0b1', sun: '#ffbe70', sunI: 3.35, hemiI: 0.78, envI: 0.48, exp: 1.03 },
+    winter: { bg: '#849eb5', fog: '#d3e0ec', sun: '#eaf3ff', sunI: 1.88, hemiI: 0.96, envI: 0.38, exp: 1.02 },
+    storm:  { bg: '#344557', fog: '#7c8fa0', sun: '#b5cce6', sunI: 0.68, hemiI: 0.76, envI: 0.22, exp: 0.94 },
   };
 
   // 漫步态局部高清跟随阴影：漫步时将阴影相机收缩至主角周边 ±78m（清晰度较全校提升 ~8.5 倍），每移动 >8m 按需重绘零帧率负担；退漫步即刻恢复全校静态阴影
   const shadowFollowState = { local: false, cx: 440, cz: -20 };
   function updateShadowFrustum(force = false) {
     const inWalkShadow = (camCtrl && camCtrl.mode === 'walk' && !interiors.current && !panoViewer.active);
-    const sunOff = currentWeather === 'autumn' ? [-760, 226, -480] : [-560, 548, 415];
+    const sunOff = currentWeather === 'autumn' ? [-760, 226, -480] : [-660, 448, 415];
     if (inWalkShadow) {
       const px = camCtrl.walkPos.x, pz = camCtrl.walkPos.z;
       const moved = Math.hypot(px - shadowFollowState.cx, pz - shadowFollowState.cz);
@@ -715,14 +715,15 @@ async function boot() {
     sun.color.set(st.sun);
     sun.intensity = st.sunI;
     if (w==='autumn') sun.position.set(-320,238,-500);
-    else sun.position.set(-120,560,395);
+    else sun.position.set(-220,460,395);
     hemi.intensity = st.hemiI;
-    hemi.color.set(w==='storm'?'#b2c4d6':w==='autumn'?'#f6dfc6':w==='winter'?'#e2ecf6':'#cde5ff');
-    hemi.groundColor.set(w==='winter'?'#cfdbe8':w==='storm'?'#6f7e8a':'#8a9677');
+    hemi.color.set(w==='storm'?'#a8bcd0':w==='autumn'?'#f2d8bc':w==='winter'?'#dae6f2':'#c4defa');
+    hemi.groundColor.set(w==='winter'?'#b8c6d4':w==='storm'?'#5c6b78':'#68785d');
     if ('environmentIntensity' in scene && scene.environment) scene.environmentIntensity = st.envI;
     atmosphere.setWeather(w,sun,scene.fog);
     terrain.climate.uMist.value.copy(scene.fog.color);
     terrain.climate.uSeason.value.set(+(w==='spring'),+(w==='autumn'),+(w==='winter'),+(w==='storm'));
+    if (terrain.climate.uNight) terrain.climate.uNight.value = 0;
     if (terrain.climate.uSunDir) terrain.climate.uSunDir.value.subVectors(sun.position, sun.target.position).normalize();
     if (terrain.climate.uSunColor) terrain.climate.uSunColor.value.copy(sun.color);
     renderer.toneMappingExposure = st.exp;
@@ -2450,7 +2451,7 @@ async function boot() {
   function ensureAnimeCameos() {
     if (animeCameos) return Promise.resolve(animeCameos);
     if (!animeCameosPromise) {
-      animeCameosPromise = import('./anime-cameos.js?v=47').then(({ CdutetcAnimeCameos }) => {
+      animeCameosPromise = import('./anime-cameos.js?v=48').then(({ CdutetcAnimeCameos }) => {
         animeCameos = new CdutetcAnimeCameos({
           worldRoot,
           bundle,

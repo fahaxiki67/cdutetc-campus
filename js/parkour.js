@@ -1,7 +1,7 @@
 // 成理工程 · 3D 校园跑酷金币收集与趣味奇趣块引擎（仅漫步态显示，非漫步态 0 三角面增量，0 新增纹理，≤ 5 DrawCalls）
 import * as THREE from 'three';
-import { PARKOUR_ITEMS, PARKOUR_ITEM_MAP, PARKOUR_ROADS } from './parkour-data.js?v=47';
-import { cleanText, countForbiddenTerms } from './text_utils.js?v=47';
+import { PARKOUR_ITEMS, PARKOUR_ITEM_MAP, PARKOUR_ROADS } from './parkour-data.js?v=48';
+import { cleanText, countForbiddenTerms } from './text_utils.js?v=48';
 
 const STORAGE_KEY = 'cdutetc_parkour_v1';
 const _m4 = new THREE.Matrix4();

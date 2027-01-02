@@ -2,7 +2,7 @@
 // 1) 同届校友专属分享页（?cohort=2011 直达 / 个性化返校文案 / 自动匹配年代与专属老照片 / 一键复制分享链接）
 // 2) 校园记忆地图（精选校友地标留痕 + 当前 3D 位置/自选地标投钉写记忆 + 一键复制规范投稿交站长审核）
 // 3) 毕业纪念短片（自动电影级巡游运镜 + 字幕与年代老照合成，支持 MediaRecorder 导出 .webm，弱环境自动无缝降级影院播放+纪念长图）
-import { escapeHtml } from './ui.js?v=47';
+import { escapeHtml } from './ui.js?v=48';
 
 const MEMORY_MAP_KEY = 'cdutetc.memory_map_pins.v1';
 const COHORT_PREF_KEY = 'cdutetc.my_cohort.v1';

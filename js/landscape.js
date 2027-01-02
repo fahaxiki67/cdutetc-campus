@@ -44,24 +44,28 @@ function groundMap(terrain, campus, shrubs) {
     c.closePath();
   }
   polygon(bundle.campusBoundary2D);
-  c.fillStyle = '#92b46e';
+  c.fillStyle = '#739856';
   c.fill();
   c.save();
   c.clip();
-  const meadow = softDisc('198,216,126',.34);
-  const deepGrass = softDisc('84,128,72',.24);
-  for (let i=0;i<88;i++) {
-    const x=480+521*Math.sin(38*i),z=-116+317*Math.cos(13*i);
-    c.drawImage(i%3===0?deepGrass:meadow,x-70,z-46,140,92);
+  const meadow = softDisc('168,194,104', .36);
+  const deepGrass = softDisc('58,98,52', .34);
+  const soilPatch = softDisc('122,112,84', .22);
+  for (let i = 0; i < 145; i++) {
+    const x = 480 + 530 * Math.sin(38.3 * i + 0.7), z = -116 + 325 * Math.cos(13.7 * i + 1.2);
+    const w = 85 + (i % 5) * 26, h = 58 + (i % 4) * 22;
+    const brush = i % 7 === 0 ? soilPatch : (i % 3 === 0 ? deepGrass : meadow);
+    c.drawImage(brush, x - w * 0.5, z - h * 0.5, w, h);
   }
   c.restore();
-  c.lineJoin='round';
+  c.lineJoin = 'round';
   for (const lake of terrain.waterBodies) {
-    if (lake.id==='water_dadu_river') continue;
+    if (lake.id === 'water_dadu_river') continue;
     polygon(lake.polygonXZ);
-    c.lineWidth=14; c.strokeStyle='#79a473'; c.stroke();
-    c.lineWidth=4; c.strokeStyle='#96b98b'; c.stroke();
-    c.fillStyle='#599488'; c.fill();
+    c.lineWidth = 18; c.strokeStyle = '#587d56'; c.stroke();
+    c.lineWidth = 7.5; c.strokeStyle = '#485f54'; c.stroke();
+    c.lineWidth = 3.2; c.strokeStyle = '#384e49'; c.stroke();
+    c.fillStyle = '#467d73'; c.fill();
   }
   // 南坡、南门外肖坝路两侧与东门外东门巷（学院街）连续绿化边坡过渡，彻底消除南门外与东门外惨白空地
   const south=bundle.roads.find(r=>r.id==='road_campus_lishi');
@@ -85,23 +89,24 @@ function groundMap(terrain, campus, shrubs) {
       c.drawImage(eastTurf,x-54,z-36,108,72);
     }
   }
-  const woodland = softDisc('52,98,64',.34);
+  const woodland = softDisc('36,74,46', .46);
   for (const t of campus.treePositions) {
-    const r=t.scale*10;
-    c.drawImage(woodland,t.x-r,t.z-r,2*r,2*r);
+    const r = t.scale * 11.2;
+    c.drawImage(woodland, t.x - r, t.z - r, 2 * r, 2 * r);
   }
-  // 沿全部主干道、园区支路与大片广场庭院铺设清晰硬地过渡 + 乐山校园标志性麦冬深绿草坪滚边（对照 P0256）
+  // 沿全部主干道、园区支路与大片广场庭院铺设清晰硬地过渡 + 乐山校园标志性麦冬深绿草坪滚边与路肩积灰压暗
   for (const road of bundle.roads) {
     c.beginPath();
-    for (const [x,,z] of road.points) c.lineTo(x,z);
+    for (const [x, , z] of road.points) c.lineTo(x, z);
     const isMainCampus = !road.id.startsWith('road_ext_') && road.style !== 'branch' && road.style !== 'plaza';
     if (isMainCampus) {
-      c.lineWidth = road.w + 7.2; c.strokeStyle = '#5f8754'; c.stroke();
+      c.lineWidth = road.w + 8.4; c.strokeStyle = '#476e40'; c.stroke();
     }
-    const padOuter = road.style === 'branch' ? 3.0 : 5.4;
-    const padInner = road.style === 'branch' ? 2.0 : 4.0;
-    c.lineWidth = road.w + padOuter; c.strokeStyle = '#9eab8c'; c.stroke();
-    c.lineWidth = road.w + padInner; c.strokeStyle = road.style === 'plaza' ? '#e5dfd1' : '#dcd6c4'; c.stroke();
+    const padOuter = road.style === 'branch' ? 3.2 : 5.8;
+    const padInner = road.style === 'branch' ? 2.1 : 4.1;
+    c.lineWidth = road.w + padOuter; c.strokeStyle = '#7e8c72'; c.stroke();
+    c.lineWidth = road.w + padInner; c.strokeStyle = road.style === 'plaza' ? '#dad3c4' : '#cfc8b8'; c.stroke();
+    c.lineWidth = road.w + 1.0; c.strokeStyle = 'rgba(34,40,38,0.22)'; c.stroke();
   }
   // 教学区广场、585广场、博物馆—二四食堂前坪、晨曦中片球场、南坡西侧小吃广场与商业街区、东侧半山小区院坪（退至 X=566 保留礼士路东侧绿坡）与满庭芳前院、肖坝车站前坪硬地衔接
   const hardZones = [
@@ -119,20 +124,21 @@ function groundMap(terrain, campus, shrubs) {
     c.restore();
   }
   for (const b of terrain.houseObbs) {
-    if (!b.w || !b.d || !b.h || b.cat==='monument') continue;
-    c.save(); c.translate(b.x,b.z); c.rotate(-b.rot||0);
-    const rect=(d,color)=>{
-      c.fillStyle=color;
-      c.fillRect(-b.w/2-d,-b.d/2-d,b.w+2*d,b.d+2*d);
+    if (!b.w || !b.d || !b.h || b.cat === 'monument') continue;
+    c.save(); c.translate(b.x, b.z); c.rotate(-b.rot || 0);
+    const rect = (d, color) => {
+      c.fillStyle = color;
+      c.fillRect(-b.w / 2 - d, -b.d / 2 - d, b.w + 2 * d, b.d + 2 * d);
     };
-    rect(3.5,'#a8ad94'); rect(3,'#dfd8c7');
-    for(let i=6;i>0;i--) rect(i*.46,'rgba(43,50,49,.095)');
+    rect(4.2, '#8b937c'); rect(3.1, '#d1cab9');
+    // 多层接地接触阴影（Ground Contact AO），紧贴墙脚扎实压暗消除沙盘浮空感
+    for (let i = 8; i > 0; i--) rect(i * 0.48, i <= 2 ? 'rgba(20,27,26,.22)' : 'rgba(28,36,34,.115)');
     c.restore();
   }
-  const shadow = softDisc('24,48,40',.44);
-  for (const t of [...campus.treePositions,...shrubs]) {
-    const r=t.scale ? t.scale*4.9 : 2.1;
-    c.drawImage(shadow,t.x-r,t.z-r,2*r,2*r);
+  const shadow = softDisc('16,34,26', .58);
+  for (const t of [...campus.treePositions, ...shrubs]) {
+    const r = t.scale ? t.scale * 5.2 : 2.3;
+    c.drawImage(shadow, t.x - r, t.z - r, 2 * r, 2 * r);
   }
   const tex=texture(c);
   tex.flipY=false;
@@ -147,6 +153,7 @@ export function finishLandscape(root, terrain, campus, landmarks) {
     uMist:{value:new THREE.Color()},
     uSeason:{value:new THREE.Vector4()},
     uWind:{value:0},
+    uNight:{value:0},
     uSunDir:{value:new THREE.Vector3(-0.55,0.74,0.38).normalize()},
     uSunColor:{value:new THREE.Color(0xfff4dc)},
   };
@@ -164,9 +171,9 @@ export function finishLandscape(root, terrain, campus, landmarks) {
     const windowPane=m===campus.windowMat;
     const glass=m===landmarks.mBlueGlass || m===landmarks.mBlueGlassDark || m.userData.skylight;
     const facade=!!m.userData.baseColorHex, roof=m.userData.membrane;
-    m.customProgramCacheKey=()=>windowPane?'window9':glass?'glass9':facade?'facade9':roof?'roof9':ground?'lawn9':water?'lake9':lishi?'lishi9':branchRoad?'branch9':road?'road9':masonry?'stone9':(foliage==='winter'||foliage==='hedge')?'snow9':foliage?'leaf9':'valley9';
+    m.customProgramCacheKey=()=>windowPane?'window10':glass?'glass10':facade?'facade10':roof?'roof10':ground?'lawn10':water?'lake10':lishi?'lishi10':branchRoad?'branch10':road?'road10':masonry?'stone10':(foliage==='winter'||foliage==='hedge')?'snow10':foliage?'leaf10':'valley10';
     m.onBeforeCompile=shader=>{
-      shader.vertexShader='varying vec3 vSite; uniform float uWind; uniform vec4 uSeason;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      shader.vertexShader='varying vec3 vSite; varying vec3 vWorldNorm; uniform float uWind; uniform vec4 uSeason;\n'+shader.vertexShader.replace('#include <project_vertex>',`
         ${foliage ? `
         {
           vec3 wRef = (modelMatrix * vec4(0., 0., 0., 1.)).xyz;
@@ -175,16 +182,25 @@ export function finishLandscape(root, terrain, campus, landmarks) {
           #endif
           float gust = 1.0 + uSeason.w * 2.4;
           float phase = wRef.x * 0.13 + wRef.z * 0.17 + uWind * (1.25 + uSeason.w * 1.1);
-          float bend = clamp((position.y + 0.65) * 0.52, 0.0, 1.0) * 0.052 * gust;
+          float bend = clamp((position.y + 0.65) * 0.52, 0.0, 1.0) * 0.055 * gust;
           transformed.x += sin(phase) * bend;
           transformed.z += cos(phase * 0.83 + 1.1) * bend * 0.72;
         }
         ` : ''}
         #include <project_vertex>
         vSite = cameraPosition + mvPosition.xyz * mat3(viewMatrix);
+        vWorldNorm = normalize(mat3(modelMatrix) * normal);
       `);
       Object.assign(shader.uniforms,terrain.climate);
-      let fs='varying vec3 vSite; uniform vec3 uMist; uniform vec4 uSeason;\n'+shader.fragmentShader;
+      let fs=`varying vec3 vSite; varying vec3 vWorldNorm; uniform vec3 uMist; uniform vec4 uSeason; uniform float uNight; uniform vec3 uSunDir, uSunColor;
+        float v48Hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float v48Noise(vec2 p){
+          vec2 i=floor(p), f=fract(p);
+          f=f*f*(3.0-2.0*f);
+          return mix(mix(v48Hash(i), v48Hash(i+vec2(1.,0.)), f.x),
+                     mix(v48Hash(i+vec2(0.,1.)), v48Hash(i+vec2(1.,1.)), f.x), f.y);
+        }
+      \n`+shader.fragmentShader;
       if(facade || roof){
         shader.vertexShader='varying vec3 localM, halfSize;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
           #include <begin_vertex>
@@ -194,38 +210,59 @@ export function finishLandscape(root, terrain, campus, landmarks) {
         fs='varying vec3 localM, halfSize;\n'+fs.replace('#include <map_fragment>',facade?`
           vec3 extent=halfSize-abs(localM);
           float base=localM.y+halfSize.y;
+          float topDist=max(0., halfSize.y - localM.y);
           vec2 wall=vec2(extent.z<extent.x ? localM.x : localM.z,base);
           vec2 panel=wall/vec2(1.2,.6);
           vec2 fw=max(fwidth(panel),.001);
           vec2 groove=1.-smoothstep(vec2(0.),fw,abs(fract(panel+.5)-.5));
-          float joint=max(groove.x,groove.y)*(1.-smoothstep(.05,.5,max(fw.x,fw.y)));
-          float reveal=smoothstep(.06,.92,extent.y);
-          diffuseColor.rgb*=.75+.25*reveal-.105*joint;
-          if(base<.66)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.235,.208),.65);
+          float joint=max(groove.x,groove.y)*(1.-smoothstep(.05,.48,max(fw.x,fw.y)));
+          float reveal=smoothstep(.05,.98,extent.y);
+          // 乐山潮湿气候立面老化：逐格温差色差 + 檐口向下垂直雨痕 + 墙根返潮发黑渐变
+          float stainN=v48Noise(vec2(wall.x*0.36 + floor(vSite.x*0.04)*3.1, wall.y*0.18));
+          float rainStreak=v48Noise(vec2(wall.x*1.15, wall.y*0.08)) * smoothstep(4.2, 0.0, topDist) * 0.14;
+          float plasterVar=(v48Noise(wall*0.65)-0.5)*0.085;
+          float cornerAO=0.88 + 0.12*smoothstep(0.0, 1.4, min(extent.x, extent.z));
+          diffuseColor.rgb *= (0.76 + 0.24*reveal - 0.09*joint + plasterVar - rainStreak) * cornerAO;
+          // 自然波浪状墙根返潮与溅水暗带（0..1.45m 柔和过渡，告别生硬切线）
+          float dampLine = 1.25 + 0.35*stainN;
+          float damp = (1.0 - smoothstep(0.0, dampLine, base));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.23, 0.205), damp * 0.62);
+          diffuseColor.rgb *= 1.0 - uSeason.w * 0.12;
         `:`
           vec2 panel=localM.xz/vec2(1.3,2.6);
           vec2 fw=max(fwidth(panel),.001);
           vec2 seam=1.-smoothstep(vec2(.0),fw+.008,abs(fract(panel+.5)-.5));
           vec2 e=halfSize.xz-abs(localM.xz);
-          float roofEdge=smoothstep(.0,1.,min(e.x,e.y));
-          diffuseColor.rgb*=.73+.27*roofEdge-.21*max(seam.x,seam.y)*(1.-smoothstep(.04,.48,max(fw.x,fw.y)));
+          float roofEdge=smoothstep(.0,1.2,min(e.x,e.y));
+          float grime=(v48Noise(vSite.xz*0.18)-0.5)*0.11;
+          diffuseColor.rgb*=.72+.28*roofEdge-.19*max(seam.x,seam.y)*(1.-smoothstep(.04,.48,max(fw.x,fw.y)))+grime;
           diffuseColor.rgb*=1.-uSeason.w*.23;
         `);
       }
       if(windowPane || glass) fs=fs.replace('#include <opaque_fragment>',`
         vec3 view=normalize(vViewPosition);
         vec3 ray=reflect(-view,normal)*mat3(viewMatrix);
-        float shine=pow(1.-clamp(dot(view,normal),0.,1.),3.);
-        float horizon=smoothstep(-.06,.15,ray.y+.042*sin(ray.x*28.+ray.z*7.));
-        vec3 tint=mix(vec3(.045,.092,.089),uMist*vec3(.65,.84,1.),horizon);
-        tint=mix(tint,vec3(.96,.56,.22),.25*uSeason.y*horizon);
+        float shine=pow(1.-clamp(dot(view,normal),0.,1.),2.6);
+        float horizon=smoothstep(-.08,.18,ray.y+.05*sin(ray.x*22.+ray.z*9.));
+        vec3 skyRefl=mix(vec3(.042,.082,.092),mix(uMist*vec3(.58,.78,1.), vec3(.14,.20,.30), uNight),horizon);
+        skyRefl=mix(skyRefl,vec3(.96,.56,.22),.25*uSeason.y*horizon);
         ${windowPane ? `
         float frame=step(.06,vMapUv.x)*step(vMapUv.x,.94)*step(.105,vMapUv.y)*step(vMapUv.y,.94);
         frame*=smoothstep(.01,.025,abs(vMapUv.y-.735))*smoothstep(.015,.03,abs(abs(vMapUv.x-.5)-.16));
-        outgoingLight=mix(outgoingLight,tint,frame*(.19+.38*shine));
+        // 程序化室内纵深：每扇窗按世界位置随机呈现深暗室内、拉半帘米白/浅蓝窗帘或夜间书桌暖灯
+        vec2 winCell=floor(vec2((vSite.x+vSite.z)*0.38, vSite.y*0.33));
+        float roomRnd=v48Hash(winCell);
+        float hasCurtain=step(0.62, roomRnd) * step(vMapUv.x, 0.36 + fract(roomRnd*7.3)*0.32);
+        vec3 interiorCol=mix(vec3(0.055,0.075,0.095), vec3(0.32,0.31,0.28), hasCurtain*0.55);
+        outgoingLight=mix(outgoingLight, interiorCol, frame * 0.42 * (1.0 - uNight * 0.5));
+        outgoingLight=mix(outgoingLight, skyRefl, frame*(.26+.46*shine));
+        // 夜间随机亮灯窗户（无额外网格，营造真实教学楼与宿舍错落万家灯火）
+        float litWindow = step(0.46, roomRnd) * smoothstep(0.18, 0.72, uNight);
+        vec3 warmLampCol = mix(vec3(1.0, 0.78, 0.46), vec3(0.86, 0.92, 1.0), step(0.82, roomRnd));
+        outgoingLight += warmLampCol * frame * litWindow * 0.58;
         `:`
-        outgoingLight=mix(outgoingLight,tint,.33+.43*shine);
-        outgoingLight+=vec3(.028,.06,.084)*smoothstep(10.,50.,vSite.y);
+        outgoingLight=mix(outgoingLight,skyRefl,.38+.48*shine);
+        outgoingLight+=vec3(.026,.056,.082)*smoothstep(10.,50.,vSite.y)*(1.0-uNight*0.7);
         `}
         #include <opaque_fragment>
       `);
@@ -233,15 +270,23 @@ export function finishLandscape(root, terrain, campus, landmarks) {
         #include <map_fragment>
         ${foliage === 'winter' ? `
         float isEvergreen = step(0.06, diffuseColor.g - diffuseColor.r);
-        float winterCut = mix(0.68, 0.36, isEvergreen);
+        float winterCut = mix(0.66, 0.34, isEvergreen);
         if (diffuseColor.a < winterCut) discard;
         ` : ''}
-        diffuseColor.rgb/=max(diffuseColor.a,.42);
+        diffuseColor.rgb/=max(diffuseColor.a,.38);
       `).replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         if(!gl_FrontFacing) normal=-normal;
       `).replace('#include <opaque_fragment>',`
-        outgoingLight+=diffuseColor.rgb*.14;
+        // 树冠次表面透光与立体明暗（迎光暖绿透亮、树肚深荫层次，告别扁平塑料绿团）
+        {
+          vec3 wN = normalize(normal * mat3(viewMatrix));
+          float topLight = clamp(wN.y * 0.5 + 0.5, 0.0, 1.0);
+          float sunSide = clamp(dot(wN, normalize(uSunDir)) * 0.5 + 0.5, 0.0, 1.0);
+          float sss = pow(sunSide, 2.0) * (0.45 + 0.55 * topLight) * (1.0 - uSeason.w * 0.65) * (1.0 - uNight * 0.85);
+          outgoingLight *= (0.82 + 0.24 * topLight);
+          outgoingLight += diffuseColor.rgb * uSunColor * (0.14 * sss + 0.05 * topLight * (1.0 - uNight * 0.7));
+        }
         #include <opaque_fragment>
       `);
       if (foliage==='winter'||foliage==='hedge') fs=fs.replace('#include <lights_physical_fragment>',`
@@ -256,8 +301,8 @@ export function finishLandscape(root, terrain, campus, landmarks) {
         vec2 joint=abs(fract(course)-.5);
         float shade=fract(sin(dot(floor(course),vec2(3.71,9.85)))*127.1);
         float seam=smoothstep(.455,.497,max(joint.x,joint.y));
-        diffuseColor.rgb*=(.79+.12*shade-.16*seam+.19*texture2D(map,vMapUv).r)
-                          *mix(.64,1.,smoothstep(11.62,12.27,vSite.y));
+        diffuseColor.rgb*=(.77+.14*shade-.18*seam+.19*texture2D(map,vMapUv).r)
+                          *mix(.56,1.,smoothstep(11.55,12.35,vSite.y));
       `);
       if (ground) {
         shader.uniforms.uCover={value:cover};
@@ -267,42 +312,72 @@ export function finishLandscape(root, terrain, campus, landmarks) {
           vec3 lawn = texture2D(uCover,(vSite.xz-uBounds.xy)/uBounds.zw).rgb;
           float grain=1.0;
           #ifdef USE_MAP
-            grain=.963+.53*texture2D(map,vMapUv).g;
+            grain=.94+.56*texture2D(map,vMapUv).g;
           #endif
-          vec2 field=vSite.xz;
-          float mottling=sin(field.x*.71+sin(field.y*1.14))*cos(.68*field.y+sin(field.x*.47));
+          // 多频有机值噪点草斑 + 乐山陡坡红砂岩裸岩与深苔藓自动显露（消灭台球桌绿地毯）
+          float nLarge = v48Noise(vSite.xz * 0.055);
+          float nMid   = v48Noise(vSite.xz * 0.24 + vec2(17.3, 9.1));
+          float nFine  = v48Noise(vSite.xz * 1.15);
+          float grassMask = smoothstep(0.02, 0.14, lawn.g - max(lawn.r, lawn.b) * 0.88);
+          vec3 dryGrass = lawn * vec3(1.12, 1.03, 0.78);
+          vec3 lushGrass = lawn * vec3(0.76, 0.94, 0.76);
+          vec3 organicLawn = mix(lushGrass, dryGrass, smoothstep(0.32, 0.74, nLarge * 0.65 + nMid * 0.35));
+          lawn = mix(lawn, organicLawn, grassMask * 0.78);
+          // 山地陡坡裸露红砂岩与青灰湿苔（仅在草坡区自动切出，不影响硬地/操场）
+          float slope = 1.0 - clamp(abs(vWorldNorm.y), 0.0, 1.0);
+          float cliffMask = smoothstep(0.14, 0.38, slope) * grassMask;
+          vec3 sandstone = mix(vec3(0.42, 0.34, 0.27), vec3(0.31, 0.34, 0.29), nMid);
+          vec3 mossRock = mix(sandstone, vec3(0.22, 0.33, 0.20), smoothstep(0.42, 0.76, nLarge));
+          lawn = mix(lawn, mossRock, cliffMask * 0.74);
+          // 细微地表颗粒与四季调色
+          float microTex = 0.93 + 0.14 * nFine;
           lawn*=vec3(1.)+uSeason.y*vec3(.28,-.02,-.22)+uSeason.x*vec3(.09,.11,.025)-uSeason.w*.22;
-          float frost=smoothstep(.09,.34,lawn.g+.036*mottling);
+          float frost=smoothstep(.09,.34,lawn.g+.04*(nMid-0.5));
           lawn=mix(lawn,vec3(.82,.875,.92),uSeason.z*(.46+.47*frost));
-          diffuseColor.rgb=lawn*(grain+.026*mottling);
+          diffuseColor.rgb=lawn*grain*microTex;
         `).replace('#include <color_fragment>',`
-          diffuseColor.rgb *= .90 + .21*vColor.g;
+          diffuseColor.rgb *= .88 + .23*vColor.g;
         `);
       }
       if (road) fs=fs.replace('#include <map_fragment>',`
         #include <map_fragment>
+        float aspFine = v48Noise(vSite.xz * 2.6);
+        float aspPatch = v48Noise(vSite.xz * 0.22);
+        float wear = 0.91 + 0.14 * aspPatch + (aspFine - 0.5) * 0.085;
         ${lishi ? `
           vec2 joint=vec2(vSite.x-.224*(250.-vSite.z)-535.,vSite.z+.218*(vSite.x-535.));
           vec2 grid=joint/vec2(3.18,4.8);
           vec2 lines=1.-smoothstep(vec2(.001),.003+fwidth(grid),abs(fract(grid+.5)-.5));
           float seam=max(lines.x,lines.y)*(1.-smoothstep(.015,.2,fwidth(grid.y)));
-          diffuseColor.rgb=(.74*diffuseColor.rgb+vec3(.435,.422,.391))*(1.-.22*seam);
-        ` : branchRoad ? `diffuseColor.rgb = .62*diffuseColor.rgb + vec3(.285,.280,.262);` : `diffuseColor.rgb = .52*diffuseColor.rgb + vec3(.112,.126,.135);`}
+          float slabShade=0.93 + 0.12*v48Hash(floor(grid));
+          diffuseColor.rgb=(.70*diffuseColor.rgb+vec3(.385,.375,.348))*slabShade*wear*(1.-.25*seam);
+        ` : branchRoad ? `diffuseColor.rgb = (.58*diffuseColor.rgb + vec3(.255,.252,.238)) * wear;` : `diffuseColor.rgb = (.46*diffuseColor.rgb + vec3(.105,.118,.128)) * wear;`}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.72,.77),.26*uSeason.z);
-        diffuseColor.rgb*=1.-.39*uSeason.w;
+        float puddle=smoothstep(0.46, 0.72, aspPatch) * uSeason.w;
+        diffuseColor.rgb*=1.-.38*uSeason.w - .14*puddle;
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
-        roughnessFactor=mix(roughnessFactor,.27,uSeason.w);
+        float rPatch = v48Noise(vSite.xz * 0.22);
+        float wetRough = mix(0.24, 0.10, smoothstep(0.44, 0.72, rPatch));
+        roughnessFactor = mix(roughnessFactor, wetRough, max(uSeason.w, uNight * 0.35));
       `).replace('#include <opaque_fragment>',`
-        float wet=uSeason.w*pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
-        outgoingLight=mix(outgoingLight,uMist,.47*wet);
+        {
+          float fres = pow(1.-abs(dot(normalize(vViewPosition),normal)), 2.8);
+          float rPatch = v48Noise(vSite.xz * 0.22);
+          float wetAmt = uSeason.w * (0.42 + 0.45 * smoothstep(0.44, 0.72, rPatch));
+          vec3 wetSky = mix(uMist * 0.92, vec3(0.22, 0.30, 0.44), uNight);
+          outgoingLight = mix(outgoingLight, wetSky, clamp(wetAmt * fres, 0.0, 0.68));
+          // 乐山夜间湿润路面对街灯/南坡灯火的柔和暖色地面微反射
+          float nightSheen = uNight * fres * (0.14 + 0.24 * uSeason.w);
+          outgoingLight += vec3(0.42, 0.30, 0.16) * nightSheen * (0.55 + 0.45 * rPatch);
+        }
         #include <opaque_fragment>
       `);
       if (water) {
         shader.uniforms.uClock=terrain.waveTime;
         shader.vertexShader='attribute float shore; varying float vShore;\n'+shader.vertexShader.replace(
           '#include <begin_vertex>','#include <begin_vertex>\n vShore=shore;');
-        fs='varying float vShore; uniform float uClock; uniform vec3 uSunDir, uSunColor;\n'+fs.replace('#include <normal_fragment_maps>',`
+        fs='varying float vShore; uniform float uClock;\n'+fs.replace('#include <normal_fragment_maps>',`
           #include <normal_fragment_maps>
           vec2 w=vSite.xz;
           float isRiver=step(vSite.y, -4.0);
@@ -388,86 +463,152 @@ export function finishLandscape(root, terrain, campus, landmarks) {
   });
 }
 
-// 灰阶写实枝叶图集（0 新增纹理，升级 512 细腻多层明暗叶簇与细枝阴影，告别生硬团块感）。
+// 写实镂空枝叶簇图集（0 新增纹理，512 高清发散枝条 + 尖椭圆分离叶束 + 真实边缘透光空隙，告别实心棉花团）。
 export function leafTexture() {
-  const c=canvas(512);
-  let seed=27081;
-  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  function leaf(x,y,rx,ry,ang,v) {
-    const a=Math.max(40,Math.min(255,Math.round(v*255)));
-    c.fillStyle='rgb('+a+','+a+','+a+')';
+  const c = canvas(512);
+  let seed = 480222;
+  const random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+
+  function drawPointedLeaf(x, y, len, wid, ang, v) {
+    const a = Math.max(36, Math.min(255, Math.round(v * 255)));
+    c.save();
+    c.translate(x, y);
+    c.rotate(ang);
+    c.fillStyle = `rgb(${a},${a},${a})`;
     c.beginPath();
-    c.ellipse(x,y,rx,ry,ang,0,Math.PI*2);
+    c.moveTo(-len, 0);
+    c.quadraticCurveTo(0, -wid, len, 0);
+    c.quadraticCurveTo(0, wid, -len, 0);
+    c.closePath();
     c.fill();
+    c.restore();
   }
-  // 底层暗部细枝与深阴影叶簇，撑出冠内纵深
-  c.strokeStyle='rgba(88,88,88,0.85)';
-  c.lineWidth=4;
-  for(let b=0;b<10;b++){
-    const ang=b*0.628+0.2, len=150+random()*45;
-    c.beginPath(); c.moveTo(256,256); c.lineTo(256+Math.cos(ang)*len,256+Math.sin(ang)*len); c.stroke();
-  }
-  for(let i=0;i<195;i++){
-    const t=i*2.39996, r=196*Math.sqrt((i+1)/198), cx=256+Math.cos(t)*r, cy=256+Math.sin(t)*r;
-    const distRatio=r/200;
-    const baseVal=.56+(1-distRatio)*.20+random()*.18;
-    const clusterSz=16+random()*24;
-    leaf(cx,cy,clusterSz*.78,clusterSz*.54,random()*Math.PI,baseVal);
-    const subN=distRatio>.72?32:44;
-    for(let j=0;j<subN;j++){
-      const a=random()*Math.PI*2, k=clusterSz*Math.sqrt(random());
-      const lx=cx+Math.cos(a)*k, ly=cy+Math.sin(a)*k;
-      const lr=3.2+random()*6.8;
-      const shade=baseVal+.19*random()-.14*Math.sin(a)-.08*distRatio;
-      leaf(lx,ly,lr,lr*(.42+.36*random()),a+random()*.6,shade);
+
+  // 1. 中心向外发散的多级自然细枝骨架（深暗树荫，赋予树冠内部真实木质层次）
+  const mainBranches = 11;
+  const twigTips = [];
+  for (let b = 0; b < mainBranches; b++) {
+    const baseAng = (b / mainBranches) * Math.PI * 2 + (random() - 0.5) * 0.28;
+    const len = 148 + random() * 68;
+    const midX = 256 + Math.cos(baseAng) * len * 0.52;
+    const midY = 256 + Math.sin(baseAng) * len * 0.52;
+    const endX = 256 + Math.cos(baseAng + (random() - 0.5) * 0.2) * len;
+    const endY = 256 + Math.sin(baseAng + (random() - 0.5) * 0.2) * len;
+    c.strokeStyle = 'rgba(72,72,72,0.92)';
+    c.lineWidth = 4.2;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(256, 256);
+    c.quadraticCurveTo(midX, midY, endX, endY);
+    c.stroke();
+    twigTips.push([midX, midY, baseAng, 0.55], [endX, endY, baseAng, 1.0]);
+    // 侧生小叉枝
+    for (const sgn of [-1, 1]) {
+      const subAng = baseAng + sgn * (0.45 + random() * 0.35);
+      const subLen = 46 + random() * 44;
+      const sx = midX + Math.cos(subAng) * subLen;
+      const sy = midY + Math.sin(subAng) * subLen;
+      c.lineWidth = 2.4;
+      c.beginPath();
+      c.moveTo(midX, midY);
+      c.lineTo(sx, sy);
+      c.stroke();
+      twigTips.push([sx, sy, subAng, 0.85]);
     }
   }
-  // 中心不透明实心区（供绿篱与树芯复用）
-  leaf(256,256,14,14,0,.92);
+
+  // 2. 冠内中深影叶群（稍密，撑住树冠厚实感但保留缝隙）
+  for (let i = 0; i < 115; i++) {
+    const a = i * 2.39996;
+    const r = 128 * Math.sqrt((i + 1) / 118);
+    const cx = 256 + Math.cos(a) * r + (random() - 0.5) * 14;
+    const cy = 256 + Math.sin(a) * r + (random() - 0.5) * 14;
+    const val = 0.44 + random() * 0.24;
+    drawPointedLeaf(cx, cy, 11 + random() * 11, 5.5 + random() * 5, a + (random() - 0.5) * 1.4, val);
+  }
+
+  // 3. 沿各枝梢自然生长成束的分离尖椭圆叶片（边缘镂空发散、自然锯齿，彻底去圆球感）
+  for (const [tx, ty, tang, distFac] of twigTips) {
+    const count = distFac > 0.8 ? 22 : 16;
+    for (let k = 0; k < count; k++) {
+      const spread = (random() - 0.5) * 2.2;
+      const rad = random() * (distFac > 0.8 ? 38 : 30);
+      const lx = tx + Math.cos(tang + spread) * rad;
+      const ly = ty + Math.sin(tang + spread) * rad;
+      const dCenter = Math.hypot(lx - 256, ly - 256);
+      if (dCenter > 240) continue;
+      const leafLen = 9 + random() * 11;
+      const leafWid = leafLen * (0.36 + random() * 0.22);
+      const edgeBright = 0.62 + 0.34 * (dCenter / 240) + (random() - 0.35) * 0.18;
+      drawPointedLeaf(lx, ly, leafLen, leafWid, tang + spread * 0.85, edgeBright);
+    }
+  }
+
+  // 4. 少量高光受光叶尖与中心小实心点（兼顾绿篱复用）
+  for (let i = 0; i < 65; i++) {
+    const a = random() * Math.PI * 2;
+    const r = 40 + random() * 168;
+    const lx = 256 + Math.cos(a) * r;
+    const ly = 256 + Math.sin(a) * r;
+    drawPointedLeaf(lx, ly, 8 + random() * 8, 3.6 + random() * 3.2, a + (random() - 0.5) * 0.9, 0.84 + random() * 0.15);
+  }
+  drawPointedLeaf(256, 256, 15, 13, 0, 0.88);
   return texture(c);
 }
 
-// 多团簇立体树冠：内收柔化树芯（彻底藏入蓬松叶簇内零八面体硬角）+ 三层错落叶簇（严控 22/20 tris）。
+// 彻底告别实心八面体球壳！全镂空多角度空间交叉枝叶簇树冠（阔叶 24 tris / 尖塔水杉 22 tris，严守移动端总面数预算）。
 export function crownGeometry(spire) {
-  const pos=[],norm=[],uv=[],colors=[];
-  function vertex(x,y,z,u,v,brightness) {
-    const h=spire?y:.5+.5*y;
-    const n=new THREE.Vector3(x,(h-.30)*1.78,z).normalize();
-    const tone=(.64+.72*h)*brightness;
-    pos.push(x,y,z); norm.push(n.x,n.y,n.z);
-    uv.push(u,v); colors.push(tone*(.88+.22*h),tone,tone*(1.06-.22*h));
+  const pos = [], norm = [], uv = [], colors = [];
+  function vertex(x, y, z, u, v, brightness) {
+    const h = spire ? Math.max(0, Math.min(1, y)) : Math.max(0, Math.min(1, 0.5 + 0.48 * y));
+    const n = new THREE.Vector3(x * 0.85, (h - 0.26) * 1.65, z * 0.85).normalize();
+    // 强立体感树冠垂直色温梯度：树顶暖亮受光、树腹深暗冷青
+    const tone = (0.54 + 0.72 * h) * brightness;
+    pos.push(x, y, z);
+    norm.push(n.x, n.y, n.z);
+    uv.push(u, v);
+    colors.push(tone * (0.86 + 0.22 * h), tone * (0.94 + 0.10 * h), tone * (1.06 - 0.24 * h));
   }
-  const core=new THREE.OctahedronGeometry(1,0);
-  const p=core.attributes.position;
-  for(let i=0;i<p.count;i++){
-    const x0=p.getX(i), y0=p.getY(i), z0=p.getZ(i);
-    // 树芯半径收敛至 0.72，保证近景彻底被蓬松圆润的 512 写实叶簇包裹不露三角尖角
-    const k=spire ? (.64-.24*y0) : .72;
-    const angle=(i%3)*2.094;
-    vertex(x0*k, spire ? .48+.42*y0 : .70*y0, z0*k, .5+.15*Math.cos(angle), .5+.15*Math.sin(angle), .88);
-  }
-  core.dispose();
-  function spray(angle,r,y,width,height,lean,light){
-    const a=Math.cos(angle),b=Math.sin(angle);
-    for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
-      const d=r-(v-.5)*lean,s=(u-.5)*width;
-      vertex(a*d-b*s,y+(v-.5)*height,b*d+a*s,u,v,light);
+  function card(angle, r, y, width, height, lean, tiltRoll, light) {
+    const ca = Math.cos(angle), sa = Math.sin(angle);
+    const cr = Math.cos(tiltRoll), sr = Math.sin(tiltRoll);
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+      const lu = (u - 0.5) * width;
+      const lv = (v - 0.5) * height;
+      const ru = lu * cr - lv * sr;
+      const rv = lu * sr + lv * cr;
+      const d = r - (v - 0.5) * lean;
+      vertex(ca * d - sa * ru, y + rv, sa * d + ca * ru, u, v, light);
     }
   }
-  if(spire){
-    // 川南自然卵锥/水杉香樟分层树冠（冠幅舒展自然不瘦尖，20 tris）
-    for(let i=0;i<3;i++) spray(i*2.094+.25,.60,.24+.04*i,1.42,.88,.42,.95);
-    for(let i=0;i<2;i++) spray(i*3.141+.95,.36,.58+.05*i,1.16,.70,.38,1.05);
-    spray(.35,.02,.86,.82,.48,.16,1.10);
+  if (spire) {
+    // 水杉 / 针叶 / 尖塔香樟：9 片分层收尖交叉枝叶簇（18 tris，严控全校总面数 < 620k）
+    for (let i = 0; i < 3; i++) card(i * 2.094 + 0.25, 0.42, 0.18 + 0.03 * (i % 2), 1.62, 0.98, 0.34, (i % 2 ? 0.12 : -0.12), 0.86 + 0.04 * (i % 2));
+    for (let i = 0; i < 3; i++) card(i * 2.094 + 0.92, 0.28, 0.50 + 0.04 * i, 1.28, 0.84, 0.30, (i % 2 ? -0.14 : 0.14), 0.98 + 0.04 * (i % 2));
+    card(0.40, 0.10, 0.78, 0.96, 0.64, 0.22, 0.08, 1.08);
+    // 中心垂直十字防高空穿帮骨架
+    card(0.35, 0.0, 0.48, 1.34, 1.20, 0.0, 0.0, 0.78);
+    card(1.92, 0.0, 0.52, 1.28, 1.16, 0.0, 0.0, 0.82);
   } else {
-    // 阔叶大乔木：下层 4 片饱满垂裙 + 中上层 2 片错落团簇 + 顶盖 1 片亮冠（22 tris）
-    for(let i=0;i<4;i++) spray(i*1.5708+.22,.70+.06*Math.sin(i*2.1),-.08+.14*Math.cos(i*2.5),1.64,1.44,.16+.30*(i%2),.92+.06*(i%3));
-    for(let i=0;i<2;i++) spray(i*3.141+.95,.40,.42+.06*i,1.54,1.04,.70,1.05+.03*i);
-    spray(.5,.08,.74,1.46,.78,1.02,1.10);
+    // 川南阔叶大乔木（黄葛树 / 香樟 / 银杏）：10 片错落舒展蓬松叶簇（20 tris，严控全校总面数 < 620k）
+    for (let i = 0; i < 4; i++) {
+      const ang = i * 1.5708 + 0.22;
+      const rad = 0.54 + 0.14 * Math.sin(i * 2.3);
+      const yy = -0.15 + 0.14 * Math.cos(i * 1.9);
+      card(ang, rad, yy, 1.82, 1.40, 0.24 + 0.22 * (i % 2), (i % 2 ? 0.16 : -0.16), 0.84 + 0.05 * (i % 3));
+    }
+    for (let i = 0; i < 3; i++) {
+      const ang = i * 2.094 + 0.68;
+      card(ang, 0.36, 0.36 + 0.07 * i, 1.66, 1.16, 0.68, (i % 2 ? -0.14 : 0.14), 1.00 + 0.04 * i);
+    }
+    card(0.42, 0.10, 0.74, 1.56, 0.90, 1.06, 0.10, 1.12);
+    // 冠内 2 片垂直交叉暗部枝叶芯（确保任意角度看浓密自然不露空洞）
+    card(0.55, 0.0, 0.14, 1.72, 1.46, 0.0, 0.06, 0.70);
+    card(2.12, 0.0, 0.18, 1.66, 1.42, 0.0, -0.06, 0.74);
   }
-  const geo=new THREE.BufferGeometry();
-  for(const [name,arr,n] of [['position',pos,3],['normal',norm,3],['color',colors,3],['uv',uv,2]])
-    geo.setAttribute(name,new THREE.Float32BufferAttribute(arr,n));
+  const geo = new THREE.BufferGeometry();
+  for (const [name, arr, n] of [['position', pos, 3], ['normal', norm, 3], ['color', colors, 3], ['uv', uv, 2]])
+    geo.setAttribute(name, new THREE.Float32BufferAttribute(arr, n));
   return geo;
 }
 

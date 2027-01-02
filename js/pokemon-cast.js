@@ -9,7 +9,7 @@ import {
   loftBone,
   SculptBatch,
   makeSoftFootShadow,
-} from './childhood-mascots.js?v=47';
+} from './childhood-mascots.js?v=48';
 
 // 4 处成理工程校园标志地标神奇宝贝配置（双年代皆可见，坐标已实测 0 建筑/水体/步行碰撞）
 export const POKEMON_LANDMARKS = [

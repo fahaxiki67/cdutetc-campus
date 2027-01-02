@@ -1,6 +1,6 @@
 // 成理工程 · 「校园还原档案」与「那些年，我们在南坡吃过的东西」双专题模块（v46）
-import { escapeHtml } from './ui.js?v=47';
-import { computeRouteMetrics } from './route-guide-v2.js?v=47';
+import { escapeHtml } from './ui.js?v=48';
+import { computeRouteMetrics } from './route-guide-v2.js?v=48';
 
 // 全校核心区域核实分级台账（区分实拍+全景双重已核实 / 单向实拍已核实 / 公益艺术复原待补图）
 const VERIFICATION_LEDGER = [
@@ -159,8 +159,8 @@ export function createArchiveAndNanpoModule({
           <h4>🛰 卫星底图 × 3D 校园模型叠加对照</h4>
           <p class="arc-note">拖动下方透明度滑块，直接核对 3D 校园地形、路网、建筑轮廓与卫星航拍图的位置吻合度。</p>
           <div class="arc-overlay-box">
-            <img src="./assets/web_ready_assets/minimap/minimap_sat.webp?v=47" alt="成理工程卫星图" class="arc-ov-base">
-            <img id="arcModelOverlayImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=47" alt="3D 校园模型平面图" class="arc-ov-top" style="opacity:0.55">
+            <img src="./assets/web_ready_assets/minimap/minimap_sat.webp?v=48" alt="成理工程卫星图" class="arc-ov-base">
+            <img id="arcModelOverlayImg" src="./assets/web_ready_assets/minimap/minimap_terrain.webp?v=48" alt="3D 校园模型平面图" class="arc-ov-top" style="opacity:0.55">
           </div>
           <label class="arc-slider-row">
             <span>卫星图</span>

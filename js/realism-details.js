@@ -216,8 +216,8 @@ export function buildCampusRealismDetails({ worldRoot, bundle, terrain, campus, 
   const rockAnchors = [
     // 好汉坡东侧坡壁
     [575, 155, 8], [578, 118, 9], [577, 62, 10], [580, 5, 10], [582, -45, 9],
-    // 南坡挡土墙脚
-    [452, 185, 6], [538, 178, 6], [520, 212, 5],
+    // 南坡挡土墙脚（避开无草硬地坡面防碎石显突兀）
+    [538, 178, 5], [520, 212, 4],
     // 沫若湖驳岸与文心岛边坡
     [168, -110, 6], [238, -148, 8], [312, -168, 7], [260, -198, 6],
     // 图书馆北坡与西校门边坡
@@ -401,6 +401,124 @@ export function buildCampusRealismDetails({ worldRoot, bundle, terrain, campus, 
   const nanpoNeonMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 });
   const nanpoNeonIM = addInstanceMatrices(nanpoLifeGroup, boxGeo, nanpoNeonMat, nanpoNeonBars, 'v46NanpoNeonIM');
 
+  // v48 南坡夜市真实地面暖黄投射光晕（AdditiveBlending 纯数学径向渐变 Shader，0 纹理、1 DrawCall，让灯光真正照亮地面与餐桌！）
+  const nanpoGlowUniforms = { uIntensity: { value: 0.0 } };
+  const nanpoGlowMat = new THREE.ShaderMaterial({
+    uniforms: nanpoGlowUniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vCol;
+      void main() {
+        vUv = uv;
+        #ifdef USE_INSTANCING_COLOR
+          vCol = instanceColor;
+        #else
+          vCol = vec3(1.0, 0.72, 0.32);
+        #endif
+        vec4 mvPos = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          mvPos = instanceMatrix * mvPos;
+        #endif
+        gl_Position = projectionMatrix * modelViewMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      varying vec3 vCol;
+      uniform float uIntensity;
+      void main() {
+        float d = length(vUv * 2.0 - 1.0);
+        float core = exp(-d * d * 3.8) * 0.72 + exp(-d * d * 1.65) * 0.28;
+        float mask = smoothstep(1.0, 0.08, d);
+        float a = core * mask * uIntensity;
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(vCol * a, a);
+      }
+    `,
+  });
+  const glowEntries = [];
+  const stoolEntries = [];
+  const tableEntries = [];
+  const stringBulbEntries = [];
+  const stringWireEntries = [];
+  const glowCount = isLow ? 10 : 18;
+  for (let i = 0; i < glowCount; i++) {
+    const gx = 464 + i * 3.6;
+    const gz = i % 2 === 0 ? 186.2 : 193.0;
+    const gy = 3.74;
+    glowEntries.push({
+      x: gx, y: gy + 0.05, z: gz,
+      rx: -Math.PI / 2,
+      sx: 9.4 + (i % 3) * 1.4, sy: 9.4 + (i % 3) * 1.4, sz: 1,
+      color: i % 3 === 0 ? 0xffaa44 : (i % 3 === 1 ? 0xffc668 : 0xff8a38),
+    });
+    // 摊位前成对低矮夜宵折叠桌 + 红蓝塑料凳（省面数且更整齐利落）
+    if (!isLow && i % 2 === 0) {
+      const tx = gx + 0.4, tz = gz + (i % 4 === 0 ? 1.85 : -1.85);
+      tableEntries.push({ x: tx, y: gy + 0.36, z: tz, sx: 0.92, sy: 0.06, sz: 0.68, color: 0xc8bfb0 });
+      for (const [ox, oz, cHex] of [[-0.56, 0, 0xc93b32], [0.56, 0, 0x2a66a8]]) {
+        stoolEntries.push({ x: tx + ox, y: gy + 0.21, z: tz + oz, sx: 0.28, sy: 0.40, sz: 0.28, color: cHex });
+      }
+    }
+  }
+  // 沿礼士路南坡段（z=195..258）也铺设临街商铺暖黄门口光斑
+  for (let k = 0; k < (isLow ? 5 : 9); k++) {
+    const lz = 200 + k * 7.2;
+    const lx = 537 + (k % 2 === 0 ? -4.8 : 7.8) - (lz - 200) * 0.22;
+    if (terrain.pointInBuildingOBB(lx, lz, true)) continue;
+    const ly = groundY(lx, lz);
+    glowEntries.push({
+      x: lx, y: ly + 0.06, z: lz, rx: -Math.PI / 2,
+      sx: 7.8, sy: 7.8, sz: 1,
+      color: k % 2 === 0 ? 0xffb858 : 0xffd27a,
+    });
+  }
+  // 横跨南坡小吃街的 7 串暖黄拉线小灯泡与红灯笼（悬垂抛物线，极具乐山夜市烟火气）
+  const spanCount = isLow ? 4 : 7;
+  for (let s = 0; s < spanCount; s++) {
+    const sx = 466 + s * (isLow ? 15.5 : 9.6);
+    const zStart = 181.6, zEnd = 197.4;
+    const segs = 10;
+    for (let j = 0; j <= segs; j++) {
+      const u = j / segs;
+      const z = zStart + (zEnd - zStart) * u;
+      const sag = 4 * u * (1 - u) * 0.85;
+      const y = 3.74 + 3.65 - sag;
+      const isLantern = (j === 5);
+      stringBulbEntries.push({
+        x: sx, y, z,
+        sx: isLantern ? 0.34 : 0.14,
+        sy: isLantern ? 0.42 : 0.16,
+        sz: isLantern ? 0.34 : 0.14,
+        color: isLantern ? 0xff4b2b : (j % 2 === 0 ? 0xffe296 : 0xffc65c),
+      });
+      if (j < segs) {
+        const u2 = (j + 1) / segs;
+        const z2 = zStart + (zEnd - zStart) * u2;
+        const y2 = 3.74 + 3.65 - 4 * u2 * (1 - u2) * 0.85;
+        const len = Math.hypot(z2 - z, y2 - y);
+        stringWireEntries.push({
+          x: sx, y: (y + y2) * 0.5 + 0.08, z: (z + z2) * 0.5,
+          rx: Math.atan2(y - y2, z2 - z),
+          sx: 0.025, sy: 0.025, sz: len + 0.04,
+          color: 0x262a30,
+        });
+      }
+    }
+  }
+  const glowPlaneGeo = new THREE.PlaneGeometry(1, 1);
+  const nanpoGlowIM = addInstanceMatrices(nanpoLifeGroup, glowPlaneGeo, nanpoGlowMat, glowEntries, 'v48NanpoGroundGlowsIM');
+  if (nanpoGlowIM) nanpoGlowIM.visible = false;
+  addInstanceMatrices(nanpoLifeGroup, boxGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 }), tableEntries, 'v48NanpoTablesIM');
+  addInstanceMatrices(nanpoLifeGroup, boxGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65 }), stoolEntries, 'v48NanpoStoolsIM');
+  addInstanceMatrices(nanpoLifeGroup, boxGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), stringWireEntries, 'v48NanpoWiresIM');
+  const stringBulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 });
+  const stringBulbIM = addInstanceMatrices(nanpoLifeGroup, new THREE.OctahedronGeometry(0.5, 0), stringBulbMat, stringBulbEntries, 'v48NanpoStringBulbsIM');
+
   // 轻量早餐蒸笼 & 烧烤炭火上升热气粒子（1 次 DrawCall，0 纹理）
   const steamCount = steamAnchors.length * (isLow ? 4 : 6);
   const steamData = [];
@@ -480,6 +598,80 @@ export function buildCampusRealismDetails({ worldRoot, bundle, terrain, campus, 
   addInstanceMatrices(root, boxGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 }), lakeBenches, 'v46LakeBenchesIM');
   const lakeLampMat = new THREE.MeshBasicMaterial({ color: 0xffe09c, transparent: true, opacity: 0.12 });
   const lakeLampIM = addInstanceMatrices(root, cylGeo, lakeLampMat, lakeLampGlows, 'v46LakeLampGlowsIM');
+
+  // v48 沫若湖生态水岸：沿湖岸线的深色湿润景石、细叶芦苇/菖蒲簇与探水低垂柳丝（消除草坪硬切蓝水面）
+  const lakeReeds = [];
+  const lakeWetStones = [];
+  const lakeWillowDrops = [];
+  const reedClusters = [
+    // 下湖与亲水栈道沿岸（y≈11.5m）
+    [172, -104], [186, -103], [202, -103], [216, -106], [156, -118], [152, -134],
+    [166, -152], [192, -162], [220, -156], [238, -144],
+    // 上湖与文心岛周圈水岸（y≈12.8m）
+    [262, -148], [286, -148], [312, -156], [338, -166], [358, -172], [376, -184],
+    [346, -214], [318, -222], [288, -212], [262, -194], [408, -156], [428, -172],
+    [422, -206], [392, -218],
+  ];
+  const reedStep = isLow ? 2 : 1;
+  for (let ci = 0; ci < reedClusters.length; ci += reedStep) {
+    const [cx, cz] = reedClusters[ci];
+    const baseY = groundY(cx, cz);
+    // 跳过水面深处与高台建筑，贴紧湖岸湿润边缘（11.2m..15.2m）
+    if (baseY < 10.6 || baseY > 15.6 || terrain.pointInBuildingOBB(cx, cz, true)) continue;
+    // 每簇 2–3 块半浸水湿润暗色驳岸石
+    const stN = isLow ? 2 : 3;
+    for (let s = 0; s < stN; s++) {
+      const sx = cx + (rand() - 0.5) * 4.2;
+      const sz = cz + (rand() - 0.5) * 4.2;
+      const sy = groundY(sx, sz);
+      if (sy < 10.8 || sy > 14.8) continue;
+      const sc = 0.42 + rand() * 0.65;
+      lakeWetStones.push({
+        x: sx, y: sy + sc * 0.14, z: sz,
+        rx: rand() * 0.6, ry: rand() * 6.28, rz: rand() * 0.6,
+        sx: sc * 1.35, sy: sc * 0.48, sz: sc * 1.05,
+        color: rand() > 0.5 ? 0x454c48 : 0x565951,
+      });
+    }
+    // 成簇向四周自然散开的细尖叶芦苇/菖蒲水草（3 棱尖锥细叶，零方块粗棍感，极省面数）
+    const bladeN = isLow ? 5 : 8;
+    for (let b = 0; b < bladeN; b++) {
+      const ang = (b / bladeN) * Math.PI * 2 + rand() * 0.6;
+      const rad = 0.25 + rand() * 1.1;
+      const rx = cx + Math.cos(ang) * rad;
+      const rz = cz + Math.sin(ang) * rad;
+      const ry = groundY(rx, rz);
+      if (ry < 10.9 || ry > 14.3) continue;
+      const h = 0.72 + rand() * 0.88;
+      lakeReeds.push({
+        x: rx, y: ry + h * 0.38, z: rz,
+        rx: Math.sin(ang) * (0.28 + rand() * 0.22), ry: ang, rz: -Math.cos(ang) * (0.28 + rand() * 0.22),
+        sx: 0.055 + rand() * 0.03, sy: h, sz: 0.055 + rand() * 0.03,
+        color: rand() > 0.35 ? 0x3f6939 : (rand() > 0.5 ? 0x567d44 : 0x8a8252),
+      });
+    }
+    // 隔一簇配岸边贴地丛生尖叶水生鸢尾（底部严丝合缝扎进岸土，0 悬空）
+    if (ci % 3 === 0) {
+      for (let w = 0; w < (isLow ? 3 : 4); w++) {
+        const ang = (w / 4) * Math.PI * 2 + rand() * 0.5;
+        const wx = cx + Math.cos(ang) * 0.9;
+        const wz = cz + Math.sin(ang) * 0.9;
+        const wy = groundY(wx, wz);
+        if (wy < 11.2 || wy > 14.4) continue;
+        const len = 0.65 + rand() * 0.45;
+        lakeWillowDrops.push({
+          x: wx, y: wy + len * 0.34, z: wz,
+          rx: Math.sin(ang) * 0.45, ry: ang, rz: -Math.cos(ang) * 0.45,
+          sx: 0.075, sy: len, sz: 0.075,
+          color: rand() > 0.4 ? 0x4b7840 : 0x628b4a,
+        });
+      }
+    }
+  }
+  const reedBladeGeo = new THREE.ConeGeometry(0.5, 1, 3);
+  addInstanceMatrices(root, rockGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.58, metalness: 0.08, flatShading: true }), lakeWetStones, 'v48LakeWetStonesIM');
+  addInstanceMatrices(root, reedBladeGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 }), lakeReeds, 'v48LakeReedsIM');
+  const lakeWillowIM = addInstanceMatrices(root, reedBladeGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }), lakeWillowDrops, 'v48LakeWillowDropsIM');
 
   // ---------------------------------------------------------------
   // 7. 乐山山地清晨低空薄雾层（环绕沫若湖面与南坡低洼山谷，+0 纹理纯数学 Shader）
@@ -577,6 +769,17 @@ export function buildCampusRealismDetails({ worldRoot, bundle, terrain, campus, 
     }
     if (nanpoNeonIM) {
       nanpoNeonMat.opacity = 0.28 + curWarm * 0.72;
+    }
+    if (nanpoGlowIM) {
+      const gInt = Math.min(0.88, Math.max(0, (curWarm - 0.12) * 0.92 + (weather === 'storm' ? 0.14 : 0)));
+      nanpoGlowUniforms.uIntensity.value = gInt;
+      nanpoGlowIM.visible = gInt > 0.02;
+    }
+    if (stringBulbIM) {
+      stringBulbMat.opacity = 0.22 + curWarm * 0.78;
+    }
+    if (lakeWillowIM) {
+      lakeWillowIM.visible = (weather !== 'winter');
     }
     if (steamIM) {
       steamMat.opacity = 0.24 + curWarm * 0.24 + (weather === 'winter' ? 0.16 : 0);
