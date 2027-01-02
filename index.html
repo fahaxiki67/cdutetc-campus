@@ -15,15 +15,15 @@
 <title>成理工程 · 时光影集</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=35">
 <link rel="apple-touch-icon" href="./og-cover.jpg?v=35">
-<link rel="stylesheet" href="./css/main.css?v=45">
+<link rel="stylesheet" href="./css/main.css?v=46">
 <script type="importmap">
 {
   "imports": {
-    "three": "./vendor/three.module.js?v=45"
+    "three": "./vendor/three.module.js?v=46"
   }
 }
 </script>
-<link rel="stylesheet" href="./css/return.css?v=45">
+<link rel="stylesheet" href="./css/return.css?v=46">
 </head>
 <body data-theme="light">
 <div id="app">
@@ -46,6 +46,11 @@
                 <button type="submit" class="btn-soft">搜索</button>
               </form>
               <button id="favNavBtn" type="button" class="btn-soft" title="查看我的收藏照片">♡ 收藏</button>
+              <button id="btnCohortShare" type="button" class="btn-soft" title="生成你的同届校友专属返校页">🎓 我的届别</button>
+              <button id="btnArchiveModal" type="button" class="btn-soft" title="查看地形高程、卫星叠加与全校核实台账">📐 还原档案</button>
+              <button id="btnNanpoFood" type="button" class="btn-soft" title="那些年，我们在南坡吃过的东西">🍜 南坡记忆</button>
+              <button id="btnMemoryMap" type="button" class="btn-soft" title="校友校园记忆地图，留下一句话">📍 记忆地图</button>
+              <button id="btnGradFilm" type="button" class="btn-soft" title="一键生成你的毕业纪念短片">🎬 毕业短片</button>
               <button id="btnModelContribute" type="button" class="btn-soft btn-contribute" title="传校园实拍照片，帮我们完善 3D 模型">📷 补图建校</button>
               <button id="themeBtn" type="button" class="btn-soft" title="切换暖纸 / 暗房风格">暗房</button>
               <button id="btnAbout" type="button" class="btn-soft" title="查看校园导览、免责声明与联系站长">ⓘ 说明</button>
@@ -105,12 +110,24 @@
                 <button id="weatherTriggerBtn" type="button" class="wx-trigger" aria-haspopup="true" aria-expanded="false" title="点击展开切换五态四季天气">
                   <span id="weatherTriggerLabel">☀ 盛夏</span><span class="wx-caret" aria-hidden="true">▾</span>
                 </button>
-                <nav id="weatherBar" class="weather-dropdown" aria-label="五态四季天气">
+                <nav id="weatherBar" class="weather-dropdown" aria-label="五态四季天气与昼夜时刻">
+                  <div class="wx-sec-title">四季天气</div>
                   <button type="button" class="wx-btn" data-weather="spring" title="春日樱花与湖畔新绿">🌸 春樱</button>
                   <button type="button" class="wx-btn active" data-weather="summer" title="盛夏浓荫与沫若湖荷花盛开（默认）">☀ 盛夏</button>
                   <button type="button" class="wx-btn" data-weather="autumn" title="秋叶金黄">🍂 秋叶</button>
                   <button type="button" class="wx-btn" data-weather="winter" title="冬日瑞雪">❄ 冬雪</button>
-                  <button type="button" class="wx-btn" data-weather="storm" title="雷雨天气">⛈ 雷雨</button>
+                  <button type="button" class="wx-btn" data-weather="storm" title="雷雨天气（行人举伞）">⛈ 雷雨</button>
+                  <div class="wx-sec-title">昼夜时刻 · 校园生态</div>
+                  <button type="button" class="time-btn" data-time-slot="dawn_mist">🌫 06:40 清晨薄雾</button>
+                  <button type="button" class="time-btn" data-time-slot="morning_rush">🌤 07:50 早八上山</button>
+                  <button type="button" class="time-btn active" data-time-slot="noon">☀ 12:10 正午食堂</button>
+                  <button type="button" class="time-btn" data-time-slot="afternoon">🏀 16:30 午后球场</button>
+                  <button type="button" class="time-btn" data-time-slot="dusk">🌇 18:45 沫若黄昏</button>
+                  <button type="button" class="time-btn" data-time-slot="night">🌙 20:35 山城夜景</button>
+                  <div class="wx-sec-row">
+                    <button id="btnAutoDayCycle" type="button" class="wx-mini-toggle" aria-pressed="false">🔄 昼夜循环</button>
+                    <button id="btnWeekendToggle" type="button" class="wx-mini-toggle" aria-pressed="false">📅 平日</button>
+                  </div>
                 </nav>
               </div>
             </div>
@@ -361,6 +378,8 @@
   <footer id="statusBar" class="site-footer">
     <span id="stDisclaimer">校友公益留念 · 非学校官网 · 严禁商用 · 公众号图文/建模参考及音乐版权归校方与原作者所有</span>
     <span class="footer-sep"> · </span>
+    <button id="footerArchiveBtn" type="button" class="footer-link-btn">📐 校园还原档案</button>
+    <span class="footer-sep"> · </span>
     <button id="footerModelContribute" type="button" class="footer-link-btn">补图建校</button>
     <span class="footer-sep"> · </span>
     <button id="footerDisclaimerBtn" type="button" class="footer-link-btn">免责声明与联系站长</button>
@@ -387,6 +406,6 @@
   <!-- 10 位校园向导非侵入暖纸对话卡片 -->
   <div id="npcBubble" class="npc-bubble hidden"></div>
 </div>
-<script type="module" src="./js/main.js?v=45"></script>
+<script type="module" src="./js/main.js?v=46"></script>
 </body>
 </html>

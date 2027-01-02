@@ -1,10 +1,10 @@
 // 成理工程 3D 校园 · 零费用轻量多人在线同屏引擎（支持 Supabase Realtime 原生 WebSocket 与通用 WS 中转）
 // 默认单机零连接、0 新增三角面、0 新增纹理；仅在漫步态主动开启在线后建连并按需复用 people.js 角色网格。
 import * as THREE from 'three';
-import { makePerson, poseWalk, guideProxy } from './people.js?v=45';
-import { WALK_ROLES } from './avatar.js?v=45';
-import { cleanText, countForbiddenTerms } from './text_utils.js?v=45';
-import { filterSensitive } from './ui.js?v=45';
+import { makePerson, poseWalk, guideProxy } from './people.js?v=46';
+import { WALK_ROLES } from './avatar.js?v=46';
+import { cleanText, countForbiddenTerms } from './text_utils.js?v=46';
+import { filterSensitive } from './ui.js?v=46';
 
 export const MULTIPLAYER_CONFIG = {
   provider: 'supabase', // 'supabase' | 'ws'
@@ -221,8 +221,48 @@ export class CampusMultiplayerSystem {
       peerCount: this.peers.size,
       peers: this.getPeerList(),
       configured: this.isConfigured(),
+      followingPeerId: this.followingPeerId || null,
       stats: { ...this._stats },
     };
+  }
+
+  getInviteRoomUrl() {
+    const room = this.roomId || `cdutetc-room-${this.roomIndex || 1}`;
+    const url = new URL(location.href);
+    url.searchParams.set('mp_room', room);
+    url.hash = '#nanpo';
+    return url.toString();
+  }
+
+  followPeer(peerId) {
+    if (!peerId || !this.peers.has(peerId)) {
+      this.followingPeerId = null;
+      this._emitState();
+      return { ok: false };
+    }
+    this.followingPeerId = peerId;
+    this._emitState();
+    return { ok: true, peerId };
+  }
+
+  stopFollowing() {
+    if (!this.followingPeerId) return;
+    this.followingPeerId = null;
+    this._emitState();
+  }
+
+  prepareGroupPhoto(peerId) {
+    const peer = this.peers.get(peerId);
+    if (!peer || !this.camCtrl) return { ok: false };
+    this.stopFollowing();
+    const px = peer.curX, pz = peer.curZ;
+    const pyaw = peer.curYaw || 0;
+    // 并肩站在好友身旁 1.55m 处，共同面向同一方向
+    const rx = Math.cos(pyaw), rz = -Math.sin(pyaw);
+    const tx = px + rx * 1.55, tz = pz + rz * 1.55;
+    this.camCtrl.teleportTo(tx, tz, pyaw);
+    this._sendLocalState(true);
+    return { ok: true, peerNick: peer.nick, peerCohort: peer.cohort };
   }
 
   isConfigured() {
@@ -853,6 +893,35 @@ export class CampusMultiplayerSystem {
       }
     }
     if (removedAny) this._emitState();
+
+    // 结伴同走跟随逻辑：保持 2.3m 礼貌距离自动跟走，用户主动按键或推摇杆立刻平滑交回控制权
+    if (this.followingPeerId) {
+      const fPeer = this.peers.get(this.followingPeerId);
+      const userDriving = this.camCtrl && (
+        Math.hypot(this.camCtrl.joyVec?.x || 0, this.camCtrl.joyVec?.y || 0) > 0.12 ||
+        ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some(k => this.camCtrl.keys?.has(k))
+      );
+      if (!fPeer || userDriving) {
+        this.followingPeerId = null;
+        this._emitState();
+      } else {
+        const dx = fPeer.curX - px, dz = fPeer.curZ - pz;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 2.35) {
+          const step = Math.min(dist - 2.2, dt * (dist > 8 ? 5.8 : 3.2));
+          const nx = px + (dx / dist) * step;
+          const nz = pz + (dz / dist) * step;
+          const blocked = this.campus?.blocksWalk && this.campus.blocksWalk(nx, nz);
+          if (!blocked) {
+            const gy = this.camCtrl.getWalkSurfaceY ? this.camCtrl.getWalkSurfaceY(nx, nz) : this.camCtrl.walkPos.y;
+            this.camCtrl.walkPos.set(nx, gy + (this.camCtrl.walkEyeHeight || 1.68), nz);
+            this.camCtrl.avatarYaw = Math.atan2(dx, dz);
+            this.camCtrl.walkYaw = this.camCtrl.avatarYaw;
+            this.camCtrl.walkMoving = true;
+          }
+        }
+      }
+    }
 
     // 按距离排序，只渲染最近 maxVisiblePeers (24) 位校友
     const sorted = Array.from(this.peers.values());

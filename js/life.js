@@ -1,5 +1,5 @@
 // 路人与车辆全实例化（铁律 6）：只在硬化路面生成并切年代脱困自救；车辆遇行人/漫步玩家刹停亮鲜红刹车灯＋行人侧让
-import { farShapes, crowdShapes, workerShapes } from './people.js?v=45';
+import { farShapes, crowdShapes, workerShapes } from './people.js?v=46';
 import * as THREE from 'three';
 
 export class CampusLife {
@@ -17,6 +17,7 @@ export class CampusLife {
     this.currentEra = '2026';
     this.modeIsWalk = false;
     this._brakeTestObstacle = null;
+    this.schedule = { slotId: 'noon', isWeekend: false, weather: 'summer' };
 
     this.roadPolylines = this._prepRoads();
     this.lanes = this._prepLanes();
@@ -77,7 +78,17 @@ export class CampusLife {
   }
 
   setWeather(w) {
-    if (this.birdIM) this.birdIM.visible = (w !== 'storm');
+    this.schedule.weather = w;
+    if (this.birdIM) this.birdIM.visible = (w !== 'storm' && this.schedule.slotId !== 'night');
+    if (this.umbrellaIM) this.umbrellaIM.visible = (w === 'storm');
+  }
+
+  setSchedule({ slotId, isWeekend, weather } = {}) {
+    if (slotId) this.schedule.slotId = slotId;
+    if (typeof isWeekend === 'boolean') this.schedule.isWeekend = isWeekend;
+    if (weather) this.schedule.weather = weather;
+    if (this.birdIM) this.birdIM.visible = (this.schedule.weather !== 'storm' && this.schedule.slotId !== 'night');
+    if (this.umbrellaIM) this.umbrellaIM.visible = (this.schedule.weather === 'storm');
   }
 
   _updateBirds(time) {
@@ -272,30 +283,46 @@ export class CampusLife {
   }
 
   _buildPedestrianInstancing(count, actMax = 96) {
-    // 同步生成操场/球场/广场/小吃街活力人群并与动态路人共享实例
+    // 同步生成操场/球场/食堂排队/沫若湖散步/好汉坡/图书馆/南坡夜市活力人群并与动态路人共享实例
     const spots = [
-      { cx: 890, cz: 86, rx: 42, rz: 22, n: 18, kind: 'field' },
-      { cx: 890, cz: 46, rx: 52, rz: 4, n: 10, kind: 'field' },
-      { cx: 668, cz: 86, rx: 14, rz: 28, n: 10, kind: 'field' },
-      { cx: 750, cz: 84, rx: 18, rz: 22, n: 8, kind: 'field' },
-      { cx: 393, cz: 77, rx: 16, rz: 26, n: 6, kind: 'field' },
-      { cx: 833, cz: -89, rx: 22, rz: 18, n: 12, kind: 'plaza' },
-      { cx: 704, cz: -58, rx: 18, rz: 4, n: 8, kind: 'plaza' },
-      { cx: 847, cz: -336, rx: 14, rz: 18, n: 8, kind: 'plaza' },
-      { cx: 632, cz: -316, rx: 18, rz: 10, n: 6, kind: 'plaza' },
-      { cx: 484, cz: 188, rx: 22, rz: 6.5, n: 16, kind: 'snack' },
-      { cx: 492, cz: 244, rx: 12, rz: 16, n: 8, kind: 'plaza' },
+      { cx: 890, cz: 86, rx: 42, rz: 22, n: 14, kind: 'field' },
+      { cx: 668, cz: 86, rx: 14, rz: 26, n: 10, kind: 'field' },
+      { cx: 750, cz: 84, rx: 16, rz: 20, n: 8, kind: 'field' },
+      // 食堂门口排队队列（一食堂/二食堂/五食堂）
+      { cx: 555, cz: -210, rx: 2.2, rz: 9.5, n: 10, kind: 'canteen' },
+      { cx: 766, cz: 142, rx: 8.5, rz: 2.2, n: 8, kind: 'canteen' },
+      { cx: 223, cz: 118, rx: 6.5, rz: 2.2, n: 6, kind: 'canteen' },
+      // 沫若湖环湖双人散步与拍照人群
+      { cx: 186, cz: -97, rx: 26, rz: 2.4, n: 10, kind: 'lake' },
+      { cx: 298, cz: -158, rx: 14, rz: 10, n: 6, kind: 'lake' },
+      // 图书馆前坪与教学区广场
+      { cx: 704, cz: -58, rx: 18, rz: 4.5, n: 10, kind: 'library' },
+      { cx: 833, cz: -89, rx: 20, rz: 16, n: 10, kind: 'teach' },
+      // 好汉坡早八上山段
+      { cx: 562, cz: 62, rx: 4.5, rz: 36, n: 12, kind: 'haohan' },
+      // 南坡夜市小吃街与坡脚商业区
+      { cx: 492, cz: 188, rx: 24, rz: 6.5, n: 18, kind: 'nanpo' },
+      { cx: 530, cz: 238, rx: 14, rz: 14, n: 10, kind: 'nanpo' },
     ];
     let aSeed = 998123;
     const aRand = () => { aSeed = (aSeed * 1664525 + 1013904223) >>> 0; return aSeed / 4294967296; };
     const actPeople = [];
     for (const sp of spots) {
       for (let k = 0; k < sp.n && actPeople.length < actMax; k++) {
-        const x = sp.cx + (aRand() * 2 - 1) * sp.rx;
-        const z = sp.cz + (aRand() * 2 - 1) * sp.rz;
+        const isQueue = sp.kind === 'canteen';
+        const qOff = isQueue ? ((k / Math.max(1, sp.n - 1)) * 2 - 1) : (aRand() * 2 - 1);
+        const x = sp.cx + (isQueue && sp.rx > sp.rz ? qOff * sp.rx : (aRand() * 2 - 1) * sp.rx);
+        const z = sp.cz + (isQueue && sp.rz >= sp.rx ? qOff * sp.rz : (aRand() * 2 - 1) * sp.rz);
         if (this.terrain.isWater(x, z) || this._inNonExemptOBBExpanded(x, z, 0.4)) continue;
-        const y = sp.kind === 'snack' ? 3.72 : this.campus.renderGroundY(x, z);
-        actPeople.push({ x, y, z, yaw: aRand() * Math.PI * 2, phase: aRand() * 6.28 });
+        const y = sp.kind === 'nanpo' && z < 204 && x < 538 ? 3.72 : this.campus.renderGroundY(x, z);
+        actPeople.push({
+          bx: x, by: y, bz: z, x, y, z,
+          kind: sp.kind,
+          yaw: sp.kind === 'haohan' ? Math.PI : (aRand() * Math.PI * 2),
+          phase: aRand() * 6.28,
+          rank: k,
+          activeRatio: k / Math.max(1, sp.n),
+        });
       }
     }
     this.activityCrowdCount = actPeople.length;
@@ -314,6 +341,21 @@ export class CampusLife {
     this.farPeople = farShapes().map(g => batch(g,totalIM));
     this.nearPeople = crowdShapes().map((g,i) => batch(g,i>0 && i<4 ? totalIM*2 : totalIM));
     this.peopleBatches = [...this.farPeople, ...this.nearPeople];
+
+    // 雨天行人彩色雨伞（+0 新增纹理，仅 storm 显示，1 次 DrawCall）
+    const umbGeo = new THREE.ConeGeometry(0.56, 0.24, 8);
+    umbGeo.translate(0, 1.98, 0);
+    this.umbrellaIM = new THREE.InstancedMesh(
+      umbGeo,
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.58 }),
+      totalIM,
+    );
+    this.umbrellaIM.name = 'campusRainUmbrellasIM';
+    this.umbrellaIM.frustumCulled = false;
+    this.umbrellaIM.visible = false;
+    this.umbrellaIM.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.umbrellaColors = [0x2f6da3, 0xc84336, 0xdca832, 0x3f8c6c, 0x5c4d7d, 0xd87a92].map(c => new THREE.Color(c));
+    this.group.add(this.umbrellaIM);
 
     let seed = 7654321;
     const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -381,6 +423,37 @@ export class CampusLife {
     }
   }
 
+  _activityDensity(kind) {
+    const { slotId, isWeekend } = this.schedule;
+    if (kind === 'haohan') {
+      if (isWeekend) return slotId === 'night' ? 0.3 : 0.4;
+      return slotId === 'morning_rush' ? 1.0 : slotId === 'dawn_mist' ? 0.6 : slotId === 'noon' ? 0.7 : 0.35;
+    }
+    if (kind === 'canteen') {
+      return slotId === 'noon' ? 1.0 : slotId === 'dusk' ? 0.85 : slotId === 'morning_rush' ? 0.55 : 0.15;
+    }
+    if (kind === 'field') {
+      if (slotId === 'night') return 0.25;
+      if (slotId === 'dawn_mist') return 0.35;
+      return slotId === 'afternoon' ? 1.0 : isWeekend ? 0.9 : slotId === 'dusk' ? 0.85 : 0.45;
+    }
+    if (kind === 'lake') {
+      return slotId === 'dusk' ? 1.0 : isWeekend ? 0.95 : slotId === 'afternoon' ? 0.75 : slotId === 'dawn_mist' ? 0.6 : 0.4;
+    }
+    if (kind === 'library') {
+      return slotId === 'night' ? 0.95 : slotId === 'afternoon' ? 0.85 : slotId === 'morning_rush' ? 0.7 : 0.55;
+    }
+    if (kind === 'teach') {
+      if (isWeekend) return 0.2;
+      return slotId === 'morning_rush' ? 1.0 : slotId === 'noon' ? 0.8 : slotId === 'afternoon' ? 0.7 : 0.25;
+    }
+    if (kind === 'nanpo') {
+      if (isWeekend) return 1.0;
+      return slotId === 'night' ? 1.0 : slotId === 'dusk' ? 0.95 : slotId === 'noon' ? 0.85 : slotId === 'morning_rush' ? 0.75 : 0.45;
+    }
+    return 0.7;
+  }
+
   _drawPeople(time) {
     const [tops, bases] = this.farPeople;
     const [shirts, sleeves, hands, legs, shortHair, ponytail] = this.nearPeople;
@@ -391,33 +464,80 @@ export class CampusLife {
       mesh.setMatrixAt(mesh.count++, matrix);
     };
     for (const mesh of this.peopleBatches) mesh.count = 0;
+    const showUmb = !!(this.umbrellaIM && this.schedule.weather === 'storm');
+    if (this.umbrellaIM) this.umbrellaIM.count = 0;
+
     const walking = this.pedestrians.length;
+    const isNight = this.schedule.slotId === 'night';
+    const isWeekend = this.schedule.isWeekend;
+
     for (let i = 0; i < walking + this.activityPeople.length; i++) {
-      const p = i < walking ? this.pedestrians[i] : this.activityPeople[i-walking];
+      const isWalkPed = i < walking;
+      const p = isWalkPed ? this.pedestrians[i] : this.activityPeople[i - walking];
+      if (!isWalkPed) {
+        const dens = this._activityDensity(p.kind);
+        if (p.activeRatio > dens) continue;
+        // 按场景角色施加细腻动态（球场跑动、湖畔散步、好汉坡缓步、食堂排队微挪）
+        if (p.kind === 'field') {
+          const ang = time * 0.75 + p.phase;
+          p.x = p.bx + Math.cos(ang) * 2.6;
+          p.z = p.bz + Math.sin(ang) * 2.2;
+          p.yaw = Math.atan2(-Math.sin(ang), Math.cos(ang));
+        } else if (p.kind === 'lake') {
+          const drift = Math.sin(time * 0.35 + p.phase) * 3.8;
+          p.x = p.bx + drift;
+          p.z = p.bz;
+          p.yaw = Math.cos(time * 0.35 + p.phase) >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        } else if (p.kind === 'haohan') {
+          const climbLoop = ((time * 0.9 + p.phase * 4) % 18) - 9;
+          p.x = p.bx;
+          p.z = p.bz - climbLoop;
+          p.y = this.campus.renderGroundY(p.x, p.z);
+          p.yaw = Math.PI;
+        } else {
+          p.x = p.bx; p.z = p.bz;
+        }
+      } else {
+        // 夜间教学区道路行人稀疏，周末早间稍少
+        if (isNight && p.x > 640 && p.z < -80 && (i % 3 !== 0)) continue;
+        if (isWeekend && p.x > 740 && p.z < -120 && (i % 2 === 0)) continue;
+      }
+
       const tint = this.shirtColors[i % this.shirtColors.length];
-      const h = .955 + (i*17 % 11) * .009;
-      base.makeRotationY(p.yaw || 0).scale(this._s.set(1,h,1)).setPosition(p.x,p.y,p.z);
-      if (!camera || camera.distanceToSquared(p) > 55*55) {
+      const h = .955 + (i * 17 % 11) * .009;
+      base.makeRotationY(p.yaw || 0).scale(this._s.set(1, h, 1)).setPosition(p.x, p.y, p.z);
+      if (showUmb) {
+        put(this.umbrellaIM, base, this.umbrellaColors[i % this.umbrellaColors.length]);
+      }
+      if (!camera || camera.distanceToSquared(p) > 55 * 55) {
         put(tops, base, tint);
         put(bases, base);
         continue;
       }
-      const swing = i < walking ? Math.sin(time*(4.2 + p.speedAbs*1.8)+p.walkPhase)*.37 : Math.sin(time*1.4+p.phase)*.036;
-      put(shirts,base,tint);
-      put(i%2 ? ponytail : shortHair,base);
-      for (const s of [-1,1]) {
-        local.makeRotationX(s*swing).setPosition(s*.083,.708,0);
-        put(legs,joint.multiplyMatrices(base,local));
-        local.makeRotationFromEuler(this._e.set(-s*swing*.8-.1,0,s*.094)).setPosition(s*.191,1.114,0);
-        joint.multiplyMatrices(base,local);
-        put(sleeves,joint,tint);
-        put(hands,joint);
+      const isActiveMoving = isWalkPed || p.kind === 'field' || p.kind === 'lake' || p.kind === 'haohan';
+      const swing = isActiveMoving ? Math.sin(time * (4.2 + (p.speedAbs || 1.1) * 1.8) + (p.walkPhase || p.phase)) * .37 : Math.sin(time * 1.4 + p.phase) * .036;
+      put(shirts, base, tint);
+      put(i % 2 ? ponytail : shortHair, base);
+      for (const s of [-1, 1]) {
+        local.makeRotationX(s * swing).setPosition(s * .083, .708, 0);
+        put(legs, joint.multiplyMatrices(base, local));
+        local.makeRotationFromEuler(this._e.set(-s * swing * .8 - .1, 0, s * .094)).setPosition(s * .191, 1.114, 0);
+        joint.multiplyMatrices(base, local);
+        put(sleeves, joint, tint);
+        put(hands, joint);
       }
     }
     for (const mesh of this.peopleBatches) {
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    if (this.umbrellaIM) {
+      this.umbrellaIM.visible = showUmb && this.umbrellaIM.count > 0;
+      if (this.umbrellaIM.visible) {
+        this.umbrellaIM.instanceMatrix.needsUpdate = true;
+        if (this.umbrellaIM.instanceColor) this.umbrellaIM.instanceColor.needsUpdate = true;
+      }
     }
   }
 
@@ -578,8 +698,10 @@ export class CampusLife {
       for (const p of yieldingPeds) p.yieldTarget = (p.latBase >= 0 ? 1 : -1);
     }
 
+    const rushBoost = (!this.schedule.isWeekend && this.schedule.slotId === 'morning_rush') ? 1.32 : (this.schedule.slotId === 'night' ? 0.82 : 1.0);
     for (const p of this.pedestrians) {
-      p.s += p.speed * dt;
+      const roadBoost = (rushBoost > 1 && p.road && /lishi|nanpo|teach/i.test(p.road.id || '')) ? rushBoost : 1.0;
+      p.s += p.speed * roadBoost * dt;
       if (p.s >= p.sMax) { p.s = p.sMax; p.speed = -Math.abs(p.speed); }
       if (p.s <= p.sMin) { p.s = p.sMin; p.speed = Math.abs(p.speed); }
       const targetYield = p.yieldTarget ? p.yieldTarget * 1.15 : 0;

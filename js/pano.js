@@ -1,7 +1,7 @@
 // 360° 全景彩蛋查看器：读取 web_pano_pack.json 与双分辨率 WebP（桌面 2K / 手机 1K 省流），精确还原 yawAthDeg/pitchUpDeg 视角与热点跳转
 import * as THREE from 'three';
-import { isPortraitMobile } from './controls.js?v=45';
-import { cleanText } from './text_utils.js?v=45';
+import { isPortraitMobile } from './controls.js?v=46';
+import { cleanText } from './text_utils.js?v=46';
 
 export class PanoViewer {
   constructor(renderer, assetBase) {
@@ -68,8 +68,20 @@ export class PanoViewer {
       dom.addEventListener(event, e => fingers.delete(e.pointerId));
     }
     const infoBtn = document.getElementById('panoInfoBtn');
-    infoBtn.addEventListener('click', () => {
-      infoBtn.setAttribute('aria-expanded', String(infoBtn.getAttribute('aria-expanded') !== 'true'));
+    const panoTopEl = document.querySelector('#panoUI .pano-top');
+    const setPanoInfoOpen = (open) => {
+      if (infoBtn) infoBtn.setAttribute('aria-expanded', String(!!open));
+      if (panoTopEl) panoTopEl.classList.toggle('pano-info-open', !!open);
+    };
+    this._setPanoInfoOpen = setPanoInfoOpen;
+    if (infoBtn) {
+      infoBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setPanoInfoOpen(infoBtn.getAttribute('aria-expanded') !== 'true');
+      });
+    }
+    dom.addEventListener('pointerdown', () => {
+      if (this.active) setPanoInfoOpen(false);
     });
     dom.addEventListener('wheel', e => {
       if (!this.active) return;
@@ -209,6 +221,9 @@ export class PanoViewer {
     this._abortPackFetch();
     this._disposePendingTextures();
     document.getElementById('panoUI').classList.remove('hidden');
+    const vc = document.getElementById('view-campus');
+    if (vc) vc.classList.add('is-pano-active');
+    if (this._setPanoInfoOpen) this._setPanoInfoOpen(false);
     document.getElementById('topBar').classList.add('hidden');
     document.getElementById('subBar').classList.add('hidden');
     document.getElementById('danmuComposer').classList.add('hidden');
@@ -258,7 +273,10 @@ export class PanoViewer {
     if (!this.active) return;
     this.active = false;
     this.pointers.clear();
-    document.getElementById('panoInfoBtn').setAttribute('aria-expanded', 'false');
+    if (this._setPanoInfoOpen) this._setPanoInfoOpen(false);
+    else document.getElementById('panoInfoBtn').setAttribute('aria-expanded', 'false');
+    const vc = document.getElementById('view-campus');
+    if (vc) vc.classList.remove('is-pano-active');
     this._loadSeq++;
     this._clearTimers();
     this._abortPackFetch();
@@ -303,6 +321,7 @@ export class PanoViewer {
     const s = this.pack.scenes.find(x => String(x.id) === String(panoId));
     if (!s) return;
     this.current = s;
+    if (this._setPanoInfoOpen) this._setPanoInfoOpen(false);
     document.getElementById('panoSceneSelect').value = String(s.id);
     const displayName = String(s.id) === '13882363' ? '教学区 6/7/4 教内院（原标 3/4/7 教）' : cleanText(s.sceneName);
     document.getElementById('panoTitle').textContent = displayName + (s.isEasterEgg ? '（精选视角 ' + s.easterEggRank + '）' : '');

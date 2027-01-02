@@ -10,7 +10,7 @@ import {
   loftBone,
   SculptBatch,
   makeSoftFootShadow,
-} from './childhood-mascots.js?v=45';
+} from './childhood-mascots.js?v=46';
 
 const glowMat = new T.MeshStandardMaterial({
   vertexColors: true,

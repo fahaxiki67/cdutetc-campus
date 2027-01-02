@@ -1,12 +1,13 @@
 // 成理工程 3D 校园 · 在线同屏大厅半透明面板与快捷互动微栏（延续 v30 轻 HUD 规范，不挡中轴跑酷视野）
-import { COHORT_OPTIONS, QUICK_EMOTES } from './multiplayer.js?v=45';
-import { escapeHtml } from './ui.js?v=45';
+import { COHORT_OPTIONS, QUICK_EMOTES } from './multiplayer.js?v=46';
+import { escapeHtml } from './ui.js?v=46';
 
 export class MultiplayerUI {
-  constructor({ system, walkHudEl, onStatusHint }) {
+  constructor({ system, walkHudEl, onStatusHint, onGroupPhoto }) {
     this.system = system;
     this.walkHudEl = walkHudEl || document.getElementById('walkHud');
     this.onStatusHint = onStatusHint || (() => {});
+    this.onGroupPhoto = onGroupPhoto || null;
     this.btnEl = document.getElementById('walkOnlineBtn');
     this.panelEl = null;
     this.isOpen = false;
@@ -39,6 +40,10 @@ export class MultiplayerUI {
         <button id="mpToggleBtn" type="button" class="mp-toggle-btn">开启同屏</button>
       </div>
       <div id="mpStatusNote" class="mp-note">默认单机零消耗，点「开启同屏」与同游校友实时相遇。</div>
+      <div class="mp-invite-row">
+        <button id="mpInviteBtn" type="button" class="mp-invite-btn">🔗 复制同学结伴邀请链接</button>
+        <button id="mpStopFollowBtn" type="button" class="mp-invite-btn hidden">✋ 停止跟随</button>
+      </div>
       <div class="mp-section">
         <div class="mp-sec-title">快捷互动表情</div>
         <div class="mp-emotes" id="mpEmotes">${emoteBtns}</div>
@@ -57,6 +62,8 @@ export class MultiplayerUI {
     this.statusNote = panel.querySelector('#mpStatusNote');
     this.roomTag = panel.querySelector('#mpRoomTag');
     this.peerListEl = panel.querySelector('#mpPeerList');
+    this.inviteBtn = panel.querySelector('#mpInviteBtn');
+    this.stopFollowBtn = panel.querySelector('#mpStopFollowBtn');
   }
 
   _bindEvents() {
@@ -109,14 +116,55 @@ export class MultiplayerUI {
       });
     });
 
+    this.inviteBtn.addEventListener('click', async () => {
+      commitProfile();
+      if (this.system.status === 'offline') this.system.connect();
+      const url = this.system.getInviteRoomUrl();
+      try {
+        await navigator.clipboard.writeText(`一起来成理工程 3D 母校结伴逛逛吧！点链接进同一个校园房间：${url}`);
+        this.onStatusHint('已复制好友同行房间链接，发到同学群即可一起逛母校！');
+      } catch (_) {
+        this.onStatusHint(`结伴链接：${url}`);
+      }
+    });
+    this.stopFollowBtn.addEventListener('click', () => {
+      this.system.stopFollowing();
+      this.onStatusHint('已停止结伴跟随，随时可以自由漫步。');
+    });
+
     this.peerListEl.addEventListener('click', (e) => {
-      const btn = e.target && e.target.closest ? e.target.closest('[data-tp-peer]') : null;
-      if (!btn) return;
-      const pid = btn.dataset.tpPeer;
-      const r = this.system.teleportToPeer(pid);
-      if (r.ok) {
-        this.close();
-        this.onStatusHint('已传送到校友附近，挥个手打招呼吧！');
+      const tpBtn = e.target && e.target.closest ? e.target.closest('[data-tp-peer]') : null;
+      if (tpBtn) {
+        const r = this.system.teleportToPeer(tpBtn.dataset.tpPeer);
+        if (r.ok) {
+          this.close();
+          this.onStatusHint('已传送到校友附近，挥个手打招呼吧！');
+        }
+        return;
+      }
+      const flBtn = e.target && e.target.closest ? e.target.closest('[data-follow-peer]') : null;
+      if (flBtn) {
+        const pid = flBtn.dataset.followPeer;
+        if (this.system.followingPeerId === pid) {
+          this.system.stopFollowing();
+          this.onStatusHint('已取消结伴跟随。');
+        } else {
+          const r = this.system.followPeer(pid);
+          if (r.ok) {
+            this.close();
+            this.onStatusHint('已开启结伴同走！动摇杆或方向键随时恢复自由行走。');
+          }
+        }
+        return;
+      }
+      const phBtn = e.target && e.target.closest ? e.target.closest('[data-photo-peer]') : null;
+      if (phBtn) {
+        const r = this.system.prepareGroupPhoto(phBtn.dataset.photoPeer);
+        if (r.ok) {
+          this.close();
+          this.onStatusHint(`已与 ${r.peerCohort} ${r.peerNick} 并肩站位，正在准备校友合影明信片…`);
+          if (this.onGroupPhoto) this.onGroupPhoto(r);
+        }
       }
     });
 
@@ -198,6 +246,10 @@ export class MultiplayerUI {
       this.statusNote.textContent = snap.reason || '默认单机零消耗，点「开启同屏」与同游校友实时相遇。';
     }
 
+    if (this.stopFollowBtn) {
+      this.stopFollowBtn.classList.toggle('hidden', !snap.followingPeerId);
+    }
+
     // 3. 在线校友列表（按 peer.id 原地复用节点，严禁高频 innerHTML 重建导致「找TA」按钮点击失灵）
     if (snap.status !== 'online') {
       if (this._peerListMode !== 'offline') {
@@ -235,7 +287,11 @@ export class MultiplayerUI {
             <span class="mp-peer-name"><span class="mp-peer-cohort"></span><span class="mp-peer-nick"></span></span>
             <span class="mp-peer-sub"></span>
           </div>
-          <button type="button" class="mp-tp-btn" data-tp-peer="${escapeHtml(p.id)}">📍 找TA</button>
+          <div class="mp-peer-acts">
+            <button type="button" class="mp-tp-btn" data-tp-peer="${escapeHtml(p.id)}">📍 找TA</button>
+            <button type="button" class="mp-tp-btn mp-sub-btn" data-follow-peer="${escapeHtml(p.id)}">🚶 同走</button>
+            <button type="button" class="mp-tp-btn mp-sub-btn" data-photo-peer="${escapeHtml(p.id)}">📸 合影</button>
+          </div>
         `;
         this.peerListEl.appendChild(row);
       }
@@ -246,6 +302,8 @@ export class MultiplayerUI {
       if (nEl && nEl.textContent !== p.nick) nEl.textContent = p.nick;
       const subTxt = `${p.roleName} · 距你 ${Math.round(p.dist)}m${p.emoteText ? ' · ' + p.emoteText : ''}`;
       if (sEl && sEl.textContent !== subTxt) sEl.textContent = subTxt;
+      const flBtn = row.querySelector('[data-follow-peer]');
+      if (flBtn) flBtn.textContent = snap.followingPeerId === p.id ? '✓ 同走中' : '🚶 同走';
     }
   }
 }

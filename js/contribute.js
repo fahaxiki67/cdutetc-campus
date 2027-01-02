@@ -2,8 +2,8 @@
 // 说明：新建成理工程专属腾讯文档收集表后，只需将 URL 填入下方常量即可全站生效；严禁填入其他学校表单链接。
 export const MODEL_CONTRIBUTE_FORM_URL = '';
 
-import { cleanText, countForbiddenTerms } from './text_utils.js?v=45';
-import { escapeHtml } from './ui.js?v=45';
+import { cleanText, countForbiddenTerms } from './text_utils.js?v=46';
+import { escapeHtml } from './ui.js?v=46';
 
 export const CONTRIBUTE_ZONES = [
   {

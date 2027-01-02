@@ -1,7 +1,7 @@
 // 10 位校园楼前向导 + RPG 寻访彩蛋任务系统（转身挥手、头顶状态标、60s 防骚扰冷却、3D 金线指引与全校通限定印章）
-import { guideProfile, makePerson, poseGuide, guideProxy } from './people.js?v=45';
+import { guideProfile, makePerson, poseGuide, guideProxy } from './people.js?v=46';
 import * as THREE from 'three';
-import { cleanText } from './text_utils.js?v=45';
+import { cleanText } from './text_utils.js?v=46';
 
 const STORAGE_KEY = 'cdutetc_visited_guides_v4';
 const COOLDOWN_MS = 60000;
@@ -457,6 +457,17 @@ export class GuideNPCSystem {
     return true;
   }
 
+  setRouteOverlayHidden(hidden) {
+    this._routeOverlayHidden = !!hidden;
+    for (const gd of this.guides) {
+      if (gd.badge) gd.badge.visible = !this._routeOverlayHidden;
+      if (gd.ring) gd.ring.visible = !this._routeOverlayHidden;
+    }
+    if (this.guideLineGroup && this._routeOverlayHidden) {
+      this.guideLineGroup.visible = false;
+    }
+  }
+
   update(camera, dt, elapsed, walkPos, inWalk, bubbleEl, hasBlockingOverlay) {
     // 1. 头顶状态标轻浮 + 朝向相机；走近自动转身挥手
     const px = walkPos ? walkPos.x : 0;
@@ -467,6 +478,8 @@ export class GuideNPCSystem {
 
     for (let i = 0; i < this.guides.length; i++) {
       const gd = this.guides[i];
+      if (gd.badge) gd.badge.visible = !this._routeOverlayHidden;
+      if (gd.ring) gd.ring.visible = !this._routeOverlayHidden;
       const d = inWalk ? Math.hypot(px - gd.data.x, pz - gd.data.z) : Infinity;
 
       // 悬浮轻标

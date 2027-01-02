@@ -1,6 +1,6 @@
 // 统一照片解析与全站索引模块（v43）
 // 保持原始归档 campus_web_bundle.json / goldmine_merged.json 只读不动，统一合并纠错表并驱动影集、灯箱、对照、年代浮标、返校手记、室内引用与 3D 双向联动。
-import { cleanText } from './text_utils.js?v=45';
+import { cleanText } from './text_utils.js?v=46';
 
 const RELATION_LABELS = {
   building_confirmed: '建筑已核',

@@ -1,6 +1,6 @@
 // 返校手记与童年奇遇（v43）。坐标为已有校园世界坐标，信件、种植、奇遇记录与落款仅存本机。
-import { makeMemories } from './return-scene.js?v=45';
-import { campusSounds } from './return-sounds.js?v=45';
+import { makeMemories } from './return-scene.js?v=46';
+import { campusSounds } from './return-sounds.js?v=46';
 
 const spots = {
   home:    ['南坡街口', 521.5, 300, -.24, -.055, '头一回上南坡，谁帮你提的箱子？', 'GM004 GM012 GM010'],

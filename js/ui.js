@@ -1,8 +1,8 @@
 // UI 与交互系统（v43）：统一照片索引驱动 313 张影集、12 组今昔对照（已校准滑块 + 默认并排）、四轨弹幕、双曲真实音乐、小地图、红章/校史长廊/路线与无 WebGL 降级可用
 import * as THREE from 'three';
-import { cleanText, cleanIntKey } from './text_utils.js?v=45';
-import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=45';
-import { PhotoIndex } from './photo-index.js?v=45';
+import { cleanText, cleanIntKey } from './text_utils.js?v=46';
+import { PARKOUR_ITEMS, PARKOUR_CATEGORIES } from './parkour-data.js?v=46';
+import { PhotoIndex } from './photo-index.js?v=46';
 
 const SENSITIVE_WORDS = ['傻逼', '傻叉', '白痴', '弱智', '废物', '垃圾人', '滚蛋', '骗子', '赌博', '博彩', '代考', '代写论文', '色情', '裸体', '辱骂', '艹', '草泥马', 'tmd', 'sb', 'cnm'];
 
@@ -99,6 +99,11 @@ export class UISystem {
     Object.assign(this, ctx3d);
     // 直达照片可能先于 3D 完成加载，仅补齐当前照片的操作，不重载图片或移动焦点。
     this._syncPhotoActions?.();
+    if (this._pendingJumpPhoto && this.camCtrl && this.terrain) {
+      const p = this._pendingJumpPhoto;
+      this._pendingJumpPhoto = null;
+      queueMicrotask(() => this._jumpFromPhotoTo3D(p));
+    }
     if (this.pendingPano && this.activeView === 'campus') {
       this.pendingPano = false;
       queueMicrotask(() => this.openPano());
@@ -735,10 +740,12 @@ export class UISystem {
     sd.classList.remove('hidden');
 
     const titleMap = {
-      gallery: '时光影集 · 校园记忆', compare: '今昔对照 · 岁月滑块', routes: '校园故事路线',
+      gallery: '时光影集 · 校园记忆', compare: '今昔对照', routes: '校园故事路线 · 沉浸导览',
       quests: '校园寻访任务 · 10 位校园向导',
       parkour: '校园跑酷与趣味图鉴',
       stamps: '校园记忆印章册（7 枚）', teleport: '快捷传送与 6 处室内', timeline: '成理校史长廊',
+      memory_map: '校园记忆地图 · 校友留痕',
+      nanpo_food: '那些年，我们在南坡吃过的东西',
     };
     document.getElementById('drawerTitle').textContent = titleMap[panel] || panel;
     document.querySelectorAll('.feat-btn[data-panel]').forEach(b => b.classList.toggle('active', b.dataset.panel === panel));
@@ -751,6 +758,8 @@ export class UISystem {
     else if (panel === 'stamps') this._renderStamps(body);
     else if (panel === 'teleport') this._renderTeleport(body);
     else if (panel === 'timeline') this._renderTimeline(body, false);
+    else if (panel === 'memory_map' && this.onRenderMemoryMap) this.onRenderMemoryMap(body);
+    else if (panel === 'nanpo_food' && this.onRenderNanpoFood) this.onRenderNanpoFood(body);
   }
 
   _renderParkour(body, opts = {}) {
@@ -1154,6 +1163,7 @@ export class UISystem {
       museum_585: '13726899',
       teach_core: '13726903',
       canteen_area: '13726915',
+      south_slope: '13726914',
     };
     return (p.regionId && regMap[p.regionId]) || null;
   }
@@ -1323,22 +1333,32 @@ export class UISystem {
     };
     navRow.appendChild(favBtn);
 
-    // 3D 联动按钮（仅已核机位显示“回到拍摄点”，只知建筑/区域显示“查看附近”，未定位不跳）
+    // 3D 联动按钮（直达链接 3D 异步加载期间也立即可见可点，点击后等 3D 就绪自动飞往）
     const pending3D = [];
     const verCam = this.photoIndex.getVerifiedCamera(p);
     const regInfo = this.photoIndex.getRegionInfo(p.regionId);
+    let btn3d = null;
     if (verCam || p.bid || (regInfo && regInfo.cam)) {
-      const btn3d = document.createElement('button');
+      btn3d = document.createElement('button');
       btn3d.type = 'button';
       btn3d.className = 'lb-btn lb-btn-primary';
       btn3d.textContent = verCam ? '📍 回到拍摄点' : '🗺 查看附近';
-      btn3d.onclick = () => this._jumpFromPhotoTo3D(p);
+      btn3d.onclick = () => {
+        if (this.camCtrl && this.terrain) {
+          this._jumpFromPhotoTo3D(p);
+        } else if (!window.__3D_UNAVAILABLE) {
+          this._pendingJumpPhoto = p;
+          btn3d.textContent = '⏳ 正在切入 3D…';
+          btn3d.disabled = true;
+        }
+      };
       pending3D.push(btn3d);
     }
 
     const nearbyPano = this._findNearbyPanoId(p);
+    let btnPano = null;
     if (nearbyPano) {
-      const btnPano = document.createElement('button');
+      btnPano = document.createElement('button');
       btnPano.type = 'button';
       btnPano.className = 'lb-btn';
       btnPano.textContent = '🔭 附近全景';
@@ -1349,17 +1369,16 @@ export class UISystem {
       };
       pending3D.push(btnPano);
     }
-    const pending = document.createElement('span');
-    pending.className = 'lb-counter';
-    pending.setAttribute('role', 'status');
     this._syncPhotoActions = () => {
-      pending.remove();
-      if (this.camCtrl && this.terrain) {
-        navRow.append(...pending3D);
-      } else if (pending3D.length && !window.__3D_UNAVAILABLE) {
-        pending.textContent = '正在加载 3D 机位…';
-        navRow.appendChild(pending);
+      if (window.__3D_UNAVAILABLE) {
+        for (const el of pending3D) el.remove();
+        return;
       }
+      for (const el of pending3D) {
+        if (!el.parentNode) navRow.appendChild(el);
+        el.disabled = false;
+      }
+      if (btn3d) btn3d.textContent = verCam ? '📍 回到拍摄点' : '🗺 查看附近';
     };
     this._syncPhotoActions();
     toolsEl.appendChild(navRow);
@@ -1569,22 +1588,41 @@ export class UISystem {
 
   // ================= 其余抽屉内容 =================
   _renderRoutes(body) {
-    body.innerHTML = '<p style="font-size:12px;color:#6d6254;margin-top:0">点击「金线导览」点亮校园金色步道线，跟随镜头沿线巡游青春记忆。</p>';
+    body.innerHTML = '<p style="font-size:12px;color:#6d6254;margin-top:0">选择任意校园故事路线，开启「沉浸步行导览」（实时显示当前站、实测爬升、沿途老照片与剩余距离，随时可切俯瞰或接管自由漫步）。</p>';
     const routes = (this.cleanCopy && this.cleanCopy.storyRoutes && this.cleanCopy.storyRoutes.length) ? this.cleanCopy.storyRoutes : (this.bundle.content.storyRoutes || []);
     for (const r of routes) {
+      const info = this.immersiveRouteGuide && this.immersiveRouteGuide.getRouteInfo ? this.immersiveRouteGuide.getRouteInfo(r.id) : null;
+      const distTxt = info && info.metrics ? `全长 ${Math.round(info.metrics.totalDist)}m · 爬升 +${info.metrics.totalClimb.toFixed(1)}m` : `步行约 ${r.durationMin || '—'} 分钟`;
+      const stopCnt = info && info.meta && info.meta.stops ? ` · ${info.meta.stops.length} 处沿途站点` : '';
       const div = document.createElement('div');
       div.className = 'info-card';
-      div.innerHTML = `<h3>${escapeHtml(cleanText(r.name))}</h3><p>步行约 ${r.durationMin || '—'} 分钟${r.shortTitle ? ' · ' + escapeHtml(cleanText(r.shortTitle)) : ''}</p><p>${escapeHtml(cleanText(r.story || ''))}</p>`;
-      const b1 = document.createElement('button'); b1.className = 'card-btn primary'; b1.textContent = '金线导览';
+      div.innerHTML = `<h3>${escapeHtml(cleanText(r.name))}</h3><p style="color:#8c2f23;font-weight:600;margin-bottom:4px">📏 ${escapeHtml(distTxt)}${escapeHtml(stopCnt)}</p><p>${escapeHtml(cleanText(r.story || (info?.meta?.tagline || '')))}</p>`;
+      const b1 = document.createElement('button'); b1.className = 'card-btn primary'; b1.textContent = '🚶 第一视角导览';
       b1.addEventListener('click', () => {
         this.closeDrawer();
-        this.camCtrl.startStoryRoute(r.id);
-        if (this.camCtrl.routeFollow) this.camCtrl.routeFollow.name = cleanText(r.name);
-        if (this.onStatusHint) this.onStatusHint('金线导览：' + cleanText(r.name));
+        if (this.immersiveRouteGuide) {
+          this.immersiveRouteGuide.start(r.id, { name: cleanText(r.name), viewMode: 'firstperson' });
+        } else {
+          this.camCtrl.startStoryRoute(r.id);
+          if (this.camCtrl.routeFollow) this.camCtrl.routeFollow.name = cleanText(r.name);
+        }
+        if (this.onStatusHint) this.onStatusHint('沉浸导览：' + cleanText(r.name));
       });
-      const b2 = document.createElement('button'); b2.className = 'card-btn'; b2.textContent = '关闭金线';
-      b2.addEventListener('click', () => this.camCtrl.stopStoryRoute());
-      div.appendChild(b1); div.appendChild(b2);
+      const b2 = document.createElement('button'); b2.className = 'card-btn'; b2.textContent = '🦅 俯瞰巡游';
+      b2.addEventListener('click', () => {
+        this.closeDrawer();
+        if (this.immersiveRouteGuide) {
+          this.immersiveRouteGuide.start(r.id, { name: cleanText(r.name), viewMode: 'aerial' });
+        } else {
+          this.camCtrl.startStoryRoute(r.id);
+        }
+      });
+      const b3 = document.createElement('button'); b3.className = 'card-btn'; b3.textContent = '关闭金线';
+      b3.addEventListener('click', () => {
+        if (this.immersiveRouteGuide) this.immersiveRouteGuide.stop();
+        this.camCtrl.stopStoryRoute();
+      });
+      div.append(b1, b2, b3);
       body.appendChild(div);
     }
   }
